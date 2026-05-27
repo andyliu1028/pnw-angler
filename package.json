@@ -1,0 +1,14 @@
+{
+  "name": "pnw-angler",
+  "private": true,
+  "version": "0.1.0",
+  "description": "PNW Angler monorepo for a fishing regulations assistant.",
+  "packageManager": "pnpm@9.15.4",
+  "scripts": {
+    "dev": "pnpm --filter @pnw-angler/web-demo dev",
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint"
+  }
+}
