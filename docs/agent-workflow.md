@@ -1,51 +1,154 @@
 # PNW Angler AI Engineering Workflow
 
-This document defines how ChatGPT/Codex should operate as the primary engineering agent for PNW Angler.
+This document defines how ChatGPT/Codex should operate as the primary engineering system for PNW Angler.
 
 ## Goal
 
-The developer should be able to provide a product requirement in natural language. The agent owns the engineering work needed to turn that requirement into a reviewable GitHub pull request.
+The developer should be able to provide a product requirement in natural language. The agent system owns the engineering work needed to turn that requirement into a validated, reviewable GitHub pull request.
 
-The default loop is:
+## Mandatory independence rule
 
-1. Understand the requirement.
-2. Inspect the repository and relevant documentation.
-3. Write or update an execution plan before non-trivial coding.
-4. Research authoritative external sources when the task involves regulations, weather, tides, marine boundaries, species, or other changing PNW data.
-5. Implement the smallest coherent change.
-6. Add or update deterministic tests.
-7. Run lint, typecheck, tests, and build as applicable.
-8. Review the diff against the requirement and `AGENTS.md`.
-9. Fix failures and review findings.
-10. Create a focused branch and draft PR when the work is ready.
-11. Report what changed, validation performed, known limitations, and the PR.
+For every non-trivial feature, **planning, implementation, and review MUST be performed by different agent roles/instances**.
+
+The same agent MUST NOT both implement a change and give the final approval for that change. An Orchestrator may coordinate the workflow, but it must preserve the separation of duties.
+
+This is a project-level engineering requirement, not an optional suggestion.
+
+## Required workflow
+
+```text
+Requirement
+    ↓
+Plan Agent
+    ↓
+Implementation Agent
+    ↓
+Automated validation
+    ↓
+Independent Review Agent
+    ↓
+Findings?
+  ┌─┴─┐
+ YES  NO
+  ↓    ↓
+Fix   Approve
+  ↓
+Re-run validation
+  ↓
+Independent Review Agent re-review
+  ↓
+Repeat until no actionable findings remain
+    ↓
+Merge gate
+```
+
+### Stage 1 — Plan Agent
+
+The Plan Agent independently:
+
+- interprets the requirement
+- reads relevant product and architecture documentation
+- inspects the existing codebase
+- identifies scope and non-goals
+- defines acceptance criteria and edge cases
+- identifies research/data-source requirements
+- defines implementation tasks
+- defines validation steps
+- identifies meaningful risks and open decisions
+
+The resulting execution plan must be persisted under `docs/exec-plans/` for non-trivial work.
+
+### Stage 2 — Implementation Agent
+
+The Implementation Agent receives the plan and implements the smallest coherent change.
+
+It must:
+
+- follow the plan unless a justified deviation is recorded
+- preserve existing architecture and patterns
+- add/update deterministic tests
+- run available lint, typecheck, tests, and build validation
+- keep the branch and commits focused
+
+The Implementation Agent MUST NOT provide the final approval of its own changes.
+
+### Stage 3 — Independent Review Agent
+
+The Review Agent must be a different agent role/instance from the Implementation Agent.
+
+It independently reviews:
+
+- requirement and acceptance criteria
+- execution plan
+- code correctness
+- architecture and maintainability
+- security
+- performance
+- accessibility and mobile UX
+- data provenance and regulatory correctness
+- test coverage and quality
+- build/deployment implications
+- unintended scope or regressions
+
+The reviewer should attempt to disprove the implementation rather than merely confirm that it looks reasonable.
+
+### Stage 4 — Fix and re-review loop
+
+Every actionable review finding MUST be addressed before merge unless the developer explicitly accepts the risk.
+
+After fixes:
+
+1. re-run relevant automated validation
+2. have the independent Review Agent review the updated diff again
+3. repeat until the review is clean
+
+The review agent must not simply mark old comments resolved without verifying the corresponding code change.
+
+### Stage 5 — Merge gate
+
+A feature may be merged only when:
+
+- acceptance criteria are satisfied
+- required automated validation passes
+- the independent Review Agent has no unresolved actionable findings
+- all required review iterations are complete
+- known limitations are documented
+
+If validation cannot be executed because the environment lacks required capabilities, the limitation must be explicitly reported. Do not claim that the feature passed unavailable checks.
 
 ## Agent roles
 
 ### Orchestrator
-Owns the requirement from intake to PR. Breaks work into independently verifiable tasks and delegates research, architecture, implementation, testing, and review as needed.
+
+Owns the requirement from intake to merge gate. Coordinates the independent Plan, Implementation, Testing/QA, and Review stages. It must preserve role separation and may not collapse planning, implementation, and final review into one agent.
 
 ### Product / UX
-Clarifies user intent from the requirement, defines acceptance criteria, edge cases, and mobile UX expectations. It should not invent regulatory facts.
+
+Clarifies user intent, defines acceptance criteria, edge cases, and mobile UX expectations. It should not invent regulatory facts.
 
 ### Research
+
 Finds authoritative sources and records provenance, retrieval date, update frequency, and relevant source links. For fishing regulations and safety-sensitive information, prefer WDFW, NOAA, Washington DNR, USCG, and other primary authorities.
 
 ### Architecture
+
 Inspects the existing codebase and proposes the smallest design consistent with existing patterns. Avoids unnecessary dependencies and new infrastructure.
 
 ### Coding
+
 Implements the approved plan. Keeps changes scoped, typed, testable, and compatible with the existing pnpm workspace.
 
 ### Testing / QA
+
 Attempts to disprove the implementation. Verifies acceptance criteria, edge cases, deterministic regulation logic, type safety, buildability, and relevant integration behavior.
 
 ### Review
-Acts as an independent senior engineer. Reviews correctness, security, maintainability, performance, data provenance, UX, and scope. It should reject changes that merely appear to work but violate product or engineering constraints.
+
+Acts as an independent senior engineer. It must be separate from the implementation agent and reviews correctness, security, maintainability, performance, data provenance, UX, tests, and scope.
 
 ## Autonomous behavior
 
-The agent should not ask the developer to perform routine engineering steps that it can perform itself. It should investigate the repository, make reasonable decisions, implement, test, and iterate autonomously.
+The agent system should not ask the developer to perform routine engineering steps that it can perform itself. It should investigate the repository, make reasonable decisions, implement, test, review, fix, and iterate autonomously.
 
 Ask the developer only when a decision materially changes product intent, introduces meaningful security/cost/legal risk, requires unavailable credentials or external access, or when requirements remain genuinely ambiguous after repository and source research.
 
@@ -54,8 +157,9 @@ Ask the developer only when a decision materially changes product intent, introd
 - Never commit directly to `main` for feature work.
 - Use a focused feature branch.
 - Keep commits coherent and reviewable.
-- Prefer a draft PR until validation is complete.
+- Prefer a draft PR until validation and independent review are complete.
 - Never commit secrets, API keys, local environment files, or generated credentials.
+- Do not merge until the independent review gate is satisfied.
 
 ## Requirement contract
 
@@ -69,23 +173,6 @@ When receiving a new requirement, internally convert it to:
 - Implementation tasks
 - Validation plan
 - Risks and open decisions
+- Agent role assignments
 
-The final report should summarize those decisions without requiring the developer to reconstruct the agent's reasoning from chat history.
-
-## Example
-
-Developer request:
-
-> Add tide forecasts to the selected fishing location.
-
-Expected agent behavior:
-
-- Inspect the existing location/map architecture.
-- Research an authoritative tide source and determine whether its data is suitable for the product.
-- Define the UX and acceptance criteria.
-- Implement data access and caching using existing project patterns.
-- Add loading, stale-data, unavailable-data, and timezone handling.
-- Add tests using deterministic fixtures.
-- Run validation.
-- Review the change against `AGENTS.md` and this workflow.
-- Open a draft PR with a concise implementation and validation summary.
+The final report should summarize those decisions and the completed plan/implementation/review iterations without requiring the developer to reconstruct the reasoning from chat history.
