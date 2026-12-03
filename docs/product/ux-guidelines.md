@@ -10,3 +10,5 @@ Preserve the approved map interaction direction from apps/web-demo, not its exac
 - Keep permission requests contextual; manual lookup remains available. Never imply a mock GPS marker is actual location.
 - Loading and offline states preserve context. Avoid silently resetting area or species when controls are used.
 - Document new screen flows and edge states in product spec; review with device screenshots and interaction tests.
+
+The proposed [mobile experience spec](specs/mobile-experience.md) defines navigation, screen contracts, edge states and acceptance criteria. Review and approve it before M1. Major UX changes require updated wireframes/state descriptions and interaction/visual regression evidence.
