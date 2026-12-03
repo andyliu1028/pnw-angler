@@ -1,5 +1,12 @@
 # Engineering Plan: <feature name>
 
+## Product gate
+Classification and rationale:
+Approved product spec path (mandatory for major):
+PRD requirement IDs / feature IDs:
+Acceptance criterion IDs and test mapping:
+Approval evidence / unresolved decisions:
+
 ## Goal
 
 State the concrete engineering outcome.
@@ -36,6 +43,8 @@ Describe the implementation approach.
 pnpm lint
 pnpm typecheck
 pnpm test
+pnpm build
+# pnpm verify once implemented in M0
 ```
 
 ## Rollback plan

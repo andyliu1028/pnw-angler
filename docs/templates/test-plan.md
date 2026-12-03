@@ -4,9 +4,15 @@
 
 Name and short description.
 
+## Product traceability
+
+PRD requirement IDs:
+Feature IDs:
+Product spec and engineering plan links:
+
 ## Acceptance criteria coverage
 
-| Acceptance criterion | Test case | Status |
+| Acceptance criterion ID | Test path and case | Status |
 |---|---|---|
 |  |  | Not started |
 

@@ -1,5 +1,12 @@
 # Release Checklist: <release or feature>
 
+## Product gate
+
+- [ ] Major/minor classification and rationale recorded.
+- [ ] Major product spec reviewed before implementation; PRD/catalog updated where needed.
+- [ ] Acceptance criteria linked to tests and feature registry.
+- [ ] Independent reviewer verified product behavior and test evidence.
+
 ## Required checks
 
 - [ ] Acceptance criteria pass.

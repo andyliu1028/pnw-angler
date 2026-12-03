@@ -39,6 +39,16 @@ For substantial work, an Orchestrator may coordinate these roles, but the Orches
 
 The agent workflow must record which role performed each stage in the execution plan or PR summary when practical.
 
+## Mandatory product documentation gate
+
+Read [product index](docs/product/README.md), [PRD](docs/product/prd.md), and [ROADMAP](ROADMAP.md) before non-trivial work. Follow [product documentation gate](docs/engineering/product-documentation-gate.md).
+
+- Plan Agent MUST classify changes as major/minor with rationale. Major includes new capabilities, screens, substantial journeys, sources/coverage, rule/geo/offline/permission semantics, privacy or material scope changes.
+- Before major feature code, create/update a reviewed product spec in docs/product/specs/ using docs/templates/product-spec.md; link PRD IDs, feature IDs, acceptance criteria and planned tests. Update canonical PRD/catalog if product contract changes.
+- Minor fixes still require existing requirement link or rationale and regression tests. Do not divide major work to evade the gate.
+- Implementation MUST stop on unresolved material product decisions. Material deviations return to planning; reviewer MUST verify product traceability and acceptance evidence before approval.
+- Mechanical enforcement is an M0 deliverable; until implemented, do not claim CI enforces this rule.
+
 ## Before coding
 
 1. Read relevant docs.
