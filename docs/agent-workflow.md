@@ -58,6 +58,8 @@ The Plan Agent independently:
 
 The resulting execution plan must be persisted under `docs/exec-plans/` for non-trivial work.
 
+Before handing off major feature work, the Plan Agent MUST satisfy the [product documentation gate](engineering/product-documentation-gate.md): review the canonical [PRD](product/prd.md), persist a reviewed product spec, link requirement and feature IDs to acceptance tests, and resolve material product decisions. Minor changes require classification and rationale.
+
 ### Stage 2 — Implementation Agent
 
 The Implementation Agent receives the plan and implements the smallest coherent change.
