@@ -22,6 +22,12 @@ Goal: preserve current functionality and establish a mechanically enforced found
 - [ ] Demonstrate a major change missing a reviewed spec or criterion-to-test mapping fails validation, and a compliant change passes.
 - [ ] Ensure existing non-trivial feature plans link requirements and tests before activating them.
 
+### M0-UX — UX definition
+- [x] Draft mobile experience spec with information architecture, screens, wireframes, edge states and acceptance-to-test mapping.
+- [ ] Review proposed navigation and first-launch behavior with developer; record scope decisions and independent review.
+- [ ] Capture deterministic web reference screenshots and document design tokens; distinguish actual reference from illustrative wireframes.
+- [ ] Link UX criteria to test paths and M1 implementation plan; ensure future major UX work requires reviewed screen/state designs and visual/interaction tests.
+
 ### M0-A — Reconcile source
 - [ ] Refresh branch comparison and inspect both diffs. Integrate relevant cross-platform-ui changes without losing updated AGENTS.md or agent-workflow.md.
 - [ ] Preserve GitHub Pages configuration if applicable; verify asset base paths and deployment behavior. Do not force-push or merge main.
@@ -82,6 +88,7 @@ Preserve source commits and existing tests; revert the recovery PR if a regressi
 | Independent review | Not performed | Pending separate review agent |
 | Product baseline and policy | Drafted | docs/product/README.md and docs/engineering/product-documentation-gate.md |
 | Product gate automation | Not implemented | Pending M0 implementation |
+| UX baseline | Drafted, not approved | docs/product/specs/mobile-experience.md |
 
 ## Next milestone
 Only after M0 exit gate, create M1 mobile mock-data plan and implement the first vertical slice without losing the verified web behavior.
