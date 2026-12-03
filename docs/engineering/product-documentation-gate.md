@@ -6,6 +6,7 @@ Major = any new user-facing capability, screen or substantial journey change; ne
 ## Mandatory sequence
 1. Planning agent reads product index, PRD, relevant spec and roadmap.
 2. Record major/minor classification and rationale. For major work create/update docs/product/specs/<feature>.md using product-spec template BEFORE app code changes; update PRD and catalog if contract changes. Record stable requirement/feature/acceptance IDs, journey, edge states, scope, metrics, risks and source/privacy obligations. Product approval means developer-approved scope or documented delegated decision; unresolved material decisions block implementation.
+For major user-facing changes, include navigation, screen wireframes or equivalent interaction descriptions, loading/empty/error/offline states, accessibility, and planned visual and behavioral tests. Review UX before implementation; document N/A for non-UI features. 
 3. Link approved spec and requirements from active engineering plan; map acceptance criteria to planned tests. Add/update feature registry. Minor work may reference existing spec or PRD and explain why no product change.
 4. Implementation agent follows plan, updates product docs if behavior changes (material deviation returns to planning), adds tests and runs regression suite.
 5. Independent review verifies classification, actual product behavior, test coverage and traceability. No merge with missing documentation, unresolved decisions, failed tests or actionable review findings. Documentation-only work can be reviewed without fake app test evidence.
