@@ -7,6 +7,7 @@ PNW Angler should evolve through a repeatable product and engineering loop, not 
 ```text
 Feedback or feature idea
   -> triage
+  -> classify major/minor and review product spec if major
   -> feature brief
   -> engineering plan
   -> test plan
@@ -82,7 +83,7 @@ feedback_reports
 
 ## Definition of ready
 
-A feature or bug is ready to implement only when it has:
+A feature or bug is ready to implement only when it satisfies the [product documentation gate](../engineering/product-documentation-gate.md) and has:
 
 1. Clear problem statement.
 2. User impact.
@@ -91,6 +92,7 @@ A feature or bug is ready to implement only when it has:
 5. Regression-risk notes.
 6. Data/source assumptions if applicable.
 7. Rollback or safe-fallback plan if applicable.
+8. Stable PRD and feature IDs (or documented minor rationale); major features require a reviewed product spec and acceptance-to-test mapping.
 
 ## Definition of done
 
