@@ -14,6 +14,14 @@ Goal: preserve current functionality and establish a mechanically enforced found
 - Fix and re-review: repeat until all actionable findings resolved. Record actual agent identities/roles and evidence. If independent agents unavailable, stop before merge and report blocker.
 
 ## Tasks and acceptance criteria
+### M0-P — Product definition (prerequisite to feature implementation)
+- [x] Draft canonical PRD, vision, personas, journeys, UX guidelines, catalog, and proposed success metrics.
+- [x] Draft product spec template and major/minor documentation gate.
+- [ ] Independent review of product baseline; resolve material scope decisions and record approval.
+- [ ] Implement mechanical product gate per docs/engineering/product-documentation-gate.md, including negative fixture tests and integration with required CI / pnpm verify.
+- [ ] Demonstrate a major change missing a reviewed spec or criterion-to-test mapping fails validation, and a compliant change passes.
+- [ ] Ensure existing non-trivial feature plans link requirements and tests before activating them.
+
 ### M0-A — Reconcile source
 - [ ] Refresh branch comparison and inspect both diffs. Integrate relevant cross-platform-ui changes without losing updated AGENTS.md or agent-workflow.md.
 - [ ] Preserve GitHub Pages configuration if applicable; verify asset base paths and deployment behavior. Do not force-push or merge main.
@@ -72,6 +80,8 @@ Preserve source commits and existing tests; revert the recovery PR if a regressi
 | Existing + new tests | Not run | Pending implementation |
 | CI and required checks | Not verified | Pending implementation |
 | Independent review | Not performed | Pending separate review agent |
+| Product baseline and policy | Drafted | docs/product/README.md and docs/engineering/product-documentation-gate.md |
+| Product gate automation | Not implemented | Pending M0 implementation |
 
 ## Next milestone
 Only after M0 exit gate, create M1 mobile mock-data plan and implement the first vertical slice without losing the verified web behavior.
