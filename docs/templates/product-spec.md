@@ -11,7 +11,7 @@ Milestone:
 ## Desired outcomes and success measures
 ## Scope and non-goals
 ## User journey and UI states
-Include loading, empty, offline, permission denial, unsupported/error states as applicable.
+Include navigation, wireframes or equivalent interaction descriptions, loading, empty, offline, permission denial, unsupported/error states, accessibility and planned visual/interaction regression tests as applicable. Record N/A rationale for non-UI work.
 ## Functional requirements and acceptance criteria
 Use stable requirement/criterion IDs and observable outcomes.
 ## Data provenance, privacy and safety
