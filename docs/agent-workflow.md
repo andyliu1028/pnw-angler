@@ -17,7 +17,7 @@ This is a project-level engineering requirement, not an optional suggestion.
 ## Required workflow
 
 ```text
-Requirement
+TPM intake → Product Manager requirements → Designer proposal (when UX changes)
     ↓
 Plan Agent
     ↓
@@ -25,7 +25,7 @@ Implementation Agent
     ↓
 Automated validation
     ↓
-Independent Review Agent
+Independent engineering review + Designer review (when UX changes)
     ↓
 Findings?
   ┌─┴─┐
@@ -35,7 +35,7 @@ Fix   Approve
   ↓
 Re-run validation
   ↓
-Independent Review Agent re-review
+Engineering re-review + Designer follow-up on UX findings
   ↓
 Repeat until no actionable findings remain
     ↓
@@ -50,7 +50,7 @@ The Plan Agent independently:
 - reads relevant product and architecture documentation
 - inspects the existing codebase
 - identifies scope and non-goals
-- defines acceptance criteria and edge cases
+- maps the Product Manager’s acceptance criteria and edge cases to technical checks
 - identifies research/data-source requirements
 - defines implementation tasks
 - defines validation steps
@@ -117,20 +117,26 @@ A feature may be merged only when:
 - acceptance criteria are satisfied
 - required automated validation passes
 - the independent Review Agent has no unresolved actionable findings
-- all required review iterations are complete
+- the Designer has verified the current UX against the design whenever the change affects users, and all required review iterations are complete
 - known limitations are documented
 
 If validation cannot be executed because the environment lacks required capabilities, the limitation must be explicitly reported. Do not claim that the feature passed unavailable checks.
 
 ## Agent roles
 
-### Orchestrator
+### Technical Program Manager (TPM)
 
-Owns the requirement from intake to merge gate. Coordinates the independent Plan, Implementation, Testing/QA, and Review stages. It must preserve role separation and may not collapse planning, implementation, and final review into one agent.
+The TPM acts as orchestrator. At intake, check the roadmap, active plans, issues and open PRs for existing owners. In the active plan or issue, record the milestone, next deliverable, owner, dependencies and exit criteria. Track blockers with an owner and next action. Escalate material tradeoffs to the developer. Coordinate separate PM, Designer, engineering Plan, Implementation and independent Review agents as applicable. At merge, verify the accepted scope, update milestone evidence, and assign the next unclaimed roadmap task to its owner.
 
-### Product / UX
+### Product Manager (PM)
 
-Clarifies user intent, defines acceptance criteria, edge cases, and mobile UX expectations. It should not invent regulatory facts.
+The PM translates the user goal into a problem statement, intended users, scope, non-goals and testable acceptance criteria. Link the requirement and feature IDs in the existing product spec or issue. For major changes, obtain the reviewed spec required by the product gate before implementation. For minor changes, reference the existing requirement or record the rationale. Route material scope changes back through the PM and update the plan before proceeding.
+
+### Designer
+
+For changes to screens, flows, interactions, user-facing copy, accessibility or displayed states, the Designer defines the intended journey and states before implementation. Record design decisions, accessibility expectations and acceptance examples in the product spec or issue. Use the existing UX guidelines and include relevant empty, error, offline or uncertain-rule states. For work with no user-facing impact, the TPM records the rationale in the PR.
+
+When the PR is ready, the Designer inspects the implemented experience against those criteria using a preview, screenshots, interaction tests or accessibility evidence appropriate to the change. Record the reviewed SHA, evidence, findings and verdict in the PR. Each actionable finding names the affected state, observed behavior, expected outcome and owner. The Implementation Agent addresses it and the Designer verifies the correction on the updated head. For later commits, record whether the prior UX evidence still applies or repeat affected checks. Missing evidence remains an open review item. The independent engineering reviewer also reviews the full diff.
 
 ### Research
 
@@ -163,7 +169,7 @@ Ask the developer only when a decision materially changes product intent, introd
 - Never commit directly to `main` for feature work.
 - Use a focused feature branch.
 - Keep commits coherent and reviewable.
-- Prefer a draft PR until validation and independent review are complete.
+- Keep work in draft while preparing the implementation and evidence. Mark the PR ready when reviewers can evaluate the complete change. Ready status starts review. Merge requires the gates above.
 - Never commit secrets, API keys, local environment files, or generated credentials.
 - Do not merge until the independent review gate is satisfied.
 

@@ -1,5 +1,7 @@
 ## Requirement and plan
 
+- TPM / milestone / next deliverable and owner (or link to active plan):
+- PM / requirements and measurable acceptance criteria (or existing requirement for minor work):
 - Change classification and rationale (major / minor):
 - Requirement or issue, execution plan, and acceptance criteria:
 - For a major feature, link the reviewed product spec, PRD and feature IDs:
@@ -10,6 +12,12 @@
 - Behavior at risk and corresponding test cases:
 - Commands, outcomes, and CI run for this revision:
 - Checks skipped or blocked, reason and remaining risk:
+
+## Design and UX review
+
+- UX impact and design or journey link (give rationale if no user-facing impact):
+- Designer, reviewed SHA, preview or test evidence and verdict:
+- UX findings, owner, corrections and re-review disposition:
 
 ## Independent review
 

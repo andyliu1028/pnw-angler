@@ -26,6 +26,8 @@ This repository follows an agent-first engineering workflow inspired by OpenAI h
 
 ## Mandatory multi-agent workflow
 
+The TPM coordinates delivery, the Product Manager defines requirements, and the Designer owns design and UX review for changes affecting users. Follow the [role assignments and handoffs](docs/agent-workflow.md#agent-roles). Record the UX impact and designer feedback on the PR. These roles work alongside the independent engineering stages below.
+
 Every non-trivial requirement MUST pass through these distinct stages:
 
 1. **Plan Agent** — independently interprets the requirement, inspects relevant repository context, defines scope and acceptance criteria, and produces the execution plan.
