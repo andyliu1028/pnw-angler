@@ -56,6 +56,8 @@ The Plan Agent independently:
 - defines validation steps
 - identifies meaningful risks and open decisions
 
+Record the agent instance responsible for each stage. The PR handoff links the plan, implementation evidence, and independent review. Every change, including a small documentation or harness fix, needs review by an agent other than its author. Non-trivial changes also require separate planning and implementation agents.
+
 The resulting execution plan must be persisted under `docs/exec-plans/` for non-trivial work.
 
 Before handing off major feature work, the Plan Agent MUST satisfy the [product documentation gate](engineering/product-documentation-gate.md): review the canonical [PRD](product/prd.md), persist a reviewed product spec, link requirement and feature IDs to acceptance tests, and resolve material product decisions. Minor changes require classification and rationale.
@@ -103,6 +105,8 @@ After fixes:
 1. re-run relevant automated validation
 2. have the independent Review Agent review the updated diff again
 3. repeat until the review is clean
+
+Record the full reviewed commit SHA, reviewer identity, verdict, and any findings in the PR or linked report. Each new commit after review needs a review of the updated head, including verification of any fixes. An agent review report and a GitHub approval are separate records. Only report a GitHub approval when one was actually submitted.
 
 The review agent must not simply mark old comments resolved without verifying the corresponding code change.
 

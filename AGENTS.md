@@ -37,7 +37,7 @@ Every non-trivial requirement MUST pass through these distinct stages:
 
 For substantial work, an Orchestrator may coordinate these roles, but the Orchestrator MUST NOT collapse Plan, Implementation, and Review into one agent. Delegation must preserve independent review.
 
-The agent workflow must record which role performed each stage in the execution plan or PR summary when practical.
+Every change requires a review by an independent agent. Record agent identities, reviewed commit SHA, validation evidence, and verdict using the [PR handoff](.github/pull_request_template.md). Follow the [agent workflow](docs/agent-workflow.md) for fixes and re-review.
 
 ## Mandatory product documentation gate
 
@@ -57,6 +57,8 @@ Read [product index](docs/product/README.md), [PRD](docs/product/prd.md), and [R
 4. Keep changes scoped and reviewable.
 
 ## During coding
+
+Follow the [coding standard](docs/engineering/coding-style.md) for TypeScript, React, and regression tests.
 
 - Prefer typed interfaces and schema validation.
 - Avoid hidden magic and implicit behavior.
