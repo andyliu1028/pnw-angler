@@ -1,5 +1,20 @@
 # Engineering Plan: <feature name>
 
+## Product gate
+Classification and rationale:
+Approved product spec path (mandatory for major):
+PRD requirement IDs / feature IDs:
+Acceptance criterion IDs and test mapping:
+Approval evidence / unresolved decisions:
+
+## Delivery handoff
+
+- TPM, milestone and exit criteria:
+- PM and linked requirements:
+- UX impact and Designer handoff when applicable:
+- Dependencies, blockers, owners and next actions:
+- Next deliverable and owner:
+
 ## Goal
 
 State the concrete engineering outcome.
@@ -36,6 +51,8 @@ Describe the implementation approach.
 pnpm lint
 pnpm typecheck
 pnpm test
+pnpm build
+# pnpm verify once implemented in M0
 ```
 
 ## Rollback plan

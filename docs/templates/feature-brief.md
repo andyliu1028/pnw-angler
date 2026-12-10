@@ -4,6 +4,15 @@
 
 Backlog | Active | Blocked | Done
 
+## Product traceability
+Classification: Major | Minor
+Rationale:
+PRD requirement IDs:
+Feature IDs:
+Product spec path (mandatory for major):
+Product scope approval and evidence:
+Active engineering plan:
+
 ## Problem statement
 
 What user problem are we solving?
@@ -39,6 +48,11 @@ List any WDFW, NOAA, map, or backend data assumptions.
 - [ ] 
 - [ ] 
 - [ ] 
+
+## Acceptance-to-test mapping
+
+| Criterion ID | Feature ID | Test file/case |
+|---|---|---|
 
 ## Test plan summary
 

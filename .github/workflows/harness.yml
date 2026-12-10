@@ -1,0 +1,32 @@
+name: Harness hygiene
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check changed lines for whitespace errors
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BASE: ${{ github.event.before }}
+          PUSH_HEAD: ${{ github.sha }}
+        run: |
+          if [[ -n "$PR_HEAD" ]]; then
+            git diff --check "$PR_BASE...$PR_HEAD"
+          elif [[ "$PUSH_BASE" =~ ^0+$ ]]; then
+            git diff --check "$(git hash-object -t tree /dev/null)" "$PUSH_HEAD"
+          else
+            git diff --check "$PUSH_BASE" "$PUSH_HEAD"
+          fi

@@ -8,6 +8,7 @@ Every feature must include tests, and every change must prove it did not regress
 
 ```text
 Feature request
+  -> product classification / major product spec
   -> feature brief
   -> acceptance criteria
   -> test plan
@@ -20,7 +21,7 @@ Feature request
 
 When implementing a feature:
 
-1. Read `AGENTS.md` and the active feature plan.
+1. Read `AGENTS.md`, the [PRD](../product/prd.md), the [product gate](product-documentation-gate.md), and active plan. Major features require a reviewed product spec before coding; minor changes require classification and rationale.
 2. Confirm the acceptance criteria are specific and testable.
 3. Identify regression risks before editing code.
 4. Add or update tests first where practical.
@@ -41,7 +42,10 @@ When implementing a feature:
 | Mobile sync | Offline/online sync tests |
 | Feedback intake | API, validation, and persistence tests |
 
-## Regression gate
+## Product and regression gate
+
+The independent reviewer must reject missing product traceability or unresolved material decisions. Implement the mechanical product gate as part of M0; until then this is a mandatory review requirement, not an active CI check.
+
 
 A pull request should not merge unless:
 

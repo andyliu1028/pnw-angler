@@ -26,6 +26,8 @@ This repository follows an agent-first engineering workflow inspired by OpenAI h
 
 ## Mandatory multi-agent workflow
 
+The TPM coordinates delivery, the Product Manager defines requirements, and the Designer owns design and UX review for changes affecting users. Follow the [role assignments and handoffs](docs/agent-workflow.md#agent-roles). Record the UX impact and designer feedback on the PR. These roles work alongside the independent engineering stages below.
+
 Every non-trivial requirement MUST pass through these distinct stages:
 
 1. **Plan Agent** — independently interprets the requirement, inspects relevant repository context, defines scope and acceptance criteria, and produces the execution plan.
@@ -37,7 +39,17 @@ Every non-trivial requirement MUST pass through these distinct stages:
 
 For substantial work, an Orchestrator may coordinate these roles, but the Orchestrator MUST NOT collapse Plan, Implementation, and Review into one agent. Delegation must preserve independent review.
 
-The agent workflow must record which role performed each stage in the execution plan or PR summary when practical.
+Every change requires a review by an independent agent. Record agent identities, reviewed commit SHA, validation evidence, and verdict using the [PR handoff](.github/pull_request_template.md). Follow the [agent workflow](docs/agent-workflow.md) for fixes and re-review.
+
+## Mandatory product documentation gate
+
+Read [product index](docs/product/README.md), [PRD](docs/product/prd.md), and [ROADMAP](ROADMAP.md) before non-trivial work. Follow [product documentation gate](docs/engineering/product-documentation-gate.md).
+
+- Plan Agent MUST classify changes as major/minor with rationale. Major includes new capabilities, screens, substantial journeys, sources/coverage, rule/geo/offline/permission semantics, privacy or material scope changes.
+- Before major feature code, create/update a reviewed product spec in docs/product/specs/ using docs/templates/product-spec.md; link PRD IDs, feature IDs, acceptance criteria and planned tests. Update canonical PRD/catalog if product contract changes.
+- Minor fixes still require existing requirement link or rationale and regression tests. Do not divide major work to evade the gate.
+- Implementation MUST stop on unresolved material product decisions. Material deviations return to planning; reviewer MUST verify product traceability and acceptance evidence before approval.
+- Mechanical enforcement is an M0 deliverable; until implemented, do not claim CI enforces this rule.
 
 ## Before coding
 
@@ -47,6 +59,8 @@ The agent workflow must record which role performed each stage in the execution 
 4. Keep changes scoped and reviewable.
 
 ## During coding
+
+Follow the [coding standard](docs/engineering/coding-style.md) for TypeScript, React, and regression tests.
 
 - Prefer typed interfaces and schema validation.
 - Avoid hidden magic and implicit behavior.
