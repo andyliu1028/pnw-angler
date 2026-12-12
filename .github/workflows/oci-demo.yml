@@ -1,0 +1,64 @@
+name: Verify OCI demo access
+on: workflow_dispatch
+permissions: {}
+jobs:
+  verify:
+    if: github.repository_id == '1250772452' && github.ref == 'refs/heads/main' && github.ref_protected
+    environment: oci-demo
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+    steps:
+      - name: Exchange identity and verify namespace
+        env:
+          DOMAIN: ${{ vars.OCI_DOMAIN_HOST }}
+          REGION: ${{ vars.OCI_REGION }}
+          CLIENT: ${{ vars.OCI_CLIENT_ID }}
+          SECRET: ${{ secrets.OCI_CLIENT_SECRET }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { generateKeyPairSync, sign } from 'node:crypto';
+          const { DOMAIN, REGION, CLIENT, SECRET } = process.env;
+          if (!/^[a-z0-9-]+\.identity\.oraclecloud\.com$/.test(DOMAIN) ||
+              !/^[a-z]+-[a-z0-9-]+-\d+$/.test(REGION) || !CLIENT || !SECRET) {
+            throw Error('Check oci-demo environment settings');
+          }
+          async function request(url, options, stage) {
+            const response = await fetch(url, { ...options, redirect: 'error' });
+            if (!response.ok) throw Error(stage + ' HTTP ' + response.status);
+            return response.json();
+          }
+          const url = new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
+          url.searchParams.set('audience', 'urn:pnw-angler:oci-demo');
+          const { value } = await request(url, {
+            headers: { Authorization: 'Bearer ' + process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN }
+          }, 'GitHub OIDC');
+          const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+          const basic = Buffer.from(CLIENT + ':' + SECRET).toString('base64');
+          const { token } = await request('https://' + DOMAIN + '/oauth2/v1/token', {
+            method: 'POST',
+            headers: { Authorization: 'Basic ' + basic },
+            body: new URLSearchParams({
+              grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
+              requested_token_type: 'urn:oci:token-type:oci-rpst',
+              public_key: publicKey.export({ type: 'spki', format: 'pem' }),
+              subject_token: value,
+              subject_token_type: 'jwt',
+              res_type: 'githubactions',
+              rpst_exp: '20'
+            })
+          }, 'OCI exchange');
+          if (!token) throw Error('Missing OCI token');
+          const host = 'objectstorage.' + REGION + '.oraclecloud.com';
+          const date = new Date().toUTCString();
+          const data = '(request-target): get /n/\nhost: ' + host + '\ndate: ' + date;
+          const signature = sign('RSA-SHA256', Buffer.from(data), privateKey).toString('base64');
+          const authorization = 'Signature version="1",keyId="ST$' + token +
+            '",algorithm="rsa-sha256",headers="(request-target) host date",signature="' + signature + '"';
+          const namespace = await request('https://' + host + '/n/', {
+            headers: { date, authorization }
+          }, 'GetNamespace');
+          if (typeof namespace !== 'string' || !namespace) throw Error('Invalid namespace response');
+          console.log('OCI authentication succeeded');
+          NODE
