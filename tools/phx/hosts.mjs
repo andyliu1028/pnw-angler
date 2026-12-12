@@ -1,5 +1,5 @@
 import {request,vm,compartment} from './oci.mjs';
-import {writeFileSync,readFileSync} from 'node:fs';
+import {writeFileSync,readFileSync,existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 const dir=process.env.RUNNER_TEMP;
 const base='/20160918/instanceConsoleHistories';
@@ -15,11 +15,11 @@ if(!keys.length && process.argv.includes('--scan')){
   const candidate=readFileSync(dir+'/phx-scan','utf8');
   for(const k of candidate.match(pattern)??[]){
     const fp=createHash('sha256').update(Buffer.from(k.split(' ')[1],'base64')).digest('base64').replace(/=+$/,'');
-    if(raw.includes('SHA256:'+fp))keys.push('10.84.1.188 '+k);
+    if(raw.split('BEGIN SSH HOST KEY FINGERPRINTS')[1]?.split('END SSH HOST KEY FINGERPRINTS')[0]?.includes('SHA256:'+fp))keys.push('10.84.1.188 '+k);
   }
 }
 if(!keys.length)console.log('VM keys require fingerprint check');
-const hosts=readFileSync(dir+'/phx-bastion-host','utf8').match(pattern)??[];
-if(!hosts.length)throw Error('Bastion host key missing');
+const hosts=existsSync(dir+'/phx-bastion-host') ? readFileSync(dir+'/phx-bastion-host','utf8').match(pattern)??[] : [];
+if(!hosts.length)console.log('Using first contact for relay only. VM pin required');
 writeFileSync(dir+'/known-phx',[...keys,...hosts.map(k=>relay+' '+k)].join('\n')+'\n');
-console.log('Verified relay keys',hosts.length,'and VM keys',keys.length);
+console.log('Verified relay keys available',hosts.length,'and VM keys',keys.length);

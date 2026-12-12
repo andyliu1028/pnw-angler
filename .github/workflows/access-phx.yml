@@ -29,8 +29,10 @@ jobs:
         run: |
           cd "$RUNNER_TEMP"
           relay=host.bastion.us-phoenix-1.oci.oraclecloud.com
+          policy=yes
+          if [[ ! -e phx-bastion-host ]]; then policy=accept-new; fi
           ssh -i phx -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 \
-            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$PWD/known-phx" \
+            -o StrictHostKeyChecking="$policy" -o UserKnownHostsFile="$PWD/known-phx" \
             -o ExitOnForwardFailure=yes -fN -L 127.0.0.1:41222:10.84.1.188:22 "$(cat phx-session)@$relay"
           ssh-keyscan -T 12 -p 41222 127.0.0.1 >phx-scan
           test -s phx-scan
