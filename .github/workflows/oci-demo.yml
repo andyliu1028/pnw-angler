@@ -3,7 +3,7 @@ on: workflow_dispatch
 permissions: {}
 jobs:
   verify:
-    if: github.repository_id == '1250772452' && github.ref == 'refs/heads/main' && github.ref_protected
+    if: github.repository_id == '1250772452' && github.ref == 'refs/heads/main'
     environment: oci-demo
     runs-on: ubuntu-24.04
     timeout-minutes: 5
