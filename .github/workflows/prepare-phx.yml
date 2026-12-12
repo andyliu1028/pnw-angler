@@ -1,0 +1,23 @@
+name: Prepare private Phoenix access
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency: private-phx
+jobs:
+  prepare:
+    if: github.repository_id == '1250772452' && github.ref == 'refs/heads/main' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    environment: oci-pnw-angler
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/phx
+      - name: Enable private Oracle service access and managed SSH
+        env:
+          PEM: ${{ secrets.OCI_PRIVATE_KEY }}
+          FP: ${{ vars.OCI_KEY_FINGERPRINT }}
+          TEN: ${{ vars.OCI_TENANCY_ID }}
+          USER_ID: ${{ vars.OCI_USER_ID }}
+        run: node tools/phx/prepare.mjs

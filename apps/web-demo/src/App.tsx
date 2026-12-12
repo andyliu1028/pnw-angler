@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Anchor, Bell, Compass, Fish, LocateFixed, MapPin, Waves } from 'lucide-react';
+import { Anchor, Bell, Compass, Fish, LocateFixed, Waves } from 'lucide-react';
 import { getVisibleTiles, latLonToPixel, latToWorldY, lonToWorldX, worldXToLon, worldYToLat } from './mapProjection';
 import type { MapCenter } from './mapProjection';
 
@@ -33,7 +33,8 @@ const toneClasses: Record<Tone, string> = {
   slate: 'bg-slate-100 text-slate-700 border-slate-200',
 };
 
-const colorByTone: Record<Exclude<Tone, 'slate'>, string> = {
+const colorByTone: Record<Tone, string> = {
+  slate: '#64748b',
   emerald: '#059669',
   rose: '#e11d48',
   amber: '#d97706',
