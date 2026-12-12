@@ -4,7 +4,7 @@ permissions: {}
 jobs:
   verify:
     if: github.repository_id == '1250772452' && github.ref == 'refs/heads/main'
-    environment: oci-demo
+    environment: oci-pnw-angler
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -22,7 +22,7 @@ jobs:
           const { DOMAIN, REGION, CLIENT, SECRET } = process.env;
           if (!/^[a-z0-9-]+\.identity\.oraclecloud\.com$/.test(DOMAIN) ||
               !/^[a-z]+-[a-z0-9-]+-\d+$/.test(REGION) || !CLIENT || !SECRET) {
-            throw Error('Check oci-demo environment settings');
+            throw Error('Check oci-pnw-angler environment settings');
           }
           async function request(url, options, stage) {
             const response = await fetch(url, { ...options, redirect: 'error' });
