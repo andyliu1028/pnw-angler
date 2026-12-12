@@ -4,8 +4,8 @@ The first run checks identity only. The demo uses mock regulations. A separate r
 
 ## Before enabling
 
-1. Use the repository's existing review process for the workflow change. Before approving a run, verify its commit SHA and workflow match the reviewed version.
-2. In the oci-demo environment select only the main branch, enable Required reviewers and add the repository owner. Leave Prevent self-review unchecked so the sole maintainer can approve a manually dispatched run. Disable administrator bypass. Confirm a main run waits for approval before activating OCI trust or adding secrets.
+1. Use the existing PR review process. Before enabling credentials for unattended runs, verify that direct unreviewed changes to the privileged workflow are blocked. A main-only environment rule alone does not enforce code review.
+2. In the oci-demo environment allow deployments only from the main branch. Leave Required reviewers unchecked. Reviewed releases may deploy without a separate deployment approval.
 3. In the private OCI identity domain, configure a dedicated confidential OAuth client without admin roles. Use separate setup authority for the identity propagation trust. Authorize only the runtime client ID. Use issuer https://token.actions.githubusercontent.com and public key endpoint https://token.actions.githubusercontent.com/.well-known/jwks, type JWT, subjectType Resource, allowImpersonation true and impersonatingResource githubactions. Check for existing trusts and policies covering this type before enabling. Avoid expanding an existing shared trust.
 4. Require these exact claim validations. Verify the actual subject before activation if GitHub has customized its format.
 
@@ -17,11 +17,11 @@ The first run checks identity only. The demo uses mock regulations. A separate r
 | environment | oci-demo |
 | workflow_ref | andyliu1028/pnw-angler/.github/workflows/oci-demo.yml@refs/heads/main |
 
-5. Set environment variables OCI_DOMAIN_HOST (commercial identity domain hostname only), OCI_REGION and OCI_CLIENT_ID. Transfer OCI_CLIENT_SECRET directly to the environment secret. Keep admin credentials out of GitHub.
+5. Set environment variables OCI_DOMAIN_HOST (commercial identity domain hostname only), OCI_REGION and OCI_CLIENT_ID. After verifying the workflow is protected, transfer OCI_CLIENT_SECRET directly to the environment secret. Keep admin credentials out of GitHub.
 
 ## Verify and revoke
 
-After review and merge, select Actions → Verify OCI demo access → Run workflow → main. Expect OCI authentication succeeded after environment approval. A branch run should skip before requesting credentials. GetNamespace without compartment requires no added storage policy. Check OCI audit for the expected principal. Revoke by disabling the dedicated trust and client and removing the environment secret. Allow issued 20-minute tokens to expire.
+After review and merge, select Actions → Verify OCI demo access → Run workflow → main. Expect OCI authentication succeeded. A branch run should skip before requesting credentials. GetNamespace without compartment requires no added storage policy. Check OCI audit for the expected principal. Revoke by disabling the dedicated trust and client and removing the environment secret. Allow issued 20-minute tokens to expire.
 
 For releases, build the reviewed SHA with a reviewed lockfile in a separate unprivileged job. Test the authenticated site at phone width, verify map and asset loading, and confirm anonymous access is blocked.
 
