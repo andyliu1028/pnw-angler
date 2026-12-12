@@ -13,11 +13,11 @@
   },
   "dependencies": {
     "@vitejs/plugin-react": "latest",
-    "vite": "latest",
-    "typescript": "latest",
+    "lucide-react": "latest",
     "react": "latest",
     "react-dom": "latest",
-    "lucide-react": "latest"
+    "typescript": "latest",
+    "vite": "latest"
   },
   "devDependencies": {
     "@eslint/js": "latest",
@@ -34,6 +34,7 @@
     "jsdom": "latest",
     "postcss": "latest",
     "tailwindcss": "3.4.17",
+    "typescript-eslint": "^8.75.0",
     "vitest": "latest"
   }
 }
