@@ -27,6 +27,7 @@ export async function request(path, method='GET', payload, etag) {
   const response = await fetch('https://'+host+path,{method,body,headers,redirect:'error',signal:AbortSignal.timeout(20000)});
   const text=await response.text();
   const data=path.includes('/data?') && response.ok ? text : text ? JSON.parse(text) : null;
+  if (!response.ok && response.status===400 && path.startsWith("/20160918/")) console.error("Validation:",String(data?.message).replace(/[A-Za-z0-9+_=-]{20,}/g,"[redacted]").replace(/[^A-Za-z0-9 .,()-]/g," ").slice(0,220));
   if (!response.ok) throw Object.assign(Error([service,method,path.split('/')[2],response.status,String(data?.code).replace(/\W/g,'')].join(' ')),{status:response.status});
   return {data,etag:response.headers.get('etag')};
 }
