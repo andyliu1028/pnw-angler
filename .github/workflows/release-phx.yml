@@ -1,0 +1,131 @@
+name: PNW Angler private release
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['apps/web-demo/**', 'tools/phx/**', '.github/workflows/release-phx.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.repository_id == '1250772452' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Validate and package static web release
+        working-directory: apps/web-demo
+        run: |
+          npm ci --ignore-scripts --workspaces=false --no-audit --no-fund
+          npm run lint
+          npm run typecheck
+          npm test
+          npm run build
+          echo "$GITHUB_SHA" >dist/release.txt
+          tar -C dist -cf "$RUNNER_TEMP/site.tar" .
+      - name: Browser smoke test on the runner
+        run: |
+          python3 -m http.server 18443 --bind 127.0.0.1 --directory apps/web-demo/dist >/dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:18443/ >/dev/null
+          node tools/phx/browser.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: web-${{ github.sha }}
+          path: ${{ runner.temp }}/site.tar
+          if-no-files-found: error
+          retention-days: 1
+  deploy:
+    needs: build
+    concurrency: private-phx
+    if: github.repository_id == '1250772452' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && vars.PHX_RELEASE_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    environment: oci-pnw-angler
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/phx
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: web-${{ github.sha }}
+          path: ${{ runner.temp }}/payload
+      - name: Generate temporary Bastion client identity
+        run: ssh-keygen -q -t rsa -b 3072 -N '' -f "$RUNNER_TEMP/phx"
+      - name: Open temporary port forwarding session
+        env:
+          PEM: ${{ secrets.OCI_PRIVATE_KEY }}
+          FP: ${{ vars.OCI_KEY_FINGERPRINT }}
+          TEN: ${{ vars.OCI_TENANCY_ID }}
+          USER_ID: ${{ vars.OCI_USER_ID }}
+        run: |
+          node --input-type=module -e 'import {openSession} from "./tools/phx/session.mjs"; await openSession()'
+          node tools/phx/hosts.mjs
+      - name: Verify private SSH through the Bastion
+        run: |
+          cd "$RUNNER_TEMP"
+          relay=host.bastion.us-phoenix-1.oci.oraclecloud.com
+          policy=yes
+          if [[ ! -e phx-bastion-host ]]; then policy=accept-new; fi
+          ssh -i phx -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking="$policy" -o UserKnownHostsFile="$PWD/known-phx" \
+            -o ExitOnForwardFailure=yes -fN -L 127.0.0.1:41222:10.84.1.188:22 "$(cat phx-session)@$relay"
+          ssh-keyscan -T 12 -p 41222 127.0.0.1 >phx-scan
+          test -s phx-scan
+          echo 'Private SSH service reached through Bastion'
+      - name: Authenticate the VM against Oracle console history
+        env:
+          PEM: ${{ secrets.OCI_PRIVATE_KEY }}
+          FP: ${{ vars.OCI_KEY_FINGERPRINT }}
+          TEN: ${{ vars.OCI_TENANCY_ID }}
+          USER_ID: ${{ vars.OCI_USER_ID }}
+        run: |
+          node tools/phx/hosts.mjs --scan
+          cd "$RUNNER_TEMP"
+          grep -q '^10\.84\.1\.188 ' known-phx
+          cut -d' ' -f2,3 phx-scan | grep -Fxf - <(grep '^10\.84\.1\.188 ' known-phx | cut -d' ' -f2,3) >/dev/null
+          echo 'Verified VM host identity'
+      - name: Install release over restricted SSH and verify the VM endpoint
+        env:
+          DEPLOY_KEY: ${{ secrets.PHX_DEPLOY_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          unset GH_TOKEN
+          umask 077
+          key="$RUNNER_TEMP/phx-release"
+          test -n "$DEPLOY_KEY"
+          printf '%s\n' "$DEPLOY_KEY" >"$key"
+          unset DEPLOY_KEY
+          trap 'rm -f "$key"' EXIT
+          options=(-p 41222 -o HostKeyAlias=10.84.1.188 -o StrictHostKeyChecking=yes
+            -o UserKnownHostsFile="$RUNNER_TEMP/known-phx" -o ConnectTimeout=15 -o BatchMode=yes)
+          if ssh "${options[@]}" -o PreferredAuthentications=none -T pnwdeploy@127.0.0.1 true 2>"$RUNNER_TEMP/deny"; then exit 1; fi
+          grep -q 'Permission denied' "$RUNNER_TEMP/deny"
+          echo 'Verified rejection of anonymous SSH'
+          client=(ssh "${options[@]}" -o IdentitiesOnly=yes -i "$key")
+          "${client[@]}" -fN -o ExitOnForwardFailure=yes -L 127.0.0.1:18443:127.0.0.1:18443 pnwdeploy@127.0.0.1
+          "${client[@]}" -T pnwdeploy@127.0.0.1 "deploy $GITHUB_SHA" <"$RUNNER_TEMP/payload/site.tar"
+          if ! timeout 100 node tools/phx/browser.mjs; then
+            "${client[@]}" -T pnwdeploy@127.0.0.1 "rollback $GITHUB_SHA"
+            exit 1
+          fi
+      - name: Revoke temporary session and remove runner IP
+        if: always()
+        env:
+          PEM: ${{ secrets.OCI_PRIVATE_KEY }}
+          FP: ${{ vars.OCI_KEY_FINGERPRINT }}
+          TEN: ${{ vars.OCI_TENANCY_ID }}
+          USER_ID: ${{ vars.OCI_USER_ID }}
+        run: node --input-type=module -e 'import {closeSession} from "./tools/phx/session.mjs"; await closeSession()'
