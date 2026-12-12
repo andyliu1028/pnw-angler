@@ -4,9 +4,9 @@ The first run checks identity only. The demo uses mock regulations. A separate r
 
 ## Before enabling
 
-1. Verify main enforces review. This check skips unprotected refs. Coordinate any branch rule changes with the existing review and merge automation.
-2. Under repository Settings → Environments, create oci-demo. Select the main branch only, require an independent reviewer, prevent self-review and disable bypass. Review the triggering SHA and workflow before approval.
-3. In the private OCI identity domain, configure a dedicated confidential OAuth client without admin roles. Use separate setup authority for the identity propagation trust. Authorize only the runtime client ID. Use issuer https://token.actions.githubusercontent.com, type JWT, subjectType Resource, allowImpersonation true and impersonatingResource githubactions. Check for existing trusts and policies covering this type before enabling. Avoid expanding an existing shared trust.
+1. Use the repository's existing review process for the workflow change. Before approving a run, verify its commit SHA and workflow match the reviewed version.
+2. In the oci-demo environment select only the main branch, enable Required reviewers and add the repository owner. Leave Prevent self-review unchecked so the sole maintainer can approve a manually dispatched run. Disable administrator bypass. Confirm a main run waits for approval before activating OCI trust or adding secrets.
+3. In the private OCI identity domain, configure a dedicated confidential OAuth client without admin roles. Use separate setup authority for the identity propagation trust. Authorize only the runtime client ID. Use issuer https://token.actions.githubusercontent.com and public key endpoint https://token.actions.githubusercontent.com/.well-known/jwks, type JWT, subjectType Resource, allowImpersonation true and impersonatingResource githubactions. Check for existing trusts and policies covering this type before enabling. Avoid expanding an existing shared trust.
 4. Require these exact claim validations. Verify the actual subject before activation if GitHub has customized its format.
 
 | Claim | Value |
