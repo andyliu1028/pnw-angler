@@ -31,9 +31,13 @@ jobs:
           relay=host.bastion.us-phoenix-1.oci.oraclecloud.com
           policy=yes
           if [[ ! -e phx-bastion-host ]]; then policy=accept-new; fi
-          ssh -i phx -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 \
+          for delay in 3 6 12 24; do
+            sleep "$delay"
+            if ssh -i phx -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 \
             -o StrictHostKeyChecking="$policy" -o UserKnownHostsFile="$PWD/known-phx" \
-            -o ExitOnForwardFailure=yes -fN -L 127.0.0.1:41222:10.84.1.58:22 "$(cat phx-session)@$relay"
+            -o ExitOnForwardFailure=yes -fN -L 127.0.0.1:41222:10.84.1.58:22 "$(cat phx-session)@$relay"; then break; fi
+            if [[ "$delay" == 24 ]]; then exit 1; fi
+          done
           ssh-keyscan -T 12 -p 41222 127.0.0.1 >phx-scan
           test -s phx-scan
           echo 'Private SSH service reached through Bastion'

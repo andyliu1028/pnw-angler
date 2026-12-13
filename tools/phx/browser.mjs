@@ -35,7 +35,8 @@ const exited = once(browser, 'exit').catch(() => {});
 let socket;
 try {
   let port;
-  for (let i = 0; i < 100 && !port; i++) {
+  for (let i = 0; i < 300 && !port; i++) {
+    if (browser.exitCode !== null) throw Error('Chrome exited during startup with code ' + browser.exitCode);
     const file = await readFile(join(profile, 'DevToolsActivePort'), 'utf8').catch(() => '');
     port = file.match(/^([0-9]+)\n/)?.[1];
     if (!port) await sleep(100);
