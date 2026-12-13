@@ -18,4 +18,10 @@ Point all live checks and release operations at the replacement instance ID and 
 
 Keep the original server and its boot volume intact until the replacement passes the live browser checks, anonymous SSH denial and temporary access cleanup. On failure, preserve the original and report the failed check. After success, confirm the old and new instance IDs differ, retire only the approved original server and its boot volume, and verify the replacement remains healthy. Leave unrelated resources untouched.
 
+## Supervised release checks
+
+- Keep the global release flag off. Require manual dispatch with the exact reviewed commit SHA and verify it matches both the run and current main before using the temporary signer. Reject mismatches.
+- Bastion rejected the first public key after reporting ACTIVE. Retry only the initial relay login with bounded attempts and backoff. Keep host verification intact. Never retry publication as part of connection setup. On exhaustion, fail and clean up.
+- Give Chrome a bounded startup window for its local debugging endpoint. Fail promptly if Chrome exits or the deadline expires. Keep browser assertions and rollback intact.
+
 The independent plan agent prepared this plan. Record implementation, validation, independent review and any re-review in the PR before merge.

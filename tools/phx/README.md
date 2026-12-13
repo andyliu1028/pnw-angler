@@ -14,7 +14,7 @@ The installer adds pnwdeploy, a restricted SSH account, and pnw-private.service.
 
 ## Activate and validate
 
-Select a restricted OCI identity for ongoing releases. The temporary admin signer is for supervised setup only. Protect the workflow and tools before enabling unattended use. The repository variable PHX_RELEASE_ENABLED must be true to publish. Dispatch release-phx.yml from main for the first release. Subsequent web changes on main run automatically. A skipped deploy means only the build was tested.
+Select a restricted OCI identity for ongoing releases. The temporary admin signer is for supervised setup only. Protect the workflow and tools before enabling unattended use. For a supervised manual release only, set the repository variable PHX_SUPERVISED_SHA to the reviewed main commit and clear it after dispatch. For automatic publishing set PHX_RELEASE_ENABLED to true after restricting the signer and protecting workflow changes. Dispatch release-phx.yml from main for the first release. Subsequent web changes on main run automatically. A skipped deploy means only the build was tested.
 
 The workflow checks anonymous SSH denial, serves the commit through a tunnel at http://127.0.0.1:18443/ and verifies the release, app, CSS, JS, polygons and external tile images in Chrome. That address only works on the machine holding the authenticated tunnel. HTTP itself trusts VM loopback. For manual viewing, forward local port 18443 to 127.0.0.1:18443 using an authenticated SSH session to the VM via Bastion. No public URL exists.
 
