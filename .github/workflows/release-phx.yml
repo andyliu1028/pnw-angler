@@ -1,19 +1,55 @@
 name: PNW Angler private release
 on:
   workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Current main commit to deploy from phx-publisher
+        required: false
+        type: string
   push:
     branches: [main]
-    paths: ['apps/web-demo/**', 'tools/phx/**', '.github/workflows/release-phx.yml']
-permissions:
-  contents: read
+permissions: {}
 jobs:
+  dispatch:
+    if: github.repository_id == '1250772452' && github.ref == 'refs/heads/main' && vars.PHX_RELEASE_ENABLED == 'true'
+    permissions:
+      actions: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Request the locked publisher
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/release-phx.yml/dispatches" \
+            -f ref=phx-publisher -f "inputs[source_sha]=$GITHUB_SHA" --silent
+  source:
+    if: github.repository_id == '1250772452' && github.ref == 'refs/heads/phx-publisher' && github.event_name == 'workflow_dispatch' && github.run_attempt == '1' && vars.PHX_RELEASE_ENABLED == 'true'
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require the exact current main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$SOURCE_SHA"
+          echo "Building $SOURCE_SHA"
   build:
-    if: github.repository_id == '1250772452' && github.ref == 'refs/heads/main'
+    needs: source
+    permissions:
+      contents: read
+    env:
+      SOURCE_SHA: ${{ inputs.source_sha }}
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
+          ref: ${{ inputs.source_sha }}
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -21,12 +57,13 @@ jobs:
       - name: Validate and package static web release
         working-directory: apps/web-demo
         run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
           npm ci --ignore-scripts --workspaces=false --no-audit --no-fund
           npm run lint
           npm run typecheck
           npm test
           npm run build
-          echo "$GITHUB_SHA" >dist/release.txt
+          echo "$SOURCE_SHA" >dist/release.txt
           tar -C dist -cf "$RUNNER_TEMP/site.tar" .
       - name: Browser smoke test on the runner
         run: |
@@ -37,14 +74,17 @@ jobs:
           node tools/phx/browser.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: web-${{ github.sha }}
+          name: web-${{ inputs.source_sha }}
           path: ${{ runner.temp }}/site.tar
           if-no-files-found: error
           retention-days: 1
   deploy:
     needs: build
     concurrency: private-phx
-    if: github.repository_id == '1250772452' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && (vars.PHX_RELEASE_ENABLED == 'true' || (github.event_name == 'workflow_dispatch' && github.sha == vars.PHX_SUPERVISED_SHA))
+    permissions:
+      contents: read
+    env:
+      SOURCE_SHA: ${{ inputs.source_sha }}
     runs-on: ubuntu-24.04
     environment: oci-pnw-angler
     timeout-minutes: 20
@@ -58,12 +98,12 @@ jobs:
           node-version: 24
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: web-${{ github.sha }}
+          name: web-${{ inputs.source_sha }}
           path: ${{ runner.temp }}/payload
       - name: Check main before opening the private session
         env:
           GH_TOKEN: ${{ github.token }}
-        run: test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$SOURCE_SHA"
       - name: Generate temporary Bastion client identity
         run: ssh-keygen -q -t rsa -b 3072 -N '' -f "$RUNNER_TEMP/phx"
       - name: Open temporary port forwarding session
@@ -74,7 +114,8 @@ jobs:
           USER_ID: ${{ vars.OCI_USER_ID }}
         run: |
           node --input-type=module -e 'import {openSession} from "./tools/phx/session.mjs"; await openSession()'
-          node tools/phx/hosts.mjs
+      - name: Load reviewed VM host key
+        run: node tools/phx/hosts.mjs
       - name: Verify private SSH through the Bastion
         run: |
           cd "$RUNNER_TEMP"
@@ -88,17 +129,11 @@ jobs:
             -o ExitOnForwardFailure=yes -fN -L 127.0.0.1:41222:10.84.1.58:22 "$(cat phx-session)@$relay"; then break; fi
             if [[ "$delay" == 24 ]]; then exit 1; fi
           done
-          ssh-keyscan -T 12 -p 41222 127.0.0.1 >phx-scan
+          ssh-keyscan -t ed25519 -T 12 -p 41222 127.0.0.1 >phx-scan
           test -s phx-scan
           echo 'Private SSH service reached through Bastion'
-      - name: Authenticate the VM against Oracle console history
-        env:
-          PEM: ${{ secrets.OCI_PRIVATE_KEY }}
-          FP: ${{ vars.OCI_KEY_FINGERPRINT }}
-          TEN: ${{ vars.OCI_TENANCY_ID }}
-          USER_ID: ${{ vars.OCI_USER_ID }}
+      - name: Authenticate the VM against the pinned host key
         run: |
-          node tools/phx/hosts.mjs --scan
           cd "$RUNNER_TEMP"
           grep -q '^10\.84\.1\.58 ' known-phx
           cut -d' ' -f2,3 phx-scan | grep -Fxf - <(grep '^10\.84\.1\.58 ' known-phx | cut -d' ' -f2,3) >/dev/null
@@ -109,7 +144,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$SOURCE_SHA"
           unset GH_TOKEN
           umask 077
           key="$RUNNER_TEMP/phx-release"
@@ -124,9 +159,9 @@ jobs:
           echo 'Verified rejection of anonymous SSH'
           client=(ssh "${options[@]}" -o IdentitiesOnly=yes -i "$key")
           "${client[@]}" -fN -o ExitOnForwardFailure=yes -L 127.0.0.1:18443:127.0.0.1:18443 pnwdeploy@127.0.0.1
-          "${client[@]}" -T pnwdeploy@127.0.0.1 "deploy $GITHUB_SHA" <"$RUNNER_TEMP/payload/site.tar"
+          "${client[@]}" -T pnwdeploy@127.0.0.1 "deploy $SOURCE_SHA" <"$RUNNER_TEMP/payload/site.tar"
           if ! timeout 100 node tools/phx/browser.mjs; then
-            "${client[@]}" -T pnwdeploy@127.0.0.1 "rollback $GITHUB_SHA"
+            "${client[@]}" -T pnwdeploy@127.0.0.1 "rollback $SOURCE_SHA"
             exit 1
           fi
       - name: Revoke temporary session and remove runner IP

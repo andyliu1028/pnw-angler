@@ -14,7 +14,11 @@ The installer adds pnwdeploy, a restricted SSH account, and pnw-private.service.
 
 ## Activate and validate
 
-Select a restricted OCI identity for ongoing releases. The temporary admin signer is for supervised setup only. Protect the workflow and tools before enabling unattended use. For a supervised manual release only, set the repository variable PHX_SUPERVISED_SHA to the reviewed main commit and clear it after dispatch. For automatic publishing set PHX_RELEASE_ENABLED to true after restricting the signer and protecting workflow changes. Dispatch release-phx.yml from main for the first release. Subsequent web changes on main run automatically. A skipped deploy means only the build was tested.
+The release workflow on main dispatches phx-publisher using only actions write permission. The locked branch must be the only deployment branch in oci-pnw-angler. Only the publisher reads the compartment-scoped OCI signing key and the separate forced-command SSH key. Do not use an administrator signer. Keep both credentials out of the build job.
+
+PHX_RELEASE_ENABLED controls publication. When true, pushes to main request the current commit automatically. Run release-phx.yml on main to request another build of the latest commit. Check the downstream run on phx-publisher for the actual deployment result. A successful dispatch only confirms scheduling. Merges made using a workflow GITHUB_TOKEN may require explicit workflow dispatch.
+
+For controller maintenance, turn the flag off, finish active runs and review a replacement controller revision independently. Lock the new controller ref before switching the environment. Confirm no other refs match and re-enable releases only after checking the signer, target and environment. Confirm the pinned SSH host key against a fresh authenticated boot record after VM replacement.
 
 The workflow checks anonymous SSH denial, serves the commit through a tunnel at http://127.0.0.1:18443/ and verifies the release, app, CSS, JS, polygons and external tile images in Chrome. That address only works on the machine holding the authenticated tunnel. HTTP itself trusts VM loopback. For manual viewing, forward local port 18443 to 127.0.0.1:18443 using an authenticated SSH session to the VM via Bastion. No public URL exists.
 
