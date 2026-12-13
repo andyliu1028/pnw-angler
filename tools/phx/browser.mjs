@@ -7,8 +7,8 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 const url = 'http://127.0.0.1:18443/';
 const release = await fetch(url + 'release.txt', { redirect: 'error', signal: AbortSignal.timeout(10000) });
-if (!release.ok || !/^[a-f0-9]{40}$/.test(process.env.GITHUB_SHA) ||
-    (await release.text()).trim() !== process.env.GITHUB_SHA) throw Error('Wrong VM release');
+if (!release.ok || !/^[a-f0-9]{40}$/.test(process.env.SOURCE_SHA) ||
+    (await release.text()).trim() !== process.env.SOURCE_SHA) throw Error('Wrong VM release');
 
 function inspect() {
   const map = document.querySelector('[aria-label="Interactive marine area map"]');
