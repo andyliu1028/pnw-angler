@@ -8,7 +8,7 @@ const instance=await request(base+'instances/'+vm);
 assert(instance.data.compartmentId===compartment && instance.data.lifecycleState==='RUNNING' && instance.data.shape==='VM.Standard.E2.1.Micro');
 const [attachment]=await read('vnicAttachments?compartmentId='+compartment+'&instanceId='+vm);
 const nic=await read('vnics/'+attachment.vnicId);
-assert(!nic.publicIp && nic.privateIp==='10.84.1.188' && !nic.ipv6Addresses?.length);
+assert(!nic.publicIp && nic.privateIp==='10.84.1.58' && !nic.ipv6Addresses?.length);
 const subnet=await read('subnets/'+nic.subnetId);
 assert(subnet.compartmentId===compartment && subnet.prohibitPublicIpOnVnic && subnet.securityListIds.length===1);
 const vcn=await read('vcns/'+subnet.vcnId);

@@ -19,7 +19,7 @@ jobs:
           import {createPrivateKey,createPublicKey,createHash,sign} from 'node:crypto';
           const {PEM,FP,TEN,USER_ID}=process.env;
           const compartment='ocid1.compartment.oc1..aaaaaaaanav54zjgjg5iogolnofvfavoxwpbngdbji6zqp6xq2gybbpbpcbq';
-          const vm='ocid1.instance.oc1.phx.anyhqljtphviovackrnvfcmrfekp3fgddhjqpkjub5dwaol7yzmmyullm5wq';
+          const vm='ocid1.instance.oc1.phx.anyhqljtphviovacphmcbvwn5suea2krsj2ycp263fobyh7jyyq5ha6wns7a';
           const bastion='ocid1.bastion.oc1.phx.amaaaaaaphviovaam57eaprwbngbw3dm4ulbhreyzlbplqotqwdzi3t6xqja';
           function check(ok,label){if(!ok){console.error(label);process.exit(1)}}
           let key;
@@ -42,7 +42,7 @@ jobs:
             check(instance.compartmentId===compartment && instance.lifecycleState==='RUNNING' && instance.shape==='VM.Standard.E2.1.Micro','Unexpected VM');
             const [attachment]=await get('iaas','/20160918/vnicAttachments?compartmentId='+compartment+'&instanceId='+vm);
             const nic=await get('iaas','/20160918/vnics/'+attachment.vnicId);
-            check(!nic.publicIp && nic.privateIp==='10.84.1.188','Unexpected addresses');
+            check(!nic.publicIp && nic.privateIp==='10.84.1.58','Unexpected addresses');
             const subnet=await get('iaas','/20160918/subnets/'+nic.subnetId);
             check(subnet.prohibitPublicIpOnVnic,'Public address possible');
             const b=await get('bastion','/20210331/bastions/'+bastion);
