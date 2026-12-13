@@ -10,12 +10,12 @@ const raw=(await request(base+'/'+capture.id+'/data?length=1000000')).data;
 const block=raw.split('BEGIN SSH HOST KEY KEYS')[1]?.split('END SSH HOST KEY KEYS')[0]??'';
 const relay='host.bastion.us-phoenix-1.oci.oraclecloud.com';
 const pattern=/(?:ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp256) [A-Za-z0-9+/]+=*/g;
-const keys=(block.match(pattern)??[]).map(k=>'10.84.1.188 '+k);
+const keys=(block.match(pattern)??[]).map(k=>'10.84.1.58 '+k);
 if(!keys.length && process.argv.includes('--scan')){
   const candidate=readFileSync(dir+'/phx-scan','utf8');
   for(const k of candidate.match(pattern)??[]){
     const fp=createHash('sha256').update(Buffer.from(k.split(' ')[1],'base64')).digest('base64').replace(/=+$/,'');
-    if(raw.split('BEGIN SSH HOST KEY FINGERPRINTS')[1]?.split('END SSH HOST KEY FINGERPRINTS')[0]?.includes('SHA256:'+fp))keys.push('10.84.1.188 '+k);
+    if(raw.split('BEGIN SSH HOST KEY FINGERPRINTS')[1]?.split('END SSH HOST KEY FINGERPRINTS')[0]?.includes('SHA256:'+fp))keys.push('10.84.1.58 '+k);
   }
 }
 if(!keys.length)console.log('VM keys require fingerprint check');

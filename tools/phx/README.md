@@ -2,13 +2,13 @@
 
 The release job serves apps/web-demo through a private SSH tunnel. The OCI API signer can request a Bastion session. It has no Linux login. The VM has no public IP. No gateway or internet route is required. The inactive OIDC draft is separate.
 
-## Install once
+## Install once or repair an existing installation
 
-Use a signed-in Cloud Shell session with the original opc SSH key. Attach Cloud Shell to the private subnet and temporarily permit TCP 22 only from its assigned private /32. Preserve the Bastion rule and restore it as the sole rule before disconnecting. Verify the VM SSH host key against the OCI boot record first.
+The replacement receives bootstrap.sh as first-boot user data with the existing PHX_DEPLOY_PUBLIC_KEY. Do not rotate the matching key for a routine replacement. For manual repair, use a signed-in Cloud Shell session with the original opc SSH key. Attach Cloud Shell to the private subnet and temporarily permit TCP 22 only from its assigned private /32. Preserve the Bastion rule and restore it as the sole rule before disconnecting. Verify the VM SSH host key against the OCI boot record first.
 
 Review bootstrap.sh at the exact merged revision before running it. Generate a dedicated ed25519 key with ssh-keygen on a trusted client and supply its private half only to the GitHub environment oci-pnw-angler secret PHX_DEPLOY_KEY via gh secret set using standard input. Take the first two fields of its public key as PUBLIC_KEY. On the authorized client with the original VM login and verified host key, run
 
-    ssh -T -o StrictHostKeyChecking=yes -i ~/.ssh/pnw-angler-phx opc@10.84.1.188 "sudo bash -s -- '$PUBLIC_KEY'" < tools/phx/bootstrap.sh
+    ssh -T -o StrictHostKeyChecking=yes -i ~/.ssh/pnw-angler-phx opc@10.84.1.58 "sudo bash -s -- '$PUBLIC_KEY'" < tools/phx/bootstrap.sh
 
 The installer adds pnwdeploy, a restricted SSH account, and pnw-private.service. The web process runs as a dynamic nonroot user. The deployment identity only publishes static archives, rolls back the current revision and forwards to the local site. The existing opc key stays in Cloud Shell.
 
