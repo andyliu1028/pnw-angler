@@ -14,7 +14,7 @@ Instead of forcing anglers to interpret long regulation documents, the system an
 
 ## Running today
 
-The [Expo client](../../apps/mobile/App.tsx) and [Vite reference app](../../apps/web-demo/src/App.tsx) use [shared map code](../../packages/shared/src/index.ts). Expo resolves local fixtures through [the resolver](../../packages/regulations/src/resolver.ts). The service, ingestion pipeline and database below are proposed. See [data design](regulations-data-store.md) and [deployment](../runbooks/ci-cd.md).
+The [Expo client](../../apps/mobile/App.tsx) and [Vite reference app](../../apps/web-demo/src/App.tsx) use [shared map code](../../packages/shared/src/index.ts). Expo resolves local fixtures through [the resolver](../../packages/regulations/src/resolver.ts). The separate [map preview](../features/api-contracts/DESIGN.md) exercises a contract-validated client with sample responses or an HTTP origin. The local reference API uses test data. The production service, ingestion pipeline and database below are proposed. See [data design](regulations-data-store.md) and [deployment](../runbooks/ci-cd.md).
 
 ## Target architecture
 

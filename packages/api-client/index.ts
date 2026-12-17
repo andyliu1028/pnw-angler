@@ -1,0 +1,74 @@
+import {
+  validate, validateDate, validateError, validateId,
+  type Alert, type Payloads, type Rules, type Status,
+} from '../contracts/index';
+
+type Fetcher = (url: string) => Promise<Response>;
+
+/** The transport must be selected before the request. Never retry using fixtures. */
+export function createClient(
+  baseUrl: string,
+  fetcher: Fetcher = fetch,
+  channel: 'preview' | 'production' = 'preview',
+) {
+  const origin = new URL(baseUrl);
+  if (!['http:', 'https:'].includes(origin.protocol) || origin.username || origin.password ||
+      (channel === 'production' && origin.protocol !== 'https:')) {
+    throw new Error('Invalid API origin');
+  }
+
+  async function get<K extends keyof Payloads>(key: K, path: string): Promise<Payloads[K]> {
+    const response = await fetcher(origin.origin + '/api/v1/' + path);
+    if (response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json') {
+      throw new Error('Expected a JSON API response');
+    }
+    const body: unknown = await response.json();
+    if (response.status !== 200) {
+      validateError(body);
+      // Do not pass arbitrary server-supplied text to HTML or logs.
+      throw new Error(`API request failed (HTTP ${response.status})`);
+    }
+    if (channel === 'production' && response.headers.get('X-PNW-Data') !== 'live') {
+      throw new Error('Production requires a live API response');
+    }
+    return validate(key, body);
+  }
+
+  return {
+    areas: () => get('areas', 'areas'),
+    species: () => get('species', 'species'),
+    async alerts(date: string) {
+      return get('alerts', 'alerts?date=' + validateDate(date));
+    },
+    async regulations(areaId: string, date: string) {
+      const id = encodeURIComponent(validateId(areaId));
+      const rules = await get('regulations', `areas/${id}/regulations?date=${validateDate(date)}`);
+      if (rules.areaId !== areaId || rules.queryDate !== date) {
+        throw new Error('Mismatched regulation area or date');
+      }
+      if (channel === 'production' && /^(mock|demo|reference)(?:[-_]|$)/i.test(rules.datasetVersion)) {
+        throw new Error('Production requires a live dataset');
+      }
+      return rules;
+    },
+  };
+}
+
+// Lower ranks are stricter. A client cannot safely infer a reopening from a
+// summary alert. The provider must reconcile it with the underlying rules.
+const rank = { closed: 0, catch_and_release: 1, restricted: 2, open: 3 };
+
+/** Supply alerts for rules.queryDate. null means unavailable, [] means checked. */
+export function safeStatus(rules: Rules, speciesId: string, alerts: Alert[] | null): Status {
+  if (!alerts || !rules.emergencyVerified || rules.cacheStatus !== 'fresh') return 'unknown';
+
+  const rows = rules.rows.filter(row => row.speciesId === speciesId);
+  const row = rows[0];
+  if (!row || rows.length !== 1 || row.status === 'unknown' ||
+      row.confidence === 'unknown' || !row.sourceUrl?.startsWith('https://')) return 'unknown';
+
+  const changes = alerts.filter(alert => alert.areaId === rules.areaId && alert.speciesId === speciesId);
+  const status = changes[0]?.status ?? row.status;
+  if (status === 'unknown' || changes.some(change => change.status !== status)) return 'unknown';
+  return rank[status] <= rank[row.status] ? status : 'unknown';
+}

@@ -11,8 +11,9 @@ Open the requirements to review scope, UX to try a flow, design to inspect imple
 | Interactive map | Prototype with approximate boundaries | [PRD](features/interactive-map/PRD.md) | [Walkthrough](features/interactive-map/UX.md) | [Design](features/interactive-map/DESIGN.md) | [Coverage](features/interactive-map/TEST-PLAN.md) |
 | Area search | Prototype for three marine areas | [PRD](features/area-search/PRD.md) | [Walkthrough](features/area-search/UX.md) | [Design](features/area-search/DESIGN.md) | [Coverage](features/area-search/TEST-PLAN.md) |
 | Fishing regulations | Local fixtures and incomplete coverage | [PRD](features/fishing-regulations/PRD.md) | [Walkthrough](features/fishing-regulations/UX.md) | [Design](features/fishing-regulations/DESIGN.md) | [Coverage](features/fishing-regulations/TEST-PLAN.md) |
+| API contracts | Local map preview and reference provider | [PRD](features/api-contracts/PRD.md) | [Walkthrough](features/api-contracts/UX.md) | [Design](features/api-contracts/DESIGN.md) | [Coverage](features/api-contracts/TEST-PLAN.md) |
 
-Alerts, Catch, License and Settings have prototype screens only. Live emergency ingestion, official boundaries, persistent sync and the backend remain open. Give each its own folder when design begins.
+Alerts, Catch, License and Settings have prototype screens only. Live emergency ingestion, official boundaries, persistent sync and the production backend remain open. Give each its own folder when design begins.
 
 ## Where decisions live
 

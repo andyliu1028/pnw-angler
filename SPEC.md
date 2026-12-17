@@ -827,6 +827,8 @@ The current repository contains:
 
 - `apps/web-demo`: Vite React reference demo.
 - `apps/mobile`: Expo React Native mobile scaffold and web preview.
+- `apps/preview` and `apps/api`: browser map and local HTTP reference provider.
+- `packages/contracts`, `packages/api-client` and `packages/mock-api`: [v1 wire contract, validated client and test providers](docs/features/api-contracts/DESIGN.md).
 - `packages/shared`: shared mock map data and projection helpers.
 - `packages/regulations`: first reviewed MA9/MA10/MA11 regulation slice and resolver.
 - `docs/architecture/regulations-data-store.md`: detailed canonical storage design.
@@ -838,14 +840,14 @@ Current limitations:
 - The reviewed data slice is intentionally narrow.
 - Freshwater rules are not yet seeded.
 - Live emergency-rule ingestion is not yet implemented.
-- Backend API service is not yet scaffolded.
+- The reference API serves historical test data. Staging, a production provider and live ingestion remain open.
 - Mobile persistent cache and delta sync are not yet implemented.
 - Full regulation browsing is not yet implemented.
 - Official boundary imports and species images are not yet implemented.
 
 ## 14. Open Questions
 
-- Should the backend first use TypeScript schemas and JSON fixtures, or immediately introduce PostgreSQL migrations?
+- Which verified data source will replace historical fixtures in staging, and when should PostgreSQL migrations start?
 - Which official or license-compatible source should provide species images?
 - Does WDFW expose an official structured emergency-rule API behind the search page, or should ingestion start with reviewed HTML extraction?
 - Which map SDK should be used for the first native map implementation: MapLibre, Mapbox, or another provider?

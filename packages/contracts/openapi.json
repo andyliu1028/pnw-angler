@@ -1,0 +1,391 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "PNW Angler marine lookup",
+    "version": "1.0.0",
+    "description": "Unofficial lookup. Missing evidence does not confer permission."
+  },
+  "paths": {
+    "/api/v1/areas": {
+      "get": {
+        "operationId": "areas",
+        "summary": "List marine areas",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "List marine areas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Areas"
+                }
+              }
+            },
+            "headers": {
+              "X-PNW-Data": {
+                "$ref": "#/components/headers/DataSource"
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed or data unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/species": {
+      "get": {
+        "operationId": "species",
+        "summary": "List species",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "List species",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeciesList"
+                }
+              }
+            },
+            "headers": {
+              "X-PNW-Data": {
+                "$ref": "#/components/headers/DataSource"
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed or data unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/alerts": {
+      "get": {
+        "operationId": "alerts",
+        "summary": "List emergency changes applicable on the requested date",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List emergency changes applicable on the requested date",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Alerts"
+                }
+              }
+            },
+            "headers": {
+              "X-PNW-Data": {
+                "$ref": "#/components/headers/DataSource"
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed or data unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/areas/{areaId}/regulations": {
+      "get": {
+        "operationId": "regulations",
+        "summary": "Read area rules for a Pacific calendar date",
+        "parameters": [
+          {
+            "name": "areaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read area rules for a Pacific calendar date",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rules"
+                }
+              }
+            },
+            "headers": {
+              "X-PNW-Data": {
+                "$ref": "#/components/headers/DataSource"
+              }
+            }
+          },
+          "default": {
+            "description": "Request failed or data unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Id": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^[a-zA-Z0-9_-]+(?: [a-zA-Z0-9_-]+)*$",
+        "maxLength": 96
+      },
+      "Area": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "Species": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "Status": {
+        "type": "string",
+        "enum": [
+          "open",
+          "restricted",
+          "closed",
+          "unknown",
+          "catch_and_release"
+        ]
+      },
+      "Alert": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "areaId",
+          "speciesId",
+          "status",
+          "title"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "areaId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "speciesId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "Rule": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "speciesId",
+          "status",
+          "confidence",
+          "sourceUrl",
+          "limit"
+        ],
+        "properties": {
+          "speciesId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "reviewed",
+              "source_verified",
+              "unknown"
+            ]
+          },
+          "sourceUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri",
+            "pattern": "^https://[^/?#\\s]+"
+          },
+          "limit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          }
+        }
+      },
+      "Rules": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "areaId",
+          "queryDate",
+          "datasetVersion",
+          "lastUpdated",
+          "cacheStatus",
+          "emergencyVerified",
+          "rows"
+        ],
+        "properties": {
+          "areaId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "queryDate": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "datasetVersion": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lastUpdated": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "cacheStatus": {
+            "type": "string",
+            "enum": [
+              "fresh",
+              "stale",
+              "expired"
+            ]
+          },
+          "emergencyVerified": {
+            "type": "boolean",
+            "description": "False means emergency changes have not been verified for this date. Treat permissions as unknown."
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Rule"
+            }
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "Areas": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/Area"
+        }
+      },
+      "SpeciesList": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/Species"
+        }
+      },
+      "Alerts": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/Alert"
+        }
+      },
+      "Date": {
+        "type": "string",
+        "format": "date"
+      }
+    },
+    "headers": {
+      "DataSource": {
+        "description": "Production clients require live. Preview may use explicitly marked samples or a reference server.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "live",
+            "demo",
+            "reference"
+          ]
+        }
+      }
+    }
+  }
+}

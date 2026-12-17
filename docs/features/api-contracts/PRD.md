@@ -1,0 +1,17 @@
+# API contracts for the map preview
+
+[Experience](UX.md) · [Design](DESIGN.md) · [Tests](TEST-PLAN.md) · [Delivery](../../exec-plans/active/api-contracts.md)
+
+Anglers need to know when results are simulated or unavailable. Developers need to switch from sample responses to HTTP without rewriting the UI or accidentally showing a sample opening after a failed request.
+
+## Acceptance criteria
+
+- **API-001** Define the four v1 reads in one OpenAPI document. Reject schema errors, stale generated types and incompatible changes to an existing contract before release.
+- **API-002** Validate deterministic fixtures and HTTP responses against the same success and error schemas. Malformed responses fail visibly.
+- **API-003** Display map statuses and alerts through one client. Preserve area and species selection. Keep demo content visibly unofficial.
+- **API-004** Require current, consistent evidence. Apply restrictive emergency orders before displaying an opening. Missing, stale, conflicting or unverified evidence and failed requests must never grant permission or select a sample fallback.
+- **API-005** Reject a Stable build without a real HTTPS API configuration. Keep demo data out of production rule responses.
+
+## Limits
+
+The user approved this infrastructure and repository integration on 2026-12-17. Live WDFW ingestion, public release approval, authoritative geometry, native client migration and persistent personal records remain separate decisions. See the [target specification](../../../SPEC.md).
