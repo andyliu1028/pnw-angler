@@ -73,4 +73,3 @@ Revert the documentation and PR-template changes. Existing application behavior 
 ## Open questions
 
 - Should the repository later add a CI check that rejects PRs whose execution plan lacks completed multi-agent fields?
-

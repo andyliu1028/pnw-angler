@@ -12,13 +12,12 @@
     "lint": "eslint . --max-warnings=0"
   },
   "dependencies": {
-    "@pnw-angler/shared": "workspace:*",
     "@vitejs/plugin-react": "latest",
-    "vite": "latest",
-    "typescript": "latest",
+    "lucide-react": "latest",
     "react": "latest",
     "react-dom": "latest",
-    "lucide-react": "latest"
+    "typescript": "latest",
+    "vite": "latest"
   },
   "devDependencies": {
     "@eslint/js": "latest",
@@ -27,7 +26,6 @@
     "@testing-library/user-event": "latest",
     "@types/react": "latest",
     "@types/react-dom": "latest",
-    "typescript-eslint": "latest",
     "autoprefixer": "latest",
     "eslint": "latest",
     "eslint-plugin-react-hooks": "latest",
@@ -36,6 +34,7 @@
     "jsdom": "latest",
     "postcss": "latest",
     "tailwindcss": "3.4.17",
+    "typescript-eslint": "latest",
     "vitest": "latest"
   }
 }

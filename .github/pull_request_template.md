@@ -1,13 +1,13 @@
 ## Summary
 
-- 
+-
 
 ## Execution Plan
 
-- Plan: 
+- Plan:
 - Coordinator Agent notes recorded: yes/no
 - Research Agent required: yes/no
-- Research artifact, if required: 
+- Research artifact, if required:
 
 ## Validation
 
@@ -29,4 +29,3 @@
 - [ ] Confidence and last-updated metadata preserved
 - [ ] Emergency-rule override behavior covered
 - [ ] Golden fixtures or deterministic rule tests updated
-

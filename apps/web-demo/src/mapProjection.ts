@@ -1,1 +1,1 @@
-export * from '@pnw-angler/shared/mapProjection';
+export * from '../../../packages/shared/src/mapProjection';

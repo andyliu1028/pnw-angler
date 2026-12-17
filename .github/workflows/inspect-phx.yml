@@ -1,0 +1,56 @@
+name: Inspect private demo
+on: workflow_dispatch
+permissions: {}
+jobs:
+  inspect:
+    if: github.repository_id == '1250772452' && github.ref == 'refs/heads/main' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    environment: oci-pnw-angler
+    timeout-minutes: 3
+    steps:
+      - name: Check signing key and private VM without checking out application code
+        env:
+          PEM: ${{ secrets.OCI_PRIVATE_KEY }}
+          FP: ${{ vars.OCI_KEY_FINGERPRINT }}
+          TEN: ${{ vars.OCI_TENANCY_ID }}
+          USER_ID: ${{ vars.OCI_USER_ID }}
+        run: |
+          node --input-type=module <<'NODE'
+          import {createPrivateKey,createPublicKey,createHash,sign} from 'node:crypto';
+          const {PEM,FP,TEN,USER_ID}=process.env;
+          const compartment='ocid1.compartment.oc1..aaaaaaaanav54zjgjg5iogolnofvfavoxwpbngdbji6zqp6xq2gybbpbpcbq';
+          const vm='ocid1.instance.oc1.phx.anyhqljtphviovacphmcbvwn5suea2krsj2ycp263fobyh7jyyq5ha6wns7a';
+          const bastion='ocid1.bastion.oc1.phx.amaaaaaaphviovaam57eaprwbngbw3dm4ulbhreyzlbplqotqwdzi3t6xqja';
+          function check(ok,label){if(!ok){console.error(label);process.exit(1)}}
+          let key;
+          try { key=createPrivateKey(PEM.trim()) } catch { check(false,'Cannot parse signing PEM') }
+          const der=createPublicKey(key).export({type:'spki',format:'der'});
+          check(createHash('md5').update(der).digest('hex')===FP.replaceAll(':','').toLowerCase(),'Fingerprint mismatch');
+          async function get(service,path,optional=false){
+            const host=service+'.us-phoenix-1'+(path.startsWith('/20160918/')?'':'.oci')+'.oraclecloud.com', date=new Date().toUTCString();
+            const msg='(request-target): get '+path+'\nhost: '+host+'\ndate: '+date;
+            const sig=sign('RSA-SHA256',Buffer.from(msg),key).toString('base64');
+            const authorization='Signature version="1",keyId="'+TEN+'/'+USER_ID+'/'+FP+'",algorithm="rsa-sha256",headers="(request-target) host date",signature="'+sig+'"';
+            const r=await fetch('https://'+host+path,{headers:{date,authorization},redirect:'error',signal:AbortSignal.timeout(15000)});
+            console.log(service,'GET',r.status);
+            if(optional && !r.ok)return null;
+            check(r.ok,'OCI request failed');
+            return r.json();
+          }
+          try {
+            const instance=await get('iaas','/20160918/instances/'+vm);
+            check(instance.compartmentId===compartment && instance.lifecycleState==='RUNNING' && instance.shape==='VM.Standard.E2.1.Micro','Unexpected VM');
+            const [attachment]=await get('iaas','/20160918/vnicAttachments?compartmentId='+compartment+'&instanceId='+vm);
+            const nic=await get('iaas','/20160918/vnics/'+attachment.vnicId);
+            check(!nic.publicIp && nic.privateIp==='10.84.1.58','Unexpected addresses');
+            const subnet=await get('iaas','/20160918/subnets/'+nic.subnetId);
+            check(subnet.prohibitPublicIpOnVnic,'Public address possible');
+            const b=await get('bastion','/20210331/bastions/'+bastion);
+            check(b.compartmentId===compartment && b.targetSubnetId===nic.subnetId && b.lifecycleState==='ACTIVE','Unexpected bastion');
+            console.log('Private VM and Bastion verified');
+            const routes=await get('iaas','/20160918/routeTables/'+subnet.routeTableId);
+            console.log('Service route:', routes.routeRules.some(x=>x.destinationType==='SERVICE_CIDR_BLOCK'));
+            const plugins=await get('iaas','/20180530/instanceagents/'+vm+'/plugins?compartmentId='+compartment,true);
+            for(const p of plugins?.items??plugins??[])if(['Bastion','Compute Instance Run Command'].includes(p.name))console.log(p.name,p.status);
+          } catch {check(false,'OCI inspection failed')}
+          NODE

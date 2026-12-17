@@ -1,0 +1,63 @@
+name: Verify private SSH access
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency: private-phx
+jobs:
+  access:
+    if: github.repository_id == '1250772452' && github.ref == 'refs/heads/main' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    environment: oci-pnw-angler
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/phx
+      - name: Generate temporary Bastion client identity
+        run: ssh-keygen -q -t rsa -b 3072 -N '' -f "$RUNNER_TEMP/phx"
+      - name: Open temporary port forwarding session
+        env:
+          PEM: ${{ secrets.OCI_PRIVATE_KEY }}
+          FP: ${{ vars.OCI_KEY_FINGERPRINT }}
+          TEN: ${{ vars.OCI_TENANCY_ID }}
+          USER_ID: ${{ vars.OCI_USER_ID }}
+        run: |
+          node --input-type=module -e 'import {openSession} from "./tools/phx/session.mjs"; await openSession()'
+          node tools/phx/hosts.mjs
+      - name: Verify private SSH through the Bastion
+        run: |
+          cd "$RUNNER_TEMP"
+          relay=host.bastion.us-phoenix-1.oci.oraclecloud.com
+          policy=yes
+          if [[ ! -e phx-bastion-host ]]; then policy=accept-new; fi
+          for delay in 3 6 12 24; do
+            sleep "$delay"
+            if ssh -i phx -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking="$policy" -o UserKnownHostsFile="$PWD/known-phx" \
+            -o ExitOnForwardFailure=yes -fN -L 127.0.0.1:41222:10.84.1.58:22 "$(cat phx-session)@$relay"; then break; fi
+            if [[ "$delay" == 24 ]]; then exit 1; fi
+          done
+          ssh-keyscan -T 12 -p 41222 127.0.0.1 >phx-scan
+          test -s phx-scan
+          echo 'Private SSH service reached through Bastion'
+      - name: Authenticate the VM against Oracle console history
+        env:
+          PEM: ${{ secrets.OCI_PRIVATE_KEY }}
+          FP: ${{ vars.OCI_KEY_FINGERPRINT }}
+          TEN: ${{ vars.OCI_TENANCY_ID }}
+          USER_ID: ${{ vars.OCI_USER_ID }}
+        run: |
+          node tools/phx/hosts.mjs --scan
+          cd "$RUNNER_TEMP"
+          grep -q '^10\.84\.1\.58 ' known-phx
+          cut -d' ' -f2,3 phx-scan | grep -Fxf - <(grep '^10\.84\.1\.58 ' known-phx | cut -d' ' -f2,3) >/dev/null
+          echo 'Verified VM host identity'
+      - name: Revoke temporary session and remove runner IP
+        if: always()
+        env:
+          PEM: ${{ secrets.OCI_PRIVATE_KEY }}
+          FP: ${{ vars.OCI_KEY_FINGERPRINT }}
+          TEN: ${{ vars.OCI_TENANCY_ID }}
+          USER_ID: ${{ vars.OCI_USER_ID }}
+        run: node --input-type=module -e 'import {closeSession} from "./tools/phx/session.mjs"; await closeSession()'

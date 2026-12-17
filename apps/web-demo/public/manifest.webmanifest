@@ -1,0 +1,18 @@
+{
+  "name": "PNW Angler",
+  "short_name": "PNW Angler",
+  "description": "A Washington fishing companion for marine areas, regulations, and conditions.",
+  "start_url": "/pnw-angler/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f172a",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/pnw-angler/pnw-angler-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Anchor, Bell, Compass, Fish, LocateFixed, Waves } from 'lucide-react';
-import { layerLabels, marineRegions } from '@pnw-angler/shared';
-import type { LayerId, LayerStatus, MarineRegion, Tone } from '@pnw-angler/shared';
+import { layerLabels, marineRegions } from '../../../packages/shared/src';
+import type { LayerId, LayerStatus, MarineRegion, Tone } from '../../../packages/shared/src';
 import { getVisibleTiles, latLonToPixel, latToWorldY, lonToWorldX, worldXToLon, worldYToLat } from './mapProjection';
 import type { MapCenter } from './mapProjection';
 
