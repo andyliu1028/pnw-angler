@@ -1,5 +1,7 @@
 # Engineering Plan: Mobile Map Milestone
 
+> Historical delivery record. See the [current index](../../README.md) for live behavior and outstanding gaps.
+
 ## Goal
 
 Build the first mobile-native PNW Angler milestone from the runnable web demo: a real Expo app with shared mock marine-area data, shared projection logic, and core mock screens for Today’s Rules, Map, Rule Detail, Search, Alerts, Catch Log, License, and Settings.
@@ -50,7 +52,7 @@ Code Review Agent:
 - `apps/mobile/App.tsx`
 - `apps/mobile/src/`
 - `apps/mobile/package.json`
-- `docs/exec-plans/active/mobile-map-milestone.md`
+- `docs/exec-plans/completed/mobile-map-milestone.md`
 
 ## Implementation steps
 

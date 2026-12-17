@@ -1,0 +1,11 @@
+# Fishing regulations engineering design
+
+[Requirements](PRD.md) · [UX](UX.md) · [Design](DESIGN.md) · [Tests](TEST-PLAN.md) · [Index](../../README.md)
+
+## Local resolution
+
+The [view model](../../../apps/mobile/src/mobileViewModel.ts) maps the selection to the [resolver](../../../packages/regulations/src/resolver.ts). It joins [reviewed fixtures](../../../packages/regulations/src/fixtures.ts) by area, species and date. Keep source references and dataset identifiers alongside decisions. The [storage design](../../architecture/regulations-data-store.md) describes the proposed persistent service.
+
+## Safety boundary
+
+Use deterministic date cases rather than interpreting free text at request time. Require golden cases for matching and missing data. Before publishing live rules, test emergency precedence, expired overrides, conflicting sources and unavailable feeds. Reject a dataset that loses provenance and retain the last traceable version with stale labeling. See the [active plan](../../exec-plans/active/regulations-data-store.md).

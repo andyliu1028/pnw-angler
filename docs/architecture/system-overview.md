@@ -12,7 +12,11 @@ Instead of forcing anglers to interpret long regulation documents, the system an
 - What limits and size requirements exist?
 - Which emergency rules override normal regulations?
 
-## High-level architecture
+## Running today
+
+The [Expo client](../../apps/mobile/App.tsx) and [Vite reference app](../../apps/web-demo/src/App.tsx) use [shared map code](../../packages/shared/src/index.ts). Expo resolves local fixtures through [the resolver](../../packages/regulations/src/resolver.ts). The service, ingestion pipeline and database below are proposed. See [data design](regulations-data-store.md) and [deployment](../runbooks/ci-cd.md).
+
+## Target architecture
 
 ```text
                 +----------------------+
@@ -43,7 +47,9 @@ Instead of forcing anglers to interpret long regulation documents, the system an
                 +----------------------+
 ```
 
-## Initial technology choices
+## Candidate technologies
+
+Expo, React Native and TypeScript are in use. The map currently uses raster tiles and SVG. Other tools below are options to evaluate, not installed dependencies.
 
 ### Mobile
 

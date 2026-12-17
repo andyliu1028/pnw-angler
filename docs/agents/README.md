@@ -1,45 +1,15 @@
-# Agent Profiles
+# Agent responsibilities
 
-This directory defines reusable agent roles for PNW Angler. Keep stable role behavior here so feature prompts can stay short and task-specific.
+Use the [workflow](../engineering/development-workflow.md) for ordering and gates. Assign separate planning, implementation and final review instances for non-trivial work. The coordinator records actual participants and outcomes in the plan or PR.
 
-## Required Feature Workflow
+| Responsibility | Output |
+| --- | --- |
+| Product and UX | Problem, acceptance criteria, user journeys, mock and product decision |
+| [Coordinator and planner](coordinator-agent.md) | Scope, risk, sequence and evidence links |
+| [Research](research-agent.md) | Source provenance, uncertainties and effective dates |
+| Architecture | Design options, contracts and technical review |
+| [Implementation](coding-agent.md) | Scoped code, migration and operational notes |
+| [QA](test-agent.md) | Deterministic checks and manual evidence |
+| [Independent reviewer](code-review-agent.md) | Findings, fixes and re-review outcome |
 
-Every non-trivial feature should use this sequence:
-
-```text
-Coordinator Agent
-  -> Research Agent, when product or source-regulation context is needed
-  -> Coding Agent
-  -> Test Agent
-  -> Code Review Agent
-```
-
-The workflow is intentionally artifact-driven. Agents should write or update repo files instead of relying on chat history.
-
-## Profiles
-
-- `model-profiles.md` - recommended model, reasoning-effort, and verbosity defaults.
-- `coordinator-agent.md` - decomposes feature requests into execution plans.
-- `research-agent.md` - gathers authoritative source and product context.
-- `coding-agent.md` - implements scoped changes from an execution plan.
-- `test-agent.md` - designs and verifies deterministic validation.
-- `code-review-agent.md` - reviews diffs for defects, regressions, and missing tests.
-
-## Durable Artifacts
-
-- Stable agent behavior lives in `docs/agents/`.
-- Active feature plans live in `docs/exec-plans/active/`.
-- Research findings live in `docs/research/` when needed.
-- Validation strategy lives in `docs/testing/`.
-- Developer workflow runbooks live in `docs/runbooks/`.
-
-## Lightweight Prompt Pattern
-
-Use this shape when starting a feature:
-
-```text
-Use the PNW Angler multi-agent workflow.
-Read AGENTS.md, docs/agents/README.md, and docs/runbooks/multi-agent-feature-development.md.
-For this feature: <brief task>.
-Create or update the execution plan first, then follow the agent gates.
-```
+[Model profiles](model-profiles.md) are suggestions. Choose available agents appropriate to the task.

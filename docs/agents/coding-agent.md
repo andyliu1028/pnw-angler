@@ -48,9 +48,11 @@ Use the Coding Agent profile in `docs/agents/model-profiles.md`.
 Default validation commands:
 
 ```bash
-pnpm lint
-pnpm typecheck
-pnpm test
+corepack pnpm docs:check
+corepack pnpm lint
+corepack pnpm typecheck
+corepack pnpm test
+corepack pnpm build
 ```
 
 Use feature-specific validation from the execution plan. For regulation-sensitive work, include fixture or golden-output validation, source trace assertions, safe fallback assertions, and dataset version checks.

@@ -1,5 +1,7 @@
 # Harness Strategy
 
+See [development workflow](development-workflow.md) for required commands. This strategy describes intended coverage, including service tests for components that are still planned.
+
 ## Goal
 
 Create a development workflow where agents can reliably make progress with minimal human supervision while preserving correctness for regulation-related logic.
@@ -40,7 +42,7 @@ Every rule decision should support:
 - source citation
 - override precedence checks
 
-Example:
+Illustrative negative fixture for an unsupported date:
 
 ```json
 {
@@ -48,8 +50,7 @@ Example:
   "marineArea": "MA10",
   "species": "chinook",
   "expected": {
-    "retentionAllowed": true,
-    "dailyLimit": 2
+    "status": "unknown"
   }
 }
 ```
@@ -69,9 +70,9 @@ Each execution plan should define:
 - commands to run
 - failure conditions
 
-## Required CI checks
+## Automation coverage
 
-Planned required checks:
+Documentation checks run on PRs and main pushes. The locked web release runs web checks and browser smoke tests. Run the whole workspace locally. The following list describes the target coverage for future workspace CI.
 
 - lint
 - typecheck

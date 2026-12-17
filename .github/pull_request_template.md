@@ -1,31 +1,23 @@
-## Summary
+## Outcome and scope
 
--
+Describe the user-visible outcome, change size (small, medium or major), affected client and exclusions.
 
-## Execution Plan
+## Design and evidence
 
-- Plan:
-- Coordinator Agent notes recorded: yes/no
-- Research Agent required: yes/no
-- Research artifact, if required:
+- Feature or brief, requirement IDs and acceptance criteria
+- PRD, UX preview and product review for major UI work
+- Engineering design, technical review, test plan and execution plan
+- Planning, implementation, QA and independent review outcomes
+
+Link applicable records above. Explain omissions for smaller changes.
 
 ## Validation
 
-- [ ] `pnpm lint`
-- [ ] `pnpm typecheck`
-- [ ] `pnpm test`
-- [ ] Feature-specific validation from the execution plan
+- [ ] Documentation checks, lint, typecheck, tests and build
+- [ ] Interaction, negative and regression evidence linked
+- [ ] For regulation changes, sources, dates, emergency precedence, fallback, confidence and fixture results checked
+- [ ] Review findings resolved and rechecked
 
-## Multi-Agent Review
+## Release
 
-- [ ] Coding Agent scope summary is recorded in the plan
-- [ ] Test Agent validation summary is recorded in the plan
-- [ ] Code Review Agent findings are recorded, or the review explicitly found no material issues
-
-## Regulation-Sensitive Changes
-
-- [ ] Not applicable
-- [ ] Source traceability preserved
-- [ ] Confidence and last-updated metadata preserved
-- [ ] Emergency-rule override behavior covered
-- [ ] Golden fixtures or deterministic rule tests updated
+Name the target, verification steps, release note and rollback. Distinguish the root web app from the independently published mobile mock.

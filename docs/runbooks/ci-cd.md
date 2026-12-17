@@ -6,10 +6,11 @@ The public site serves the Vite project in `apps/web-demo`. The [Expo prototype]
 
 Start with `git status -sb` and `git fetch origin`. Compare against current main. Preserve unrelated edits. Use the repository review and merge process. Record each gate and any skipped checks in the feature plan.
 
-From the monorepo root, use the pinned package manager and run these commands.
+Stage new documentation so the checker sees the same paths as CI. From the monorepo root, use the pinned package manager and run these commands.
 
 ```powershell
 corepack pnpm install --frozen-lockfile
+corepack pnpm docs:check
 corepack pnpm lint
 corepack pnpm typecheck
 corepack pnpm test

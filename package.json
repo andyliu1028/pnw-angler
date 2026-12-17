@@ -5,6 +5,7 @@
   "description": "PNW Angler monorepo for a fishing regulations assistant.",
   "packageManager": "pnpm@9.15.4",
   "scripts": {
+    "docs:check": "node tools/docs/check.mjs && node --test tools/docs/check.test.mjs",
     "dev": "corepack pnpm --filter @pnw-angler/web-demo dev",
     "mobile": "corepack pnpm --filter @pnw-angler/mobile dev",
     "build": "corepack pnpm -r build",
