@@ -17,7 +17,7 @@ Generate types with openapi-typescript. Ajv checks payloads at runtime because a
 
 ## Providers and failure handling
 
-- [Sample factories and MSW](../../../packages/mock-api/index.ts) supply reproducible scenarios. The browser demo uses generated JSON. Tests can intercept requests without shipping a service worker to the app.
+- [Sample factories and MSW](../../../packages/mock-api/index.ts) supply reproducible scenarios. Only automated tests inject synthetic responses. The app sends HTTP requests to the configured origin or the same origin by default. API data refreshes every five minutes and at Pacific date changes. Tests can intercept requests without shipping a service worker to the app.
 - The [local HTTP service](../../../apps/api/server.ts) exercises serialization and routing against test data. Its reviewed slice has limited coverage and no live emergency feed. Unsupported species and dates must remain unknown.
 - Set `VITE_API_BASE_URL` to a provider origin without `/api/v1`. Keep secrets out of public build variables. A failed HTTP request stays failed. Revert the release or show unavailable data rather than switching to fixtures.
 

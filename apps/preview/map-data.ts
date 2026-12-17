@@ -9,19 +9,14 @@ export const areas = ['8-2', '9', '10', '11']
 export const fish = ['Chinook', 'Coho', 'Pink', 'Crab', 'Chum', 'Spot Shrimp']
 export const statusCodes: Status[] = ['open', 'restricted', 'closed', 'unknown', 'catch_and_release']
 export const channel = __STABLE__ ? 'Stable' : 'Preview'
-export const demo = !__API_ORIGIN__
+
 export const pacificDate = () =>
   new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Los_Angeles' }).format(new Date())
 
-export let queryDate = demo ? '2026-12-16' : pacificDate()
+export let queryDate = pacificDate()
 
 const transport = (input: string) => {
   const url = new URL(input)
-  if (demo) {
-    if (url.search && url.searchParams.get('date') !== queryDate) throw Error('Unsupported demo date')
-    url.pathname = url.pathname.replace(/^\/api\/v1\//, '/preview/fixtures/') + '.json'
-    url.search = ''
-  }
   return fetch(url, { signal: AbortSignal.timeout(12000), cache: 'no-store' })
 }
 const client = createClient(__API_ORIGIN__ || location.origin, transport, __STABLE__ ? 'production' : 'preview')
@@ -29,7 +24,7 @@ const client = createClient(__API_ORIGIN__ || location.origin, transport, __STAB
 export const unknownTable = () => areas.map(() => fish.map(() => statusCodes.indexOf('unknown')))
 
 export async function loadMap() {
-  if (!demo) queryDate = pacificDate()
+  queryDate = pacificDate()
   const [locations, species, alerts] = await Promise.all([
     client.areas(), client.species(), client.alerts(queryDate).catch(() => null),
   ])
@@ -38,7 +33,7 @@ export async function loadMap() {
     if (!hasUnique(locations, areaId)) return null
     return client.regulations(areaId, queryDate).catch(() => null)
   }))
-  if (!demo && queryDate !== pacificDate()) throw Error("Query date changed")
+  if (queryDate !== pacificDate()) throw Error("Query date changed")
   const table = rules.map((response: Rules | null) => fish.map(id => {
     // A generic "salmon" rule must not imply coverage for Chinook.
     const status = response && hasUnique(species, id)
@@ -55,5 +50,5 @@ export function warning(rules: Rules | null, alerts: Alert[] | null) {
   if (!rules) return 'No verified coverage'
   if (rules.cacheStatus !== 'fresh') return 'Rules ' + rules.cacheStatus
   if (alerts === null || !rules.emergencyVerified) return 'Emergency updates unverified'
-  return demo ? 'Sample rules' : 'API rules'
+  return 'Rules available'
 }

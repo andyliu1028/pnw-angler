@@ -57,7 +57,7 @@ corepack pnpm exec playwright install chromium
 corepack pnpm preview:e2e
 ```
 
-Run `corepack pnpm preview:dev` to view simulated data. For HTTP, start `corepack pnpm api:serve` in one terminal. In another set `VITE_API_BASE_URL=http://127.0.0.1:8787` in the process environment before starting Preview. Open [the map](http://localhost:4174/preview/). The local service may return unknown for every displayed species. Its historic records cannot verify today's emergency status.
+Preview queries the same origin by default and shows unknown without a provider. For the local reference API, start `corepack pnpm api:serve` in one terminal. In another set `VITE_API_BASE_URL=http://127.0.0.1:8787` in the process environment before starting Preview. Open [the map](http://localhost:4174/preview/). The local service may return unknown for every displayed species. Its historic records cannot verify today's emergency status.
 
 ### Promotion policy
 
