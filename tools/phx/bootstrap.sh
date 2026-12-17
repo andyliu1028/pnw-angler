@@ -109,6 +109,8 @@ class Static(http.server.BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path == '/':
             path = '/index.html'
+        elif path == '/preview/':
+            path = '/preview/index.html'
         if not re.fullmatch(r'(/[A-Za-z0-9_-][A-Za-z0-9._-]*)+', path):
             return self.send_error(404)
         try:

@@ -86,3 +86,7 @@ Documentation checks run on PRs and main pushes. The [API workflow](development-
 - Differential testing against official WDFW app behavior
 - Replay testing for emergency-rule changes
 - AI-assisted regulation extraction evaluation suite
+
+## OCI releases
+
+Documentation CI checks canonical links and rejects retired routes. The unprivileged publisher tests the assembled site before upload. Verify the [public edge](../runbooks/ci-cd.md) separately after deployment. A passing root check alone cannot establish Preview availability.

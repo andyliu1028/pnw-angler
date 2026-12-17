@@ -32,3 +32,5 @@ Required if the change affects rules, boundaries, emergency updates, or retain/c
 
 - [ ] Rollback path is known.
 - [ ] Feature can be disabled or reverted safely.
+
+- [ ] Verify OCI Stable integrity, Preview assets and revision, and retired route denial with the [public smoke check](../runbooks/ci-cd.md).

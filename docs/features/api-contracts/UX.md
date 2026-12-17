@@ -2,7 +2,7 @@
 
 [Requirements](PRD.md) · [Design system](../../design-system/README.md) · [Tests](TEST-PLAN.md)
 
-Use `corepack pnpm preview:dev` and open the local `/preview/` route for the current source. The [existing Expo prototype](https://pnw-angler.129-146-236-197.sslip.io/mock/) is a separate interaction reference. It does not exercise this client.
+Use `corepack pnpm preview:dev` and open the local `/preview/` route for the current source. Check [Preview](https://pnw-angler.129-146-236-197.sslip.io/preview/) on OCI after routing is verified.
 
 1. Open the map directly, select Area 10 and change species. Check that the map label, area sheet and detail agree. Use keyboard focus and text search as alternatives to tapping a polygon.
 2. Switch tabs and return. Check that the selection survives. At phone width, check the sheet and source action. On desktop, collapse the inspector and reopen it.

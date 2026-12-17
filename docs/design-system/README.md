@@ -1,6 +1,6 @@
 # Mobile design system
 
-Use the [live prototype](https://pnw-angler.129-146-236-197.sslip.io/mock/) and [Expo implementation](../../apps/mobile/App.tsx) as references. The following are review criteria. Verify them on each surface before claiming compliance.
+Use the [Preview](https://pnw-angler.129-146-236-197.sslip.io/preview/) and [Expo implementation](../../apps/mobile/App.tsx) as references. The following are review criteria. Verify them on each surface before claiming compliance.
 
 ## Navigation and components
 

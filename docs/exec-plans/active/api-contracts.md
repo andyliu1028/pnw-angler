@@ -8,7 +8,7 @@ The user requested repository integration and merge on 2026-12-17. The coordinat
 
 1. Check the OpenAPI document and regenerate types. Validate deterministic scenarios and local HTTP reads against the same contract.
 2. Run `corepack pnpm api:check`, `corepack pnpm preview:build`, `corepack pnpm preview:e2e` and the [workspace checks](../../engineering/development-workflow.md). Verify unknown and emergency behavior before accepting the map.
-3. Record the revision, QA results, review findings and resolutions on the PR. Keep failures and skipped checks visible. Review the existing [Phoenix release path](../../runbooks/ci-cd.md) separately.
+3. Record the revision, QA results, review findings and resolutions on the PR. Keep failures and skipped checks visible. Verify the [OCI channels](../../runbooks/ci-cd.md).
 
 ## Release and recovery
 

@@ -15,7 +15,7 @@ Treat a new user journey, storage contract or system boundary as major. Escalate
 ## From idea to release
 
 1. **Frame the change.** Product and the coordinator identify the user problem, current limitations, non-goals and testable outcomes. Choose an existing feature or use the [templates](../templates/README.md). Record research and source dates when needed.
-2. **Review the experience.** UX documents navigation, loading, empty, error and accessibility states. For a major UI change, publish a safe mock with sample data and record product feedback and approval before full implementation. Prototype work can precede approval. Revisit the decision if scope changes.
+2. **Review the experience.** UX documents navigation, loading, empty, error and accessibility states. For a major UI change, review Preview with controlled test data and record product feedback and approval before full implementation. Exploration can precede approval. Revisit the decision if scope changes.
 3. **Design the solution.** Engineering documents contracts, alternatives, data integrity, security, observability, failure modes and recovery. Link cross-feature decisions in [architecture](../architecture/decisions/README.md). Obtain independent technical review before building a major change.
 4. **Plan and test.** An independent planner links the requirement IDs, test cases, commands, risks and release target in an [execution plan](../templates/execution-plan.md). QA maps each criterion to a check with an expected result. Record unresolved design questions and defer dependent work.
 5. **Implement and verify.** A separate implementer delivers the smallest coherent slice. QA exercises failures and the affected client. Follow the [testing strategy](testing-strategy.md) and record results, limitations and release notes. Check the [release checklist](../templates/release-checklist.md).
@@ -32,7 +32,7 @@ corepack pnpm test
 corepack pnpm build
 ```
 
-Documentation CI runs the first command on PRs and main pushes. It checks local inline Markdown file links, indexed feature folders, required files, prototype references and acceptance IDs. It cannot assess product approval, external URL health, test quality or live behavior. Review these explicitly. The existing release workflow checks the web target separately.
+Documentation CI runs the first command on PRs and main pushes. It checks local inline Markdown file links, indexed feature folders, required files, canonical OCI links and acceptance IDs. It cannot assess product approval, external URL health, test quality or live behavior. Review these explicitly. The existing release workflow checks the web target separately.
 
 ## API development
 
@@ -61,9 +61,9 @@ Preview queries the same origin by default and shows unknown without a provider.
 
 ### Promotion policy
 
-For the private site, start changes under `/preview/` and retain `/` for the last approved UI. The retired mock route stays absent. [Phoenix](../runbooks/ci-cd.md) still publishes the Vite demo from main and serves Expo separately. Merging this infrastructure does not deploy the new Preview app or change that routing.
+[Phoenix](../runbooks/ci-cd.md) publishes main to [Preview](https://pnw-angler.129-146-236-197.sslip.io/preview/). Keep [Stable](https://pnw-angler.129-146-236-197.sslip.io/) pinned. Expo is a separate local client. Search all tracked references on every route change and update docs, harness and tests in the same PR.
 
-Require the API contracts check, independent review and explicit approval before promotion. Reject invalid schemas, stale generated output, incompatible v1 changes, mock or HTTP mismatches, failing integration tests and production sample configuration. Configure branch protection separately. Use feature branches and PRs today. A future `develop` → Preview and `main` → Stable pipeline requires dedicated publishers and branch controls. Route hotfixes through Preview too.
+Require the API contracts check, independent review and explicit approval before promotion. Reject invalid schemas, stale generated output, incompatible v1 changes, mock or HTTP mismatches, failing integration tests and production sample configuration. Configure branch protection separately. Use feature branches and PRs today. Route hotfixes through Preview too.
 
 Set `RELEASE_CHANNEL=stable` and the approved HTTPS `VITE_API_BASE_URL` before building a production candidate. Preview and Stable use different base paths and build settings. Test the resulting production artifact privately against its configured origin, then promote those exact bytes. Record the source revision, artifact digest and rollback version. No staging or production origin is provisioned here.
 
