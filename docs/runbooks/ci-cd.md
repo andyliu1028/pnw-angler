@@ -2,7 +2,7 @@
 
 ## Before review
 
-The public site serves the Vite project in `apps/web-demo`. Expo in `apps/mobile` is a separate target. A green web release says nothing about mobile. Never upload an Expo build in place of the Vite artifact without updating the publisher and browser tests together.
+The public site serves the Vite project in `apps/web-demo`. The [Expo prototype](https://pnw-angler.129-146-236-197.sslip.io/mock/) is a separate static export of `apps/mobile`. The restricted pnwmock account publishes it under /srv/pnw-mock/current. Merging to main updates the root app only. A green web release says nothing about mobile. Never upload an Expo build in place of the Vite artifact without updating the publisher and browser tests together.
 
 Start with `git status -sb` and `git fetch origin`. Compare against current main. Preserve unrelated edits. Use the repository review and merge process. Record each gate and any skipped checks in the feature plan.
 
@@ -21,7 +21,7 @@ Check changed screens at phone width. Exercise map selection, zoom, assets and t
 ## Release path
 
 1. On the deployed main revision, `.github/workflows/release-phx.yml` dispatches when `PHX_RELEASE_ENABLED=true`. The locked `phx-publisher` branch verifies the requested SHA equals current main. A successful dispatch alone does not mean the app is live.
-2. The publisher builds the exact source in an unprivileged job. It uses standalone npm in `apps/web-demo` with `npm ci --ignore-scripts --workspaces=false --no-audit --no-fund`, lint, typecheck, tests, build and a browser check. Before merging shared workspace dependencies, verify this clean install still works or migrate the locked build to frozen pnpm first.
+2. The publisher builds the exact source in an unprivileged job. It uses standalone npm in `apps/web-demo` with `npm ci --ignore-scripts --workspaces=false --no-audit --no-fund`, lint, typecheck, tests, build and a browser check. The web demo imports shared source directly from packages/shared/src so this job can build without installing the full workspace. Before merging shared workspace dependencies, verify this clean install still works or migrate the locked build to frozen pnpm first.
 3. Only the restricted publish job uses `oci-pnw-angler`. Preserve its exact branch restriction and admin-enforced lock. Keep OCI signing and SSH keys in environment secrets. Never run application scripts with deployment credentials. Do not activate the old OIDC trust, restore administrator keys or loosen the environment for retries.
 4. The publisher opens temporary Bastion access, checks the pinned host key, rejects anonymous SSH and verifies the release through VM loopback. The public HTTPS edge is separate. No personal login or per-release approval is needed.
 
