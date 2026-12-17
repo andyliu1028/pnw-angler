@@ -34,6 +34,39 @@ corepack pnpm build
 
 Documentation CI runs the first command on PRs and main pushes. It checks local inline Markdown file links, indexed feature folders, required files, prototype references and acceptance IDs. It cannot assess product approval, external URL health, test quality or live behavior. Review these explicitly. The existing release workflow checks the web target separately.
 
+## API development
+
+[Contract and provider design](../features/api-contracts/DESIGN.md) · [Acceptance checks](../features/api-contracts/TEST-PLAN.md)
+
+| Stage | Data source | Gate |
+| --- | --- | --- |
+| Design and UI development | Deterministic validated fixtures | Review normal, empty, unavailable and emergency states |
+| Backend and integration | Local HTTP service with historical data | Same schema and semantic checks as simulated responses |
+| Preview acceptance | Staging API for each ready feature | Verify provider, source date and failure behavior before sign-off |
+| Production | Approved live provider | No sample fallback, trusted origin, current evidence, explicit approval |
+| Regression | Both mocks and HTTP | Repeat contract, failure and browser tests on every relevant change |
+
+Start with [OpenAPI](../../packages/contracts/openapi.json). Run `corepack pnpm api:generate` after editing and commit the generated changes. Keep deterministic factories for rule scenarios. Add seeded Faker generation only when additional coverage justifies it.
+
+From the repository root after a frozen install, run the checks below. Install Chromium once where needed.
+
+```sh
+corepack pnpm api:check
+corepack pnpm preview:build
+corepack pnpm exec playwright install chromium
+corepack pnpm preview:e2e
+```
+
+Preview queries the same origin by default and shows unknown without a provider. For the local reference API, start `corepack pnpm api:serve` in one terminal. In another set `VITE_API_BASE_URL=http://127.0.0.1:8787` in the process environment before starting Preview. Open [the map](http://localhost:4174/preview/). The local service may return unknown for every displayed species. Its historic records cannot verify today's emergency status.
+
+### Promotion policy
+
+For the private site, start changes under `/preview/` and retain `/` for the last approved UI. The retired mock route stays absent. [Phoenix](../runbooks/ci-cd.md) still publishes the Vite demo from main and serves Expo separately. Merging this infrastructure does not deploy the new Preview app or change that routing.
+
+Require the API contracts check, independent review and explicit approval before promotion. Reject invalid schemas, stale generated output, incompatible v1 changes, mock or HTTP mismatches, failing integration tests and production sample configuration. Configure branch protection separately. Use feature branches and PRs today. A future `develop` → Preview and `main` → Stable pipeline requires dedicated publishers and branch controls. Route hotfixes through Preview too.
+
+Set `RELEASE_CHANNEL=stable` and the approved HTTPS `VITE_API_BASE_URL` before building a production candidate. Preview and Stable use different base paths and build settings. Test the resulting production artifact privately against its configured origin, then promote those exact bytes. Record the source revision, artifact digest and rollback version. No staging or production origin is provisioned here.
+
 ## Regulation safety
 
 For rules, boundaries, emergency changes or user-facing interpretations, verify authoritative sources and effective dates, test dataset version and provenance, and add golden fixtures for a known answer, a negative case and missing evidence. Exercise emergency precedence and safe fallback. Review confidence, last-updated metadata, plain-language warnings and source access. Never mark a pending safety check as passed.

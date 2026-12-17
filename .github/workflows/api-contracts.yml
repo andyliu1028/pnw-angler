@@ -1,0 +1,43 @@
+name: API contracts
+on:
+  pull_request:
+  push:
+    branches: [main, develop]
+permissions:
+  contents: read
+jobs:
+  contract-and-preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - run: corepack pnpm install --filter pnw-angler --frozen-lockfile --ignore-scripts
+      - run: corepack pnpm api:check
+      - name: Reject breaking changes to existing operations
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -eu
+          spec=packages/contracts/openapi.json
+          git rev-parse --verify "$BASE^{commit}"
+          if git cat-file -e "$BASE:$spec" 2>/dev/null; then
+            git show "$BASE:$spec" > "$RUNNER_TEMP/base.json"
+            go run github.com/oasdiff/oasdiff@v1.46.0 breaking "$RUNNER_TEMP/base.json" "$spec" --fail-on ERR
+          fi
+      - name: Check stable build isolation
+        run: node tools/api/check-stable.mjs
+      - run: corepack pnpm preview:build
+      - run: corepack pnpm exec playwright install --with-deps chromium
+      - run: corepack pnpm preview:e2e
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: preview-${{ github.sha }}
+          path: apps/preview/dist/
+          if-no-files-found: error

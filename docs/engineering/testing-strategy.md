@@ -30,8 +30,7 @@ Over:
 
 - ESLint
 - TypeScript strict mode
-- schema validation with Zod
-- API contract validation
+- OpenAPI 3.1 validation, generated type drift checks and Ajv runtime validation
 
 ### Rules-engine validation
 
@@ -72,7 +71,7 @@ Each execution plan should define:
 
 ## Automation coverage
 
-Documentation checks run on PRs and main pushes. The locked web release runs web checks and browser smoke tests. Run the whole workspace locally. The following list describes the target coverage for future workspace CI.
+Documentation checks run on PRs and main pushes. The [API workflow](development-workflow.md#api-development) covers contract and Preview checks. The locked web release runs web checks and browser smoke tests. Run the whole workspace locally. The following list describes the target coverage for future workspace CI.
 
 - lint
 - typecheck

@@ -19,6 +19,8 @@ corepack pnpm dev
 
 For the mobile experience run `corepack pnpm --filter @pnw-angler/mobile web` or `corepack pnpm mobile`.
 
+For the contract-driven map, run `corepack pnpm preview:dev` and open [local Preview](http://localhost:4174/preview/). See [API development](docs/engineering/development-workflow.md#api-development) to switch from samples to the local HTTP provider and run contract tests. This is separate from the two Phoenix apps above.
+
 ## Contribute
 
 Start with the [workflow](docs/engineering/development-workflow.md) and [agent responsibilities](AGENTS.md). Run `corepack pnpm docs:check` for documentation and the workspace checks before merge. The [CI/CD runbook](docs/runbooks/ci-cd.md) distinguishes automatic web releases from the separate mobile prototype. The [full specification](SPEC.md) describes the intended system.

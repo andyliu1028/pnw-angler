@@ -11,6 +11,24 @@
     "build": "corepack pnpm -r build",
     "test": "corepack pnpm -r test",
     "typecheck": "corepack pnpm -r typecheck",
-    "lint": "corepack pnpm -r lint"
+    "lint": "corepack pnpm -r lint",
+    "api:generate": "node packages/contracts/generate.mjs",
+    "api:check": "node packages/contracts/generate.mjs --check && tsc -p tsconfig.api.json && vitest run tests/contract",
+    "api:serve": "node --import tsx apps/api/start.ts",
+    "preview:build": "vite build apps/preview --config apps/preview/vite.config.mts",
+    "preview:dev": "vite apps/preview --config apps/preview/vite.config.mts --port 4174",
+    "preview:e2e": "playwright test --config playwright.config.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.56.1",
+    "@types/node": "22.18.6",
+    "ajv": "8.18.0",
+    "ajv-formats": "3.0.1",
+    "msw": "2.12.10",
+    "openapi-typescript": "7.10.1",
+    "tsx": "4.21.0",
+    "typescript": "5.9.3",
+    "vite": "6.4.3",
+    "vitest": "3.2.6"
   }
 }
