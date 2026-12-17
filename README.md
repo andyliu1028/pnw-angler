@@ -19,7 +19,9 @@ Harness bootstrap only. The app implementation is not started yet.
 ## Agent workflow
 
 1. Read `AGENTS.md`.
-2. Pick or create an execution plan under `docs/exec-plans/active/` for non-trivial work.
-3. Keep product and architecture decisions in `docs/`.
-4. Add or update mechanical checks whenever adding new behavior.
-5. Run the validation checklist before opening a PR.
+2. Read `docs/agents/README.md` and `docs/runbooks/multi-agent-feature-development.md`.
+3. Pick or create an execution plan under `docs/exec-plans/active/` for non-trivial work.
+4. Record Coordinator, Research if needed, Coding, Test, and Code Review agent outputs in the plan.
+5. Keep product and architecture decisions in `docs/`.
+6. Add or update mechanical checks whenever adding new behavior.
+7. Run the validation checklist before opening a PR.

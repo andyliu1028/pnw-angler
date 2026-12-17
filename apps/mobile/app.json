@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "PNW Angler",
+    "slug": "pnw-angler",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "pnwangler",
+    "userInterfaceStyle": "automatic",
+    "assetBundlePatterns": ["**/*"],
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#0f766e"
+      }
+    },
+    "web": {
+      "bundler": "metro"
+    }
+  }
+}

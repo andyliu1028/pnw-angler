@@ -1,29 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Anchor, Bell, Compass, Fish, LocateFixed, Waves } from 'lucide-react';
+import { layerLabels, marineRegions } from '../../../packages/shared/src';
+import type { LayerId, LayerStatus, MarineRegion, Tone } from '../../../packages/shared/src';
 import { getVisibleTiles, latLonToPixel, latToWorldY, lonToWorldX, worldXToLon, worldYToLat } from './mapProjection';
 import type { MapCenter } from './mapProjection';
-
-type LayerId = 'salmon' | 'bottomfish' | 'crab' | 'alerts';
-type Tone = 'emerald' | 'rose' | 'amber' | 'sky' | 'slate';
-
-type LayerStatus = {
-  tone: Tone;
-  status: string;
-  open: number | string;
-  closed: number | string;
-  alert: number | string;
-  summary: string;
-};
-
-type MarineRegion = {
-  id: string;
-  label: string;
-  name: string;
-  subtitle: string;
-  center: [number, number];
-  polygon: Array<[number, number]>;
-  statusByLayer: Record<LayerId, LayerStatus>;
-};
 
 const toneClasses: Record<Tone, string> = {
   emerald: 'bg-emerald-50 text-emerald-700 border-emerald-200',
@@ -34,84 +14,18 @@ const toneClasses: Record<Tone, string> = {
 };
 
 const colorByTone: Record<Tone, string> = {
-  slate: '#64748b',
   emerald: '#059669',
   rose: '#e11d48',
   amber: '#d97706',
   sky: '#0284c7',
+  slate: '#64748b',
 };
 
-const marineRegions: MarineRegion[] = [
-  {
-    id: 'ma9',
-    label: 'MA9',
-    name: 'Marine Area 9',
-    subtitle: 'Admiralty Inlet',
-    center: [47.91, -122.55],
-    polygon: [
-      [48.18, -122.82],
-      [48.14, -122.36],
-      [47.96, -122.18],
-      [47.78, -122.28],
-      [47.74, -122.58],
-      [47.88, -122.82],
-    ],
-    statusByLayer: {
-      salmon: { tone: 'emerald', status: 'Open', open: 3, closed: 0, alert: 0, summary: 'Coho and hatchery Chinook open today.' },
-      bottomfish: { tone: 'emerald', status: 'Open', open: 4, closed: 0, alert: 0, summary: 'Most bottomfish rules open with depth restrictions.' },
-      crab: { tone: 'amber', status: 'Limited', open: 1, closed: 1, alert: 1, summary: 'Crab open on selected days only.' },
-      alerts: { tone: 'emerald', status: 'No alerts', open: 0, closed: 0, alert: 0, summary: 'No emergency rule changes detected.' },
-    },
-  },
-  {
-    id: 'ma10',
-    label: 'MA10',
-    name: 'Marine Area 10',
-    subtitle: 'Seattle / Bremerton',
-    center: [47.62, -122.43],
-    polygon: [
-      [47.79, -122.58],
-      [47.78, -122.22],
-      [47.66, -122.19],
-      [47.48, -122.28],
-      [47.45, -122.55],
-      [47.58, -122.70],
-    ],
-    statusByLayer: {
-      salmon: { tone: 'sky', status: 'Mixed', open: 2, closed: 1, alert: 1, summary: 'Coho retainable. Chinook retention closed by emergency rule.' },
-      bottomfish: { tone: 'emerald', status: 'Open', open: 3, closed: 0, alert: 1, summary: 'Lingcod open; descending device required onboard.' },
-      crab: { tone: 'rose', status: 'Closed', open: 0, closed: 2, alert: 1, summary: 'Crab retention closed today in this area.' },
-      alerts: { tone: 'amber', status: '1 alert', open: 0, closed: 1, alert: 1, summary: 'Emergency salmon rule changes active today.' },
-    },
-  },
-  {
-    id: 'ma11',
-    label: 'MA11',
-    name: 'Marine Area 11',
-    subtitle: 'Tacoma / Vashon',
-    center: [47.36, -122.47],
-    polygon: [
-      [47.49, -122.62],
-      [47.50, -122.30],
-      [47.34, -122.24],
-      [47.20, -122.33],
-      [47.18, -122.58],
-      [47.34, -122.70],
-    ],
-    statusByLayer: {
-      salmon: { tone: 'amber', status: 'Limited', open: 1, closed: 2, alert: 1, summary: 'Selective salmon retention only; check hatchery marking.' },
-      bottomfish: { tone: 'emerald', status: 'Open', open: 3, closed: 0, alert: 0, summary: 'Bottomfish open with normal gear restrictions.' },
-      crab: { tone: 'emerald', status: 'Open', open: 2, closed: 0, alert: 0, summary: 'Crab open today with daily limits.' },
-      alerts: { tone: 'amber', status: '1 alert', open: 0, closed: 0, alert: 1, summary: 'One seasonal notice applies near Tacoma/Vashon.' },
-    },
-  },
-];
-
 const layerConfig: Record<LayerId, { label: string; icon: typeof Fish }> = {
-  salmon: { label: 'Salmon', icon: Fish },
-  bottomfish: { label: 'Bottomfish', icon: Anchor },
-  crab: { label: 'Crab', icon: Waves },
-  alerts: { label: 'Alerts', icon: Bell },
+  salmon: { label: layerLabels.salmon, icon: Fish },
+  bottomfish: { label: layerLabels.bottomfish, icon: Anchor },
+  crab: { label: layerLabels.crab, icon: Waves },
+  alerts: { label: layerLabels.alerts, icon: Bell },
 };
 
 function StatusBadge({ tone = 'slate', children }: { tone?: Tone; children: React.ReactNode }) {

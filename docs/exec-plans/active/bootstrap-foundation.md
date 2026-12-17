@@ -17,12 +17,12 @@ Bootstrap the repository using an agent-first harness engineering workflow.
 
 ### Phase 1 — repository foundation
 
-- [ ] Initialize monorepo structure
-- [ ] Configure pnpm workspace
-- [ ] Setup Expo application
+- [x] Initialize monorepo structure
+- [x] Configure pnpm workspace
+- [x] Setup Expo application
 - [ ] Setup backend API service
 - [ ] Setup shared TypeScript config
-- [ ] Setup lint/typecheck/test tooling
+- [x] Setup lint/typecheck/test tooling
 - [ ] Setup CI workflows
 
 ### Phase 2 — rules platform
@@ -49,3 +49,14 @@ The bootstrap is considered complete when:
 - validation steps are documented
 - work can be split into independently executable plans
 - future contributors do not need chat history to continue work
+
+## Current local validation
+
+Use Corepack so the repository's pinned pnpm version is used consistently:
+
+- `corepack pnpm test`
+- `corepack pnpm typecheck`
+- `corepack pnpm lint`
+- `corepack pnpm build`
+
+The mobile app can be started with `corepack pnpm mobile`. Emulator validation is not required for schema, fixture, and TypeScript work, but it should be added before native map, location, deep-link, or offline-cache features are accepted.

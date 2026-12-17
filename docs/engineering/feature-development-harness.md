@@ -2,6 +2,10 @@
 
 This harness defines how PNW Angler work should move from idea to tested release.
 
+## Continuous integration and deployment
+
+Follow the [Phoenix CI/CD runbook](../runbooks/ci-cd.md) for validation, release checks and recovery. Record Expo results separately from the public web release. Verify the downstream publisher and served commit before reporting deployment.
+
 ## Core rule
 
 Every feature must include tests, and every change must prove it did not regress existing behavior.
@@ -10,6 +14,7 @@ Every feature must include tests, and every change must prove it did not regress
 Feature request
   -> feature brief
   -> acceptance criteria
+  -> multi-agent execution plan
   -> test plan
   -> implementation
   -> regression validation
@@ -21,13 +26,16 @@ Feature request
 When implementing a feature:
 
 1. Read `AGENTS.md` and the active feature plan.
-2. Confirm the acceptance criteria are specific and testable.
-3. Identify regression risks before editing code.
-4. Add or update tests first where practical.
-5. Implement the smallest vertical slice.
-6. Run validation commands.
-7. Update docs and release note if behavior changes.
-8. Mark the feature done only when all acceptance criteria pass.
+2. Read `docs/agents/README.md` and `docs/runbooks/multi-agent-feature-development.md`.
+3. Use the Coordinator Agent profile to create or update the execution plan.
+4. Use the Research Agent profile when the feature depends on source regulations, external APIs, platform behavior, or unresolved product context.
+5. Confirm the acceptance criteria are specific and testable.
+6. Identify regression risks before editing code.
+7. Use the Coding Agent profile to implement the smallest vertical slice.
+8. Use the Test Agent profile to add or verify deterministic validation.
+9. Run validation commands.
+10. Update docs and release note if behavior changes.
+11. Use the Code Review Agent profile to review the final diff before marking the feature done.
 
 ## Test expectations by feature type
 
@@ -52,6 +60,18 @@ pnpm test
 ```
 
 pass locally or in CI.
+
+## Multi-agent gate
+
+A non-trivial feature should not move to review unless its execution plan includes:
+
+- Coordinator Agent plan notes.
+- Research Agent notes or an explicit "not required" decision.
+- Coding Agent scope summary.
+- Test Agent validation summary.
+- Code Review Agent findings or explicit no-findings statement.
+
+Treat missing agent artifacts as review findings.
 
 ## Regulation-sensitive gate
 

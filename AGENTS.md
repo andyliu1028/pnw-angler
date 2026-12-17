@@ -14,6 +14,7 @@ This repository follows an agent-first engineering workflow inspired by OpenAI h
 
 ## Repository map
 
+- `docs/agents/` → agent roles and review responsibilities
 - `docs/product/` → product requirements and UX decisions
 - `docs/architecture/` → system design and ADRs
 - `docs/exec-plans/` → active implementation plans
@@ -43,7 +44,7 @@ The agent workflow must record which role performed each stage in the execution 
 
 1. Read relevant docs.
 2. Have the **Plan Agent** create or update an execution plan.
-3. Identify validation steps before implementation.
+3. Follow `docs/runbooks/multi-agent-feature-development.md` and identify validation steps before implementation.
 4. Keep changes scoped and reviewable.
 
 ## During coding
@@ -53,6 +54,10 @@ The agent workflow must record which role performed each stage in the execution 
 - Add logging around rule evaluation paths.
 - Add deterministic tests for regulations logic.
 - Treat fishing regulations as safety-sensitive data.
+
+## Continuous integration and deployment
+
+Follow the [Phoenix CI/CD runbook](docs/runbooks/ci-cd.md) for validation, release checks and recovery. Record Expo results separately from the public web release. Verify the downstream publisher and served commit before reporting deployment.
 
 ## Before PR / merge
 

@@ -5,10 +5,11 @@
   "description": "PNW Angler monorepo for a fishing regulations assistant.",
   "packageManager": "pnpm@9.15.4",
   "scripts": {
-    "dev": "pnpm --filter @pnw-angler/web-demo dev",
-    "build": "pnpm -r build",
-    "test": "pnpm -r test",
-    "typecheck": "pnpm -r typecheck",
-    "lint": "pnpm -r lint"
+    "dev": "corepack pnpm --filter @pnw-angler/web-demo dev",
+    "mobile": "corepack pnpm --filter @pnw-angler/mobile dev",
+    "build": "corepack pnpm -r build",
+    "test": "corepack pnpm -r test",
+    "typecheck": "corepack pnpm -r typecheck",
+    "lint": "corepack pnpm -r lint"
   }
 }

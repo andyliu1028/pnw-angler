@@ -12,6 +12,34 @@ Describe existing code/data behavior.
 
 Describe the implementation approach.
 
+## Multi-Agent Workflow
+
+Coordinator Agent:
+- Model profile:
+- Plan status:
+- Notes:
+
+Research Agent:
+- Required? yes/no
+- Model profile:
+- Artifact:
+- Notes:
+
+Coding Agent:
+- Model profile:
+- Scope:
+- Notes:
+
+Test Agent:
+- Model profile:
+- Required validation:
+- Notes:
+
+Code Review Agent:
+- Model profile:
+- Review status:
+- Findings:
+
 ## Files/packages expected to change
 
 - 
