@@ -15,3 +15,7 @@ The user requested repository integration and merge on 2026-12-17. The coordinat
 The target is repository source for Preview and the local provider. No live provider or new deployment target is provisioned. If contract drift or unsafe results escape, stop promotion and revert the affected client, schema, generated types, provider and fixtures together. Repeat contract and browser tests. Preserve the last reviewed Stable artifact.
 
 Follow-up gates include a verified staging origin, dated source evidence, agreement between deployed provider and client, independent release approval and verification of the served revision. Archive this record after verification.
+
+## Integration evidence
+
+[PR 15](https://github.com/andyliu1028/pnw-angler/pull/15) includes the user-requested direct map startup and removal of the cache badge and preset toolbar. No synthetic rules ship in the Preview build. Reviewed the five tabs, preserved the draggable sheet and verified the Stable checksum independently of Preview. Local checks passed for workspace lint, type checking, builds, 36 workspace tests, 20 API tests and six browser tests. The browser suite supplies controlled responses and tests unavailable data and Pacific date rollover. The HTTP provider suite exercises the historical source. Neither suite verifies a live upstream. The independent review found dependency drift and an expired-data risk. We retained existing workspace resolutions, clear old decisions on refresh, and dismiss stale alerts and rule details.

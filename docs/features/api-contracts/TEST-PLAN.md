@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | API-001 | Check generation against committed types. Change a response property without regenerating, then remove a required response field versus the base revision. Expect drift and compatibility failures respectively. | Generation check and compatibility comparison |
 | API-002 | Exercise all four routes over mocks and local HTTP. Remove a required field, change an enum or supply malformed error JSON. Expect rejection. | [Contract suite](../../../tests/contract/) |
-| API-003 | Select Area 10, change species and inspect the labels and notice. Repeat on a narrow screen with the keyboard. | [Browser suite](../../../tests/e2e/) and [walkthrough](UX.md) |
+| API-003 | Select Area 10, change species and inspect the labels. Verify the map opens without a dialog. Repeat on a narrow screen with the keyboard. | [Browser suite](../../../tests/e2e/) and [walkthrough](UX.md) |
 | API-004 | Compare a reviewed opening with a closure override and then unknown, duplicate, stale, unsupported, missing-source and failed-network cases. Only the first may display open. | Client tests and manual provider fault injection |
 | API-005 | Set `RELEASE_CHANNEL=stable` and unset the API origin. Build must fail. Repeat with the approved HTTPS provider and inspect the output and network trace for sample responses before release. | Build test and release review |
 
