@@ -16,6 +16,7 @@ This repository follows an agent-first engineering workflow inspired by OpenAI h
 
 ## Repository map
 
+- `docs/agents/` → reusable agent role profiles and workflow ownership
 - `docs/product/` → product requirements and UX decisions
 - `docs/architecture/` → system design and ADRs
 - `docs/exec-plans/` → active implementation plans
@@ -32,8 +33,21 @@ This repository follows an agent-first engineering workflow inspired by OpenAI h
 
 1. Read relevant docs.
 2. Create or update an execution plan.
-3. Identify validation steps before implementation.
-4. Keep changes scoped and reviewable.
+3. Follow `docs/runbooks/multi-agent-feature-development.md` for non-trivial feature work.
+4. Identify validation steps before implementation.
+5. Keep changes scoped and reviewable.
+
+### Multi-agent feature workflow
+
+Non-trivial feature work should use the repository agent profiles:
+
+1. Coordinator Agent creates or updates the execution plan.
+2. Research Agent gathers authoritative context when needed.
+3. Coding Agent implements the scoped change.
+4. Test Agent adds or verifies deterministic validation.
+5. Code Review Agent reviews the final diff.
+
+Record agent outputs in the execution plan or durable docs under `docs/`.
 
 ### During coding
 
@@ -43,7 +57,11 @@ This repository follows an agent-first engineering workflow inspired by OpenAI h
 - Add deterministic tests for regulations logic.
 - Treat fishing regulations as safety-sensitive data.
 
-### Before PR
+### Continuous integration and deployment
+
+Follow the [Phoenix CI/CD runbook](docs/runbooks/ci-cd.md) for validation, release checks and recovery. Record Expo results separately from the public web release. Verify the downstream publisher and served commit before reporting deployment.
+
+## Before PR
 
 - Run lint/typecheck/tests.
 - Validate generated rule outputs against fixtures.

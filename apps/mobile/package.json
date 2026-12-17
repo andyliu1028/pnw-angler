@@ -1,0 +1,43 @@
+{
+  "name": "@pnw-angler/mobile",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "main": "expo/AppEntry",
+  "scripts": {
+    "dev": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "web": "expo start --web",
+    "build": "tsc --noEmit",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings=0"
+  },
+  "dependencies": {
+    "@expo/vector-icons": "latest",
+    "@pnw-angler/regulations": "workspace:*",
+    "@pnw-angler/shared": "workspace:*",
+    "expo": "latest",
+    "expo-status-bar": "latest",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "react-native": "latest",
+    "react-native-web": "^0.21.2",
+    "react-native-svg": "15.15.4",
+    "react-native-safe-area-context": "~5.7.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "latest",
+    "@testing-library/react-native": "latest",
+    "@types/react": "latest",
+    "eslint": "latest",
+    "eslint-plugin-react-hooks": "latest",
+    "eslint-plugin-react-refresh": "latest",
+    "globals": "latest",
+    "react-test-renderer": "19.2.3",
+    "typescript": "latest",
+    "typescript-eslint": "latest",
+    "vitest": "latest"
+  }
+}
