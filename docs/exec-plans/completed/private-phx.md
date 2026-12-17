@@ -1,5 +1,10 @@
 # Private Phoenix demo
 
+The private publisher shipped in [PR 12](https://github.com/andyliu1028/pnw-angler/pull/12). Public HTTPS was added separately. Use the [runbook](../../runbooks/ci-cd.md) for current access and certificate maintenance.
+
+
+> Historical delivery record. See the [current index](../../README.md) for live behavior and outstanding gaps.
+
 The goal is to publish the web demo from main to the replacement private Always Free VM in the dedicated compartment without repeated sign-in or deployment approval. Keep existing merge automation intact and the federation trust inactive. Do not add public ingress, paid resources or project management changes.
 
 ## Implementation and acceptance

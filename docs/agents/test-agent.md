@@ -36,7 +36,7 @@ Use the Test Agent profile in `docs/agents/model-profiles.md`.
 
 ## Output
 
-- Test plan notes in the execution plan or `docs/testing/`.
+- Test plan notes in the execution plan or `docs/features/<slug>/TEST-PLAN.md`.
 - Test code and fixtures when implementation is in scope.
 - Validation summary with commands run, pass/fail status, and remaining gaps.
 
@@ -45,9 +45,11 @@ Use the Test Agent profile in `docs/agents/model-profiles.md`.
 Default validation commands:
 
 ```bash
-pnpm lint
-pnpm typecheck
-pnpm test
+corepack pnpm docs:check
+corepack pnpm lint
+corepack pnpm typecheck
+corepack pnpm test
+corepack pnpm build
 ```
 
 Feature-specific checks should be listed in the execution plan before the Coding Agent finishes.

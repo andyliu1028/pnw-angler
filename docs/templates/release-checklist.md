@@ -2,12 +2,14 @@
 
 ## Required checks
 
+- [ ] Design, UX review and execution evidence linked where applicable.
+- [ ] Documentation checks pass.
 - [ ] Acceptance criteria pass.
 - [ ] Unit tests pass.
 - [ ] Component/interaction tests pass where applicable.
 - [ ] Regression tests pass.
 - [ ] Typecheck passes.
-- [ ] Lint passes.
+- [ ] Lint and build pass.
 - [ ] Documentation updated.
 - [ ] Release note added.
 
@@ -20,6 +22,11 @@ Required if the change affects rules, boundaries, emergency updates, or retain/c
 - [ ] Safe fallback is tested.
 - [ ] Unknown/missing data does not produce a confident answer.
 - [ ] Official WDFW/NOAA source assumptions are documented.
+
+## Live checks
+
+- [ ] Intended client and revision verified on the release target.
+- [ ] Smoke checks and temporary access cleanup recorded.
 
 ## Rollback
 

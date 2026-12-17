@@ -1,8 +1,8 @@
 # Feature Brief: <feature name>
 
-## Status
+## Related feature
 
-Backlog | Active | Blocked | Done
+Link the existing feature folder and any relevant acceptance IDs.
 
 ## Problem statement
 
@@ -12,19 +12,15 @@ What user problem are we solving?
 
 Who is affected, how often, and how severe is the problem?
 
-## Priority
-
-P0 | P1 | P2 | P3 | P4
-
 ## Scope
 
 ### In scope
 
-- 
+-
 
 ### Out of scope
 
-- 
+-
 
 ## User experience
 
@@ -36,9 +32,9 @@ List any WDFW, NOAA, map, or backend data assumptions.
 
 ## Acceptance criteria
 
-- [ ] 
-- [ ] 
-- [ ] 
+- [ ]
+- [ ]
+- [ ]
 
 ## Test plan summary
 

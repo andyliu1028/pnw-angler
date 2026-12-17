@@ -1,5 +1,7 @@
 # Bootstrap Foundation Execution Plan
 
+> Historical delivery record. See the [current index](../../README.md) for live behavior and outstanding gaps.
+
 ## Objective
 
 Bootstrap the repository using an agent-first harness engineering workflow.

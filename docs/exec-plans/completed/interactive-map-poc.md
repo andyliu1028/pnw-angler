@@ -1,8 +1,10 @@
 # Feature Brief: Interactive Map POC
 
+> Historical delivery record. See the [current index](../../README.md) for live behavior and outstanding gaps.
+
 ## Status
 
-Active in canvas prototype; needs repo implementation.
+Prototype delivered. See the [map requirements](../../features/interactive-map/PRD.md) for current scope.
 
 ## Problem statement
 

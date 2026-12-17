@@ -1,27 +1,24 @@
 # PNW Angler
 
-PNW Angler is a mobile-first fishing regulations assistant for Washington anglers. The product goal is to turn location, date, species, and rule sources into a clear answer: what can I fish for, what can I retain, which gear is allowed, and what limits apply today.
+A mobile-first prototype for exploring Washington marine areas and checking source-linked fishing information.
 
-This repository is intentionally structured for agent-first development. Start with `AGENTS.md`, then follow the linked product, architecture, quality, security, and execution-plan documents under `docs/`.
+[Try the mobile prototype](https://pnw-angler.129-146-236-197.sslip.io/mock/) · [Open the reference map](https://pnw-angler.129-146-236-197.sslip.io/) · [Review the product and designs](docs/README.md)
 
-## Current status
+## Current scope
 
-Harness bootstrap only. The app implementation is not started yet.
+The Expo app and Vite demo share map logic. The mobile client includes search, area details and a small local rules dataset. Boundaries are approximate. Live emergency checks, comprehensive rules and a production backend are still pending. This is an unofficial prototype. Check current WDFW rules before fishing.
 
-## Near-term MVP
+## Run locally
 
-- Cross-platform mobile app for iOS and Android.
-- Washington marine-area rule lookup by date, area, and species.
-- Plain-English rule summaries with source links and disclaimers.
-- Structured rules data model and validator before any user-facing rule decision.
-- License-wallet placeholder that deep-links to official WDFW/MyWDFW flows until an official integration exists.
+Use Node 24 and Corepack with the pnpm version pinned in [package.json](package.json).
 
-## Agent workflow
+```sh
+corepack pnpm install --frozen-lockfile
+corepack pnpm dev
+```
 
-1. Read `AGENTS.md`.
-2. Read `docs/agents/README.md` and `docs/runbooks/multi-agent-feature-development.md`.
-3. Pick or create an execution plan under `docs/exec-plans/active/` for non-trivial work.
-4. Record Coordinator, Research if needed, Coding, Test, and Code Review agent outputs in the plan.
-5. Keep product and architecture decisions in `docs/`.
-6. Add or update mechanical checks whenever adding new behavior.
-7. Run the validation checklist before opening a PR.
+For the mobile experience run `corepack pnpm --filter @pnw-angler/mobile web` or `corepack pnpm mobile`.
+
+## Contribute
+
+Start with the [workflow](docs/engineering/development-workflow.md) and [agent responsibilities](AGENTS.md). Run `corepack pnpm docs:check` for documentation and the workspace checks before merge. The [CI/CD runbook](docs/runbooks/ci-cd.md) distinguishes automatic web releases from the separate mobile prototype. The [full specification](SPEC.md) describes the intended system.

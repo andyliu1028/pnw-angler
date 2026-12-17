@@ -1,5 +1,7 @@
 # Engineering Plan: Multi-Agent Feature Workflow
 
+> Historical delivery record. See the [current index](../../README.md) for live behavior and outstanding gaps.
+
 ## Goal
 
 Make multi-agent development the default documented workflow for non-trivial PNW Angler feature work.

@@ -1,0 +1,9 @@
+# Delivery records
+
+A plan covers one change. A feature can have several plans over time. Link the feature documents and acceptance IDs instead of copying requirements.
+
+- [Active work](active/) includes the [regulation data store](active/regulations-data-store.md). Record open risks, commands, evidence and rollback here.
+- [Completed work](completed/) preserves the decisions, test results and constraints at the time of delivery. Original paths and agent instructions in historical records may have changed.
+- [Product ideas](../product/ideas/) are early problem statements. Keep prioritization outside this repo.
+
+When a slice ships, record its verification and outstanding limitations, move the plan to completed and repair incoming links. The [workflow](../engineering/development-workflow.md) defines release checks.

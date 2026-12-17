@@ -1,6 +1,6 @@
 # PNW Angler Mobile and Backend Service Specification
 
-Status: Draft v1
+Status: Draft v1. Start with the [documentation index](docs/README.md) for feature designs and shipped status. This document defines cross-feature contracts and target behavior.
 
 Purpose: Define the mobile application, backend service, data synchronization, and regulation-answering contract for PNW Angler.
 
@@ -834,7 +834,7 @@ The current repository contains:
 
 Current limitations:
 
-- The current mobile scaffold still includes a Today-style screen from the first prototype; the target specification replaces it with Map, Search, Rule Detail, and Regulations flows.
+- The Expo prototype opens on Map and includes Search, Rule Detail and a regulation section outline. See the [map UX](docs/features/interactive-map/UX.md) for interactions and limitations.
 - The reviewed data slice is intentionally narrow.
 - Freshwater rules are not yet seeded.
 - Live emergency-rule ingestion is not yet implemented.

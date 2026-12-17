@@ -1,5 +1,7 @@
 # Engineering Plan: Regulations Data Store
 
+[Requirements](../../features/fishing-regulations/PRD.md) · [Engineering design](../../features/fishing-regulations/DESIGN.md) · [Coverage](../../features/fishing-regulations/TEST-PLAN.md)
+
 ## Goal
 
 Create the first source-traceable data model and query layer for Washington fishing regulations, starting from the downloaded 2025-2026 pamphlet PDF and mock reviewed data for both marine and freshwater rules.
@@ -8,7 +10,7 @@ Create the first source-traceable data model and query layer for Washington fish
 
 The app has mock MA9/MA10/MA11 map geometry in `@pnw-angler/shared`. The downloaded PDF is stored at `docs/research/sources/25WAFW_LR9.pdf`.
 
-The first reviewed regulation slice now exists in `@pnw-angler/regulations`. It covers source-traceable MA9/MA10/MA11 marine-area rules from the Washington 2025-2026 pamphlet for common bottomfish/food-fish categories, steelhead/sturgeon CRC metadata, Pacific halibut status, salmon date windows, and the MA10 fish consumption advisory. The mobile app reads this resolver output for Today, Map selection, Rule Detail, Search, Alerts, and Settings.
+The first reviewed regulation slice now exists in `@pnw-angler/regulations`. It covers source-traceable MA9/MA10/MA11 marine-area rules from the Washington 2025-2026 pamphlet for common bottomfish/food-fish categories, steelhead/sturgeon CRC metadata, Pacific halibut status, salmon date windows, and the MA10 fish consumption advisory. The mobile app reads this resolver output for Map selection, Rule Detail, Search, Alerts, and Settings.
 
 Still not implemented: full pamphlet ingestion, freshwater fixtures, live emergency-rule fetching, backend API storage, mobile delta sync, official boundary geometry import, and species images.
 
@@ -50,7 +52,7 @@ Code Review Agent:
 - `docs/research/sources/25WAFW_LR9.pdf`
 - `packages/shared/src/` or a new `packages/regulations/`
 - `apps/mobile/src/`
-- `docs/testing/`
+- `docs/features/fishing-regulations/TEST-PLAN.md`
 
 ## Implementation steps
 

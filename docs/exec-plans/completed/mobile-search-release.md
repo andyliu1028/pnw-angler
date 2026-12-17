@@ -1,5 +1,7 @@
 # Mobile search and release instructions
 
+> Historical delivery record. See the [current index](../../README.md) for live behavior and outstanding gaps.
+
 ## Goal
 Make area and publication lookup usable beyond preset buttons. Keep the existing web publisher working.
 
@@ -20,4 +22,4 @@ Run corepack pnpm lint, corepack pnpm typecheck, corepack pnpm test and corepack
 Revert only the search changes. No schema or workflow changes.
 
 ## Gate results
-The test agent added seven lookup cases. Workspace lint, typecheck, tests (36 passed) and build passed. Review flagged Clear contrast and the difference between standalone npm and workspace dependencies. Darkened Clear and exported Expo web. Chrome at 390 × 844 verified independent searches, unmatched text, clearing, and selection of MA11 with unknown status preserved. Native devices were not tested. No production deployment.
+The test agent added seven lookup cases. Workspace lint, typecheck, tests (36 passed) and build passed. Review flagged Clear contrast and the difference between standalone npm and workspace dependencies. Darkened Clear and exported Expo web. Chrome at 390 × 844 verified independent searches, unmatched text, clearing, and selection of MA11 with unknown status preserved. Native devices were not tested. This slice was later merged in [PR 13](https://github.com/andyliu1028/pnw-angler/pull/13). The Expo preview is deployed separately from the root release.
