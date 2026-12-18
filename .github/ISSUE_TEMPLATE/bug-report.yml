@@ -1,0 +1,28 @@
+name: Bug report
+description: Report an app problem or an incorrect fishing rule.
+labels: [bug]
+body:
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Include the affected page or app version and what you selected.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: rule-context
+    attributes:
+      label: Fishing rule details
+      description: For a suspected rule error, include the area or beach, species, date you checked, and a link to the official notice with its effective date if available. Leave out credentials and personal information.

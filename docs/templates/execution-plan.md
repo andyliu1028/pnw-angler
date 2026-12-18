@@ -1,6 +1,8 @@
 # Delivery name
 
 ## Scope
+Link the tracking GitHub issue when there is one.
+
 Link the feature, acceptance IDs, design, dependencies, risks and release target. Identify what this change excludes.
 
 ## Steps

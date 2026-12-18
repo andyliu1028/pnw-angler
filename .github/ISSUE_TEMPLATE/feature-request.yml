@@ -1,0 +1,23 @@
+name: Feature request
+description: Propose a new capability or an improvement to PNW Angler.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: User problem
+      description: Who needs this and what are they trying to do?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired outcome
+      description: Describe what should happen and how we can tell the feature works.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Related work and sources
+      description: Link related issues, designs, or official rule notices if applicable. Leave out credentials and personal information.

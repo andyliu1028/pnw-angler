@@ -1,6 +1,12 @@
 # Development workflow
 
-Use one feature folder per capability and one execution plan per non-trivial delivery. The [index](../README.md) links current designs. Keep scheduling, priorities and task assignments in the project tracker.
+Use one feature folder per capability and one execution plan per non-trivial delivery. The [index](../README.md) links current designs.
+
+## Track work in GitHub Issues
+
+1. Use [GitHub Issues](https://github.com/andyliu1028/pnw-angler/issues) for the backlog. Use a feature request for new behavior or a bug report for an observed problem. Track priority, ownership, status and dependencies on the issue. Triage incorrect regulation answers ahead of ordinary feature work.
+2. Start agent work by sharing the issue URL and asking for planning or implementation. The coordinator uses the issue and relevant feature docs to scope the work. Link the issue from the execution plan and link the plan from the issue or PR.
+3. Reference the issue in each PR. Use `Refs #123` for partial work or when completion depends on deployment verification. Use `Closes #123` when merging to `main` completes the issue. If completion requires Preview or Stable, record the verified revision and close the issue after that check. [GitHub issue linking](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)
 
 ## Choose the smallest sufficient record
 

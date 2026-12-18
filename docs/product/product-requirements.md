@@ -12,4 +12,4 @@ The [specification](../../SPEC.md) defines shared data and behavior contracts. F
 
 ## Scope
 
-Start with [the map](../features/interactive-map/PRD.md), [search](../features/area-search/PRD.md) and [rule details](../features/fishing-regulations/PRD.md). Freshwater coverage, full offline synchronization and official license integration need separate designs. See the early briefs for [favorite areas](ideas/favorite-areas.md), [incorrect rule reporting](ideas/report-incorrect-rule.md), and [fishing rule change notifications](ideas/rule-change-notifications.md).
+Start with [the map](../features/interactive-map/PRD.md), [search](../features/area-search/PRD.md) and [rule details](../features/fishing-regulations/PRD.md). Freshwater coverage, full offline synchronization and official license integration need separate designs. See [favorite areas](ideas/favorite-areas.md) and [incorrect rule reporting](ideas/report-incorrect-rule.md) for early briefs. Follow [issue #33](https://github.com/andyliu1028/pnw-angler/issues/33) for fishing rule change notifications.

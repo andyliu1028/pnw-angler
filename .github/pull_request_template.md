@@ -2,6 +2,8 @@
 
 Describe the user-visible outcome, change size (small, medium or major), affected client and exclusions.
 
+Link the tracking issue if there is one. Use `Refs #123` for partial work or pending deployment verification. Use `Closes #123` when merging to main completes the issue.
+
 ## Design and evidence
 
 - Feature or brief, requirement IDs and acceptance criteria
