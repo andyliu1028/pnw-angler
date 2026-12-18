@@ -13,8 +13,9 @@ Open the requirements to review scope, UX to try a flow, design to inspect imple
 | Fishing regulations | Local fixtures and incomplete coverage | [PRD](features/fishing-regulations/PRD.md) | [Walkthrough](features/fishing-regulations/UX.md) | [Design](features/fishing-regulations/DESIGN.md) | [Coverage](features/fishing-regulations/TEST-PLAN.md) |
 | API contracts | Stable snapshot API and Preview provider options | [PRD](features/api-contracts/PRD.md) | [Walkthrough](features/api-contracts/UX.md) | [Design](features/api-contracts/DESIGN.md) | [Coverage](features/api-contracts/TEST-PLAN.md) |
 | Fish ID | WDFW guide and invite-only photo recognition | [PRD](features/fish-id/PRD.md) | [Walkthrough](features/fish-id/UX.md) | [Design](features/fish-id/DESIGN.md) | [Coverage](features/fish-id/TEST-PLAN.md) |
+| Fishing history | Preview local trip journal | [PRD](features/trip-history/PRD.md) | [Walkthrough](features/trip-history/UX.md) | [Design](features/trip-history/DESIGN.md) | [Coverage](features/trip-history/TEST-PLAN.md) |
 
-Alerts, Catch, License and Settings have partial screens only. Live emergency ingestion, official boundaries, persistent sync and the production backend remain open. Give each its own folder when design begins.
+Alerts, License and Settings have partial screens only. Live emergency ingestion, official boundaries, persistent sync and the production backend remain open. Give each its own folder when design begins.
 
 ## Where decisions live
 

@@ -1,6 +1,7 @@
 import { FishIdentificationError, fetchFishIdGuide, fetchFishIdGuideImage, fishIdentificationAvailability, identifyFish } from '../../packages/api-client/index'
 import { fishIdInviteToken, forgetFishIdAccess } from './fish-id-access.js'
 import { dialog } from './dialog.js'
+import { tripHistory, startTrip, leaveTrips } from './trip-history.js'
 import {
   addCatch, catchClipTypes, catchLifeStages, catchSpecies, centimetersPerInch, clearCatches, deleteCatch,
   isCatchKey, isCatchLength, isCatchSalmon, minimumCatchInches, readCatchLengthUnit, readCatches, writeCatchLengthUnit,
@@ -257,6 +258,12 @@ async function identifyPhoto(){
 }
 
 window.ang={
+ startTrip(){
+   if(__STABLE__)return
+   startTrip(area,species)
+   refresh()
+   document.querySelector('#trip-form input')?.focus()
+ },
  identifyPhoto,
  showGuideSpecies(groupIndex){
    if(!catalog?.length)return
@@ -661,7 +668,7 @@ function catches(){
   const add=draft?'':'<button id="add-catch" class="on" type="button" onclick="ang.startCatch()">Add catch</button>'
   const minimum=metric?minimumCatchInches*centimetersPerInch:minimumCatchInches
   const salmon=isCatchSalmon(draft?.species)
-  return heading('','Catch Record',add)+`
+  return (__STABLE__?'':tripHistory(area,species))+heading('','Catch Record',add)+`
 <p class="catch-hint">Saved in this browser.</p>
 ${draft?`<form class="box" oninput="ang.editCatch(this)" onsubmit="event.preventDefault();ang.save(this)">
 ${dropdown('catch-species','Species',catchSpecies,draft.species,{name:'kind'})}
@@ -704,6 +711,7 @@ if(name==='Fish ID'){
   })
 }
 if(name!=='Catch'){
+  if(!__STABLE__)leaveTrips()
   draft=null
   catchMessage=''
 }
@@ -722,6 +730,7 @@ return `<style>
 .extra .fish-match-choice em,.extra .fish-match-detail{color:#475569;font-weight:400}
 .extra .fish-match-detail{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px}
 .extra .fish-match-top{border-radius:12px;padding:2px 7px;font-size:11px;font-weight:700;background:#fff1c7;color:#754718}
+.extra .trip-form :is(select,textarea,input:not([type=file])){box-sizing:border-box;display:block;width:100%;padding:9px;border:1px solid #abbacc;border-radius:7px;background:white;color:#101c31;font:16px system-ui}.extra .trip-form textarea{resize:vertical}.extra .trip-form input[type=file]{display:block;max-width:100%;margin-top:6px}.extra .trip-counts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.extra .trip-actions{display:flex;gap:8px;margin-top:10px}.extra .trip-actions button{min-height:44px}.extra .trip-actions button:disabled{opacity:.5;cursor:default}.extra .trip-help{color:#475569;font-size:11px}.extra .trip-row{background:white;border:1px solid #dee6ed;border-radius:12px;margin:7px 0}.extra .trip-row summary{cursor:pointer;position:relative;padding:12px 14px;min-height:72px}.extra .trip-row summary:has(.trip-cover){padding-right:94px}.extra .trip-row-heading{display:inline-flex;flex-direction:column;vertical-align:middle;gap:3px}.extra .trip-row-heading span,.extra .trip-row-counts{font-size:12px;color:#475569}.extra .trip-row-counts{display:block;margin:4px 0 0 14px}.extra .trip-cover{position:absolute;right:10px;top:9px;width:70px;height:62px;object-fit:cover;border-radius:8px}.extra .trip-detail{padding:10px 12px;border-top:1px solid #dee6ed}.extra .trip-photos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}.extra .trip-photos figure{margin:0}.extra .trip-photos img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px}.extra .trip-photos button{margin-top:4px}.extra .trip-notes{overflow-wrap:anywhere;white-space:pre-wrap}
 .extra .catch-hint{color:#475569;margin:0 0 12px}
 .extra .dropdown{position:relative;width:min(100%,15rem);margin:8px 0}
 .extra form .dropdown{width:100%}

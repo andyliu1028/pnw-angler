@@ -456,7 +456,7 @@ test('Preview shows shellfish limits and beach-specific checks in place', async 
   await tanner.click();
   await expect(details).toContainText(/6 .*crab/i);
   await expect(details).toContainText('4½ inches');
-  await expect(details.getByRole('link')).toHaveCount(0);
+  await expect(details.getByRole('link', { name: 'Rule source' })).toBeVisible();
 
   await page.getByRole('button', { name: /Razor Clams.*Show rule details/ }).click();
   await expect(details.getByRole('link', { name: 'Confirmed razor clam digs' }))
