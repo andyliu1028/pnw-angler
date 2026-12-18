@@ -1,3 +1,4 @@
+import { readManifest, smoke, snapshotPath } from './smoke.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -6,11 +7,30 @@ import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 const url = 'http://127.0.0.1:18443/';
+// The unprivileged runner serves the complete candidate archive here.
+const { snapshotDate } = await smoke(process.env.SOURCE_SHA, path => fetch(new URL(path, url), {
+  redirect: 'manual', signal: AbortSignal.timeout(10000),
+}), readManifest(process.argv[2]));
 const release = await fetch(url + 'release.txt', { redirect: 'error', signal: AbortSignal.timeout(10000) });
 if (!release.ok || !/^[a-f0-9]{40}$/.test(process.env.SOURCE_SHA) ||
     (await release.text()).trim() !== process.env.SOURCE_SHA) throw Error('Wrong VM release');
 
-function inspect() {
+function inspect({ snapshotDate, snapshotPath }) {
+  if (snapshotDate) {
+    const map = document.querySelector('#geo');
+    const source = document.querySelector('#data-source');
+    const tiles = [...(map?.querySelectorAll('#tiles img') ?? [])];
+    const resources = performance.getEntriesByType('resource');
+    return {
+      heading: document.title === 'PNW Angler • Stable',
+      javascript: resources.some(r => r.name.startsWith(location.origin + '/assets/') && r.decodedBodySize > 0),
+      css: !!map && getComputedStyle(map).position === 'absolute',
+      overlay: Boolean(map?.offsetWidth && map.offsetHeight && map.querySelector('svg [data-zone]')),
+      tiles: tiles.length > 0 && tiles.every(t => t.complete && t.naturalWidth === 256 && t.naturalHeight === 256),
+      api: resources.some(r => r.name === new URL(snapshotPath, location.href).href && r.decodedBodySize > 0) &&
+        source?.querySelector('time')?.dateTime === snapshotDate && source.textContent.startsWith('WDFW snapshot'),
+    };
+  }
   const map = document.querySelector('[aria-label="Interactive marine area map"]');
   const tiles = [...(map?.querySelectorAll('img') ?? [])];
   const loaded = tiles.filter(t => t.complete && t.naturalWidth === 256 && t.naturalHeight === 256);
@@ -26,7 +46,7 @@ function inspect() {
 }
 
 const profile = await mkdtemp(join(tmpdir(), 'phx-chrome-'));
-const browser = spawn('google-chrome', [
+const browser = spawn(process.env.CHROMIUM_PATH || 'google-chrome', [
   '--headless', '--no-first-run', '--disable-background-networking',
   '--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0',
   '--user-data-dir=' + profile, 'about:blank'
@@ -63,11 +83,12 @@ try {
   const nav = await call('Page.navigate', { url });
   if (nav.errorText) throw Error('Private endpoint navigation failed');
   const checks = ['heading', 'javascript', 'css', 'overlay', 'tiles'];
+  if (snapshotDate) checks.push('api');
   let missing = checks;
   for (let i = 0; i < 45; i++) {
     await sleep(1000);
     const { result } = await call('Runtime.evaluate', {
-      expression: 'location.href === "' + url + '" && (' + inspect.toString() + ')()',
+      expression: `location.href === ${JSON.stringify(url)} && (${inspect})(${JSON.stringify({ snapshotDate, snapshotPath })})`,
       returnByValue: true,
     });
     missing = checks.filter(name => result?.value?.[name] !== true);
@@ -75,6 +96,7 @@ try {
   }
   if (missing.length) throw Error('Private browser check failed for ' + missing.join(', '));
   console.log('Verified served release, heading, JS, CSS, marine polygons and all map tile images');
+  if (snapshotDate) console.log('Verified browser-loaded WDFW snapshot API for ' + snapshotDate);
 } finally {
   socket?.close();
   browser.kill();
