@@ -44,6 +44,6 @@ Verify the install and remove the temporary wrapping key. The installer stores t
 
 ## Enable and verify
 
-Start `pnw-fish-id.service` and verify loopback readiness. Import [the exact Fish ID routes](routes.caddy) into the existing Caddy site before its static fallback. Validate the candidate Caddy configuration, reload, and check the public paths. A request without an invite must get HTTP 403 without contacting Fishial. Use [Fishial’s tutorial image](https://docs.fishial.ai/api/api_tutorial) for one approved live check with an invite. Confirm the app displays the match and the on-disk allowance decreases. Check the map and release revision in both channels.
+Start `pnw-fish-id.service` and verify loopback readiness. Import [the exact Fish ID routes](routes.caddy) into the existing Caddy site before its static fallback. Validate the candidate Caddy configuration, reload, and check the public paths. A request without an invite must get HTTP 403 without contacting Fishial. Five wrong invite submissions pause recognition for the rest of the 15-minute failure window. Use [Fishial’s tutorial image](https://docs.fishial.ai/api/api_tutorial) for one approved live check with an invite. Confirm the app displays the match and the on-disk allowance decreases. Check the map and release revision in both channels.
 
 For rollback, remove the Fish ID Caddy import, validate and reload the previous configuration, then stop the service. Preserve the allowance and credential files for review.

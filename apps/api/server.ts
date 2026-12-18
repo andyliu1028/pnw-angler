@@ -10,6 +10,8 @@ const areaCode = (id: string) => id.replace(/^ma/, '');
 const maxPhotoBytes = 20_000_000;
 const fishIdentificationPath = '/api/v1/fish-identification';
 const inviteDigestPattern = /^[a-f0-9]{64}$/;
+const inviteFailureLimit = 5;
+const inviteFailureWindowMs = 15 * 60_000;
 const jpegSignature = Buffer.from([0xff, 0xd8, 0xff]);
 const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const riffSignature = Buffer.from('RIFF');
@@ -95,6 +97,8 @@ export function createApi({
   const fishIdAvailable = fishial.configured && (!hostedFishId || inviteVerifier !== null);
   const maxPhotoRequests = hostedFishId ? 1 : 4;
   let activePhotos = 0;
+  let inviteFailures = 0;
+  let inviteFailureWindowEndsAt = 0;
   return createServer(async (request, response) => {
     const origin = request.headers.origin;
     if (!hostedFishId && (origin === 'http://127.0.0.1:4174' || origin === 'http://localhost:4174')) {
@@ -131,9 +135,20 @@ export function createApi({
         }
         if (!fishIdAvailable) return failPhoto(503, 'Fish identification is unavailable');
         if (hostedFishId) {
+          const now = performance.now();
+          if (now >= inviteFailureWindowEndsAt) inviteFailures = 0;
+          // A shared window prevents rotating clients from bypassing the limit.
+          // Check it before authentication so correct and incorrect guesses respond alike.
+          if (inviteFailures >= inviteFailureLimit) {
+            response.setHeader('Retry-After', Math.ceil((inviteFailureWindowEndsAt - now) / 1000));
+            return failPhoto(429, 'Fish identification is busy');
+          }
           const token = request.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/i)?.[1];
-          const suppliedVerifier = token ? createHash('sha256').update(Buffer.from(token, 'hex')).digest() : null;
-          if (!suppliedVerifier || !inviteVerifier || !timingSafeEqual(suppliedVerifier, inviteVerifier)) {
+          if (!token || !inviteVerifier) return failPhoto(403, 'A valid Fish ID invite code is required');
+          const suppliedVerifier = createHash('sha256').update(Buffer.from(token, 'hex')).digest();
+          if (!timingSafeEqual(suppliedVerifier, inviteVerifier)) {
+            if (inviteFailures === 0) inviteFailureWindowEndsAt = now + inviteFailureWindowMs;
+            inviteFailures++;
             return failPhoto(403, 'A valid Fish ID invite code is required');
           }
           if (!hostedFishId.budget.hasAttempts()) {

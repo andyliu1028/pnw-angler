@@ -233,6 +233,42 @@ it('matches the exact saved invite including spaces and Unicode', async () => {
   }, true, { accessCodeVerifier: inviteVerifier(code), budget: { hasAttempts: () => true, reserve } });
 });
 
+it('limits hosted invite guesses without forwarding requests or spending the Fishial allowance', async () => {
+  const upstream = provider(() => Response.json(recognized));
+  const reserve = vi.fn(() => true);
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(1000);
+  try {
+    await withApi(upstream, async url => {
+      expect((await upload(url)).status).toBe(403);
+      const malformed = await fetch(url, { method: 'POST', headers: { Authorization: 'Bearer malformed' } });
+      expect(malformed.status).toBe(403);
+
+      for (let guess = 0; guess < 4; guess++) {
+        expect((await hostedUpload(url, 'wrong-' + guess)).status).toBe(403);
+      }
+      clock.mockReturnValue(2000);
+      expect((await hostedUpload(url, 'wrong-fifth')).status).toBe(403);
+
+      const correctWhileBlocked = await hostedUpload(url, invite);
+      const wrongWhileBlocked = await hostedUpload(url, 'wrong-blocked');
+      expect(correctWhileBlocked.status).toBe(429);
+      expect(wrongWhileBlocked.status).toBe(429);
+      expect(correctWhileBlocked.headers.get('retry-after')).toBe('899');
+      expect(wrongWhileBlocked.headers.get('retry-after')).toBe('899');
+      expect(await correctWhileBlocked.json()).toEqual(await wrongWhileBlocked.json());
+      expect((await fetch(url + '/availability')).status).toBe(200);
+      expect(reserve).not.toHaveBeenCalled();
+      expect(upstream).not.toHaveBeenCalled();
+
+      clock.mockReturnValue(901_000);
+      expect((await hostedUpload(url, invite)).status).toBe(200);
+      expect(reserve).toHaveBeenCalledTimes(1);
+    }, true, { accessCodeVerifier: inviteVerifier(invite), budget: { hasAttempts: () => true, reserve } });
+  } finally {
+    clock.mockRestore();
+  }
+});
+
 it('disables hosted recognition when configuration or the attempt allowance is absent', async () => {
   const upstream = vi.fn<typeof fetch>();
   const reserve = vi.fn(() => false);
