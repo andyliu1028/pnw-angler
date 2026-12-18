@@ -32,9 +32,38 @@ test('Stable clears rule statuses when the API fails', async ({ page }) => {
   await expect(page.locator('#geo')).toBeVisible();
 });
 
+test('Stable shows rules from the earlier eight-area, six-species snapshot where available', async ({ page }) => {
+  const data = createSnapshot();
+  data.areas = data.areas.slice(8);
+  data.species = data.species.slice(0, 6);
+  data.rules = data.rules.filter(rule =>
+    data.areas.some(area => area.id === rule.areaId) && data.species.some(species => species.id === rule.speciesId),
+  );
+  await page.route(api, route => route.fulfill({ json: data }));
+  await page.goto(url);
+  await expect(page.locator('#cards .active')).toContainText('RESTRICTED');
+  await expect(page.getByRole('button', { name: /Oysters.*Show rule details/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Reset map' }).click();
+  await page.getByRole('button', { name: 'Marine Area 1', exact: true }).click();
+  await expect(page.locator('#head h2')).toHaveText('Marine Area 1');
+  await expect(page.locator('#cards .badge')).toHaveCount(0);
+  await expect(page.locator('#data-source time')).toHaveAttribute('datetime', data.date);
+});
+
 test('Stable rejects conflicting records from a structurally valid response', async ({ page }) => {
   const data = createSnapshot();
   data.rules.push({ ...data.rules[0], status: 'open' });
+  await page.route(api, route => route.fulfill({ json: data }));
+  await page.goto(url);
+  await expect(page.locator('#data-source')).toHaveText('Regulations unavailable');
+  await expect(page.locator('#cards .badge')).toHaveCount(0);
+});
+
+test('Stable rejects a snapshot that claims a marine-area-wide oyster opening', async ({ page }) => {
+  const data = createSnapshot();
+  data.rules = data.rules.map(rule =>
+    rule.speciesId === 'Oysters' && rule.areaId === '9' ? { ...rule, status: 'open' } : rule,
+  );
   await page.route(api, route => route.fulfill({ json: data }));
   await page.goto(url);
   await expect(page.locator('#data-source')).toHaveText('Regulations unavailable');
@@ -51,4 +80,6 @@ test('Stable labels older data as archived and hides statuses and limits', async
   await page.locator('#cards .active').click();
   await expect(page.locator('#rule-detail-0')).toContainText('22-inch minimum');
   await expect(page.locator('#rule-detail-0')).not.toContainText('2 salmon total per day');
+  await page.getByRole('button', { name: /Oysters.*Show rule details/ }).click();
+  await expect(page.locator('.rule-card.selected .rule-detail')).not.toContainText('18 oysters');
 });

@@ -27,6 +27,12 @@ async function openFishId(page: Page) {
   await page.getByRole('button', { name: 'Fish ID', exact: true }).click();
 }
 
+async function openDesktopView(page: Page, name: string) {
+  await page.getByRole('button', { name: 'Views', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Views', exact: true })
+    .getByRole('button', { name, exact: true }).click();
+}
+
 test('Fish ID previews locally, sends only on request and keeps matches separate from manual selection', async ({ page }) => {
   let uploads = 0;
   await page.route(endpoint, async route => {
@@ -130,7 +136,7 @@ test('Fish ID cancels an old upload when the photo changes', async ({ page }) =>
 test('default preview leaves photo recognition disabled and the guide usable', async ({ page }) => {
   await page.route('https://tile.openstreetmap.org/**', route => route.abort());
   await page.goto(hostedPreview);
-  await page.getByRole('button', { name: 'Fish ID', exact: true }).click();
+  await openDesktopView(page, 'Fish ID');
   await page.getByLabel('Choose photo').setInputFiles(png);
   await expect(page.getByRole('img', { name: 'Selected fish photo' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Identify fish', exact: true })).toHaveCount(0);
@@ -157,7 +163,7 @@ test('hosted Preview asks for an invite code and only sends photos after pressin
     return route.fulfill({ json: candidates });
   });
   await page.goto(hostedPreview);
-  await page.getByRole('button', { name: 'Fish ID', exact: true }).click();
+  await openDesktopView(page, 'Fish ID');
   await expect(page.getByRole('heading', { name: 'Identify from a photo' })).toBeVisible();
   await page.getByLabel('Choose photo').setInputFiles(png);
   const code = page.getByLabel('Fish ID invite code');
@@ -177,8 +183,8 @@ test('hosted Preview asks for an invite code and only sends photos after pressin
   expect(uploads).toBe(2);
   expect(await page.evaluate(value => JSON.stringify([localStorage, sessionStorage]).includes(value), invite)).toBe(false);
 
-  await page.getByRole('button', { name: 'Map', exact: true }).click();
-  await page.getByRole('button', { name: 'Fish ID', exact: true }).click();
+  await openDesktopView(page, 'Map');
+  await openDesktopView(page, 'Fish ID');
   await expect(page.getByRole('heading', { name: 'Identify from a photo' })).toBeVisible();
   await page.getByLabel('Choose photo').setInputFiles(png);
   await expect(code).toHaveValue('');
@@ -198,7 +204,7 @@ test('hosted Preview validates a local photo chosen before availability complete
     return route.fulfill({ json: candidates });
   });
   await page.goto(hostedPreview);
-  await page.getByRole('button', { name: 'Fish ID', exact: true }).click();
+  await openDesktopView(page, 'Fish ID');
   try {
     await page.getByLabel('Choose photo').setInputFiles({ ...png, name: 'local.gif', mimeType: 'image/gif' });
     await expect(page.getByRole('img', { name: 'Selected fish photo' })).toBeVisible();
@@ -219,7 +225,7 @@ test('Stable never probes hosted Fish ID availability', async ({ page }) => {
     return route.fulfill({ json: { enabled: true, accessCodeRequired: true } });
   });
   await page.goto(stable);
-  await page.getByRole('button', { name: 'Fish ID', exact: true }).click();
+  await openDesktopView(page, 'Fish ID');
   await page.getByLabel('Choose photo').setInputFiles(png);
   await expect(page.getByRole('img', { name: 'Selected fish photo' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Identify fish', exact: true })).toHaveCount(0);

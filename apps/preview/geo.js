@@ -3,6 +3,14 @@ import marineBoundaries from './marine-boundaries.json'
 (()=>{
 // Label anchors are approximate. The filled shapes use the simplified WDFW layer.
 const labelAnchors={
+ '1':[46.47,-124.78],
+ '2':[47.03,-124.9],
+ '2-1':[46.656,-124.004],
+ '2-2':[46.93,-124.075],
+ '3':[47.82,-124.9],
+ '4':[48.36,-124.89],
+ '5':[48.28,-124.12],
+ '6':[48.23,-123.29],
  '7':[48.60,-123.087],
  '8-1':[48.30,-122.485],
  '8-2':[48.09,-122.367],
@@ -23,8 +31,7 @@ const worldBounds=Object.fromEntries(Object.entries(worldRings).map(([id,rings])
  const xs=points.map(([x])=>x),ys=points.map(([,y])=>y)
  return [id,[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]]
 }))
-const labelHalfWidth=33,labelHalfHeight=16,labelGap=4
-const labelSpacing=labelHalfWidth*2+labelGap,labelRowSpacing=labelHalfHeight*2+labelGap
+const labelGap=4
 const minZoom=5,maxZoom=15
 let center,zoom,observer,timer,frame,fitBounds=true
 const cache=new Map()
@@ -32,6 +39,7 @@ window.renderGeo=({areas,a,s,states,table,visible})=>{
  observer?.disconnect();clearTimeout(timer);cancelAnimationFrame(frame)
  if(!visible)return
  const el=document.getElementById('geo'), actions=document.getElementById('actions'),warn=document.getElementById('failed')
+ const controls=[document.getElementById('mapBtns'),document.getElementById('mapCredit')]
  el.innerHTML='<svg aria-hidden="true"></svg><div id="tiles"></div><svg aria-label="Marine areas"></svg>'
  const [coast,tiles,overlay]=el.children
  let w,h,cx,cy
@@ -41,7 +49,7 @@ window.renderGeo=({areas,a,s,states,table,visible})=>{
  function reset() {
    fitBounds=true
    const topPadding=Math.min(108,h*.30),bottomPadding=Math.min(30,h*.12)
-   const width=Math.max(1,w-(labelHalfWidth+8)*2)
+   const width=Math.max(1,w-82)
    const height=Math.max(1,h-topPadding-bottomPadding)
    const bounds=areas.map(id=>worldBounds[id])
    const left=Math.min(...bounds.map(box=>box[0])),top=Math.min(...bounds.map(box=>box[1]))
@@ -75,26 +83,40 @@ window.renderGeo=({areas,a,s,states,table,visible})=>{
    for(const [key,[img]] of cache)if(!used.has(key)){img.remove();if(cache.size>45)cache.delete(key)}
    warn.textContent=tiles.querySelector('[hidden]')?'Tiles unavailable · ':''
  }
- function positionLabels() {
+ function positionLabels(halfWidth,halfHeight,compact) {
+   const mapBox=el.getBoundingClientRect()
+   const toolBox=document.getElementById('tools').getBoundingClientRect()
+   const reserve=controls.map(control=>control.getBoundingClientRect()).filter(box=>box.width&&box.height)
+     .map(box=>({left:box.left-mapBox.left,right:box.right-mapBox.left,top:box.top-mapBox.top,bottom:box.bottom-mapBox.top}))
+   const inset=halfWidth+labelGap,yInset=halfHeight+labelGap
+   const labelSpacing=halfWidth*2+labelGap,labelRowSpacing=halfHeight*2+labelGap
+   const maxY=h-yInset
+   const minY=clamp(toolBox.bottom-mapBox.top+yInset,yInset,maxY)
+   const tight=compact&&h<260
+   const columns=tight?Array.from({length:Math.max(1,Math.floor((w-2*inset)/labelSpacing)+1)},(_,i)=>inset+i*labelSpacing):[]
+   const fixedRows=tight?Array.from({length:Math.floor((maxY-minY)/labelRowSpacing)+1},(_,i)=>minY+i*labelRowSpacing):[]
    const placed=[]
    return areas.map(id=>{
      const [anchorX,anchorY]=project(...labelAnchors[id])
      if(anchorX<0||anchorX>w||anchorY<0||anchorY>h)return {x:anchorX,y:anchorY,anchorX,anchorY}
-     const inset=labelHalfWidth+labelGap
      function availableX(y) {
        const neighbors=placed.filter(label=>Math.abs(y-label.y)<labelRowSpacing)
-       const candidates=[anchorX,...neighbors.flatMap(label=>[label.x-labelSpacing,label.x+labelSpacing])]
-         .map(candidate=>clamp(Math.round(candidate),inset,w-inset))
+       const blockers=reserve.filter(box=>y+yInset>box.top&&y-yInset<box.bottom)
+       const candidates=(tight?columns:[anchorX,...neighbors.flatMap(label=>[label.x-labelSpacing,label.x+labelSpacing]),
+         ...blockers.flatMap(box=>[box.left-inset,box.right+inset])])
+         .map(candidate=>clamp(candidate,inset,w-inset))
          .sort((a,b)=>Math.abs(a-anchorX)-Math.abs(b-anchorX))
-       return candidates.find(candidate=>neighbors.every(label=>Math.abs(candidate-label.x)>=labelSpacing))
+       return candidates.find(candidate=>neighbors.every(label=>Math.abs(candidate-label.x)>=labelSpacing)&&
+         blockers.every(box=>candidate+inset<=box.left||candidate-inset>=box.right))
      }
 
-     const yInset=labelHalfHeight+labelGap
-     const extraRows=placed.flatMap(label=>[label.y-labelRowSpacing,label.y+labelRowSpacing])
-       .filter(y=>y>=yInset&&y<=h-yInset)
+     const rows=(tight?fixedRows:[clamp(anchorY,minY,maxY),minY,maxY,
+       ...placed.flatMap(label=>[label.y-labelRowSpacing,label.y+labelRowSpacing]),
+       ...reserve.flatMap(box=>[box.top-yInset,box.bottom+yInset])])
+       .filter(y=>y>=minY&&y<=maxY)
        .sort((a,b)=>Math.abs(a-anchorY)-Math.abs(b-anchorY))
      let x,y=anchorY
-     for(const row of [anchorY,...extraRows]){
+     for(const row of rows){
        x=availableX(row)
        if(x!==undefined){y=row;break}
      }
@@ -112,7 +134,9 @@ window.renderGeo=({areas,a,s,states,table,visible})=>{
    const colors=['#089b77','#e99513','#495e79','#94a3b8','#2563eb']
    const focusedZone=overlay.contains(document.activeElement) ? document.activeElement.dataset.zone : undefined
    const indices=areas.map((_,index)=>index).sort((i,j)=>Number(i===a)-Number(j===a))
-   const labels=positionLabels()
+   const compact=areas.length>8&&w<600&&zoom<9
+   const halfWidth=compact?17:33,halfHeight=compact?12:16
+   const labels=positionLabels(halfWidth,halfHeight,compact)
    overlay.innerHTML=indices.map(i=>{
      const path=worldRings[areas[i]].map(ring=>
        'M'+ring.map(point=>projectWorld(point).map(value=>value.toFixed(1)).join(',')).join('L')+'Z'
@@ -120,12 +144,17 @@ window.renderGeo=({areas,a,s,states,table,visible})=>{
      const color=colors[table[i][s]]
      return `<path data-zone="${i}" d="${path}" fill="${color}" fill-rule="evenodd" fill-opacity="${i===a?.37:.22}" stroke="${i===a?'#102d42':color}" stroke-width="${i===a?2.7:1.6}"/>`
    }).join('')+indices.map(i=>{
-     const {x,y,anchorX,anchorY}=labels[i],k=table[i][s],active=i===a
+     const {x,y,anchorX,anchorY}=labels[i]
+     return Math.abs(x-anchorX)>halfWidth||Math.abs(y-anchorY)>halfHeight
+       ? `<path d="M${anchorX},${anchorY}L${x},${y}" stroke="${colors[table[i][s]]}" stroke-width="1.5" pointer-events="none"/>`
+       : ''
+   }).join('')+indices.map(i=>{
+     const {x,y}=labels[i],k=table[i][s],active=i===a
+     const status=compact?'':states[k]
      return `<g role="button" aria-label="Marine Area ${areas[i]}" aria-pressed="${active}" tabindex="0" data-zone="${i}" transform="translate(${x} ${y})">
-      ${Math.abs(x-anchorX)>labelHalfWidth||Math.abs(y-anchorY)>labelHalfHeight ? `<path d="M${anchorX-x},${anchorY-y}L0,0" stroke="${colors[k]}" stroke-width="1.5" pointer-events="none"/>` : ''}
-      <rect x="-${labelHalfWidth}" y="-${labelHalfHeight}" width="${labelHalfWidth*2}" height="${labelHalfHeight*2}" rx="10" fill="${active?'#0f2237':'#ffffff'}" stroke="${active?'#fff':colors[k]}" stroke-width="1.5"/>
-      <text text-anchor="middle" fill="${active?'white':'#122639'}" font-size="11" font-weight="700" y="${states[k]?-2:4}">Area ${areas[i]}</text>
-      ${states[k] ? `<text text-anchor="middle" fill="${(active?['#72ebcc','#ffd278','#dee9f8','#e5c9ff','#bfdbfe']:['#04634e','#8a5003','#344960','#783db0','#1d4ed8'])[k]}" font-size="${k===4?7:8.5}" font-weight="700" y="10">${states[k].toUpperCase()}</text>` : ''}</g>`
+      <rect x="-${halfWidth}" y="-${halfHeight}" width="${halfWidth*2}" height="${halfHeight*2}" rx="10" fill="${active?'#0f2237':'#ffffff'}" stroke="${active?'#fff':colors[k]}" stroke-width="1.5"/>
+      <text text-anchor="middle" fill="${active?'white':'#122639'}" font-size="11" font-weight="700" y="${status?-2:4}">${compact?'':'Area '}${areas[i]}</text>
+      ${status ? `<text text-anchor="middle" fill="${(active?['#72ebcc','#ffd278','#dee9f8','#e5c9ff','#bfdbfe']:['#04634e','#8a5003','#344960','#783db0','#1d4ed8'])[k]}" font-size="${k===4?7:8.5}" font-weight="700" y="10">${status.toUpperCase()}</text>` : ''}</g>`
    }).join('')
    if(focusedZone!==undefined)overlay.querySelector(`g[data-zone="${focusedZone}"]`)?.focus()
  }
