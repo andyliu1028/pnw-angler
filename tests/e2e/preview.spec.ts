@@ -8,6 +8,7 @@ async function stubApi(page: Page, syncTimes: Record<string, string> = {}) {
   await page.clock.setFixedTime(new Date('2026-12-16T18:00:00Z'));
   await page.route('**/api/v1/**', route => {
     const request = new URL(route.request().url());
+    if (request.pathname === '/api/v1/marine-boundaries.json') return route.continue();
     const path = request.pathname.split('/');
     const data = fixtures(request.searchParams.get('date') ?? '2026-12-16');
     if (path[5] === 'regulations') {
@@ -29,6 +30,26 @@ async function stubApi(page: Page, syncTimes: Record<string, string> = {}) {
 test.beforeEach(async ({ page }) => {
   // Browser checks must work without access to third-party map tiles.
   await page.route('https://tile.openstreetmap.org/**', route => route.abort());
+});
+
+test('Preview loads its rules and boundaries from the runtime API', async ({ page }) => {
+  const rules = page.waitForResponse('**/api/v1/preview-snapshot.json');
+  const boundaries = page.waitForResponse('**/api/v1/marine-boundaries.json');
+  await page.goto(url);
+  expect((await rules).ok()).toBe(true);
+  expect((await boundaries).ok()).toBe(true);
+  await expect(page.getByRole('button', { name: 'Marine Area 9' })).toBeVisible();
+  await expect(page.locator('#data-source')).toContainText('WDFW snapshot');
+});
+
+test('Preview shows unavailable when the runtime datasets fail', async ({ page }) => {
+  await page.route('**/api/v1/preview-snapshot.json', route => route.fulfill({ status: 503 }));
+  await page.route('**/api/v1/marine-boundaries.json', route => route.fulfill({ json: { bounds: [], areas: {} } }));
+  await page.goto(url);
+  await expect(page.locator('#data-source')).toHaveText('Regulations unavailable');
+  await expect(page.locator('#failed')).toContainText('Map boundaries unavailable');
+  await expect(page.locator('#geo [data-zone]')).toHaveCount(0);
+  await expect(page.locator('#cards .badge')).toHaveCount(0);
 });
 
 const seattle = { latitude: 47.6062, longitude: -122.3321 };
@@ -116,10 +137,9 @@ test('a delayed location fix cannot undo an explicit map reset', async ({ page }
   await expect.poll(() => mapZoom(page)).toBeLessThan(9);
 });
 
-test('Preview uses bundled WDFW rules and switches areas on the map', async ({ page }) => {
+test('Preview uses runtime WDFW rules and switches areas on the map', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.setFixedTime(new Date('2026-12-17T18:00:00Z'));
-  await page.route('**/api/v1/**', route => route.abort());
   await page.goto(url);
 
   const selected = page.locator('#cards .active');
@@ -237,7 +257,6 @@ test('desktop menu and rules open from separate controls', async ({ page }) => {
 
 test('the WDFW snapshot covers all Washington marine areas and shows local rule details', async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 850 });
-  await page.route('**/api/v1/**', route => route.abort());
   await page.goto(url);
   await expect(page.getByRole('button', { name: 'Area rules', exact: true })).toBeVisible();
 

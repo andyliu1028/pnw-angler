@@ -2,7 +2,7 @@
 
 ## Before review
 
-[Stable](https://pnw-angler.129-146-236-197.sslip.io/) serves the approved root. [Preview](https://pnw-angler.129-146-236-197.sslip.io/preview/) tracks main. Both ship in one atomic archive. Expo runs separately for local development. Stable serves the approved app and its dated rules API at `/api/v1/snapshot.json`. A publisher release changes Preview and keeps the approved Stable directory pinned.
+[Stable](https://pnw-angler.129-146-236-197.sslip.io/) serves the approved root. [Preview](https://pnw-angler.129-146-236-197.sslip.io/preview/) tracks main. Both ship in one atomic archive. Expo runs separately for local development. Stable serves the approved app and reads its dated rules at `/api/v1/snapshot.json`. On Phoenix the edge serves rules from the validated private reference-data publication. The reviewed snapshot in the pinned archive remains the publisher smoke baseline. A publisher release changes Preview and keeps the approved Stable directory pinned.
 
 ## Edge cutover
 
@@ -43,6 +43,10 @@ if ($served -ne $expected) { throw "Expected $expected but saw $served" }
 ```
 
 Open the site without cookies. Confirm HTTPS, both channels, the rules API and its content type, the visible snapshot date, map boundaries and area selection. The site is intentionally public. Keep personal data, credentials and private fixtures out of all assets. SSH must remain restricted to Bastion.
+
+## Private reference data
+
+Update the guide, images, rules snapshots, and marine boundaries in the private reference-data repository. Its workflow validates the changes and advances the published branch. The VM's read-only sync installs the complete revision and retains its previous copy. The web release keeps its existing build credentials and does not read the private repository. Verify the served revision and public map payload after publication. Guide assets require a valid Fish ID invite and do not consume credits. See the [delivery plan](../exec-plans/active/private-reference-data.md).
 
 ## Fish ID runtime
 

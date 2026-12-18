@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -9,8 +9,10 @@ import { expect, it, vi } from 'vitest';
 import { createFishIdBudget } from '../../apps/api/fish-id-budget';
 import { createFishial, parseFishialExtraAccounts, type FishialOptions } from '../../apps/api/fishial';
 import { createApi } from '../../apps/api/server';
-import { fetchFishIdGuide } from '../../packages/api-client';
-import { fishIdGuideV2MediaType, fishIdGuideV3MediaType, validate, validateError } from '../../packages/contracts';
+import localSpeciesGuide from '../fixtures/fish-id-guide.json';
+import { createSnapshot } from '../../apps/api/snapshot';
+import { fetchFishIdGuide, fetchFishIdGuideImage } from '../../packages/api-client';
+import { fishIdGuideV2MediaType, fishIdGuideV3MediaType, fishIdGuideV4MediaType, validate, validateError } from '../../packages/contracts';
 
 const providerOrigin = 'https://api-recognition.fishial.ai';
 const photo = Buffer.from(
@@ -52,6 +54,7 @@ async function withApi(
   const server = createApi({
     fishial: { ...(configured && { clientId: 'test-id', clientSecret: 'test-secret' }), fetcher, extraAccounts },
     hostedFishId,
+    localSpeciesGuide,
   });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -224,7 +227,7 @@ it('serves the bundled guide locally without provider credentials', async () => 
   expect(upstream).not.toHaveBeenCalled();
 });
 
-it.each(['application/json', fishIdGuideV2MediaType])('accepts a legacy %s response to a v3 guide request', async mediaType => {
+it.each(['application/json', fishIdGuideV2MediaType, fishIdGuideV3MediaType])('accepts a legacy %s response to a v4 guide request', async mediaType => {
   const species = {
     commonName: 'Northern Pike',
     scientificName: 'Esox lucius',
@@ -237,12 +240,121 @@ it.each(['application/json', fishIdGuideV2MediaType])('accepts a legacy %s respo
   );
   try {
     await expect(fetchFishIdGuide(new AbortController().signal, token)).resolves.toEqual([species]);
-    expect(transport).toHaveBeenCalledExactlyOnceWith('/api/v1/fish-identification?guide=3', expect.objectContaining({
+    expect(transport).toHaveBeenCalledExactlyOnceWith('/api/v1/fish-identification?guide=4', expect.objectContaining({
       headers: { Authorization: 'Bearer ' + token },
     }));
   } finally {
     transport.mockRestore();
   }
+});
+
+it('fetches authenticated guide photos as blobs', async () => {
+  const asset = createHash('sha256').update(photo).digest('hex') + '.png';
+  const token = inviteToken(invite).toString('hex');
+  const transport = vi.spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(new Response(photo, { headers: { 'Content-Type': 'image/png' } }))
+    .mockResolvedValueOnce(new Response('<html>', { headers: { 'Content-Type': 'text/html' } }));
+  try {
+    const signal = new AbortController().signal;
+    const blob = await fetchFishIdGuideImage(asset, signal, token);
+    expect(Buffer.from(await blob.arrayBuffer())).toEqual(photo);
+    expect(transport).toHaveBeenCalledWith('/api/v1/fish-identification?image=' + asset, expect.objectContaining({
+      headers: { Authorization: 'Bearer ' + token }, signal, credentials: 'omit', redirect: 'error',
+    }));
+    await expect(fetchFishIdGuideImage(asset, signal, token)).rejects.toThrow('Unexpected Fish ID guide image type');
+    await expect(fetchFishIdGuideImage('other.png', signal, token)).rejects.toThrow('Invalid Fish ID guide image');
+    expect(transport).toHaveBeenCalledTimes(2);
+  } finally {
+    transport.mockRestore();
+  }
+});
+
+it('serves a private guide publication, its current and previous photos, and validated public map data', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'pnw-private-publication-'));
+  const currentRelative = join('revisions', 'a'.repeat(40));
+  const previousRelative = join('revisions', 'b'.repeat(40));
+  const current = join(directory, currentRelative);
+  const previous = join(directory, previousRelative);
+  const asset = createHash('sha256').update(photo).digest('hex') + '.png';
+  const previousPhoto = Buffer.concat([photo, Buffer.from([0])]);
+  const previousAsset = createHash('sha256').update(previousPhoto).digest('hex') + '.png';
+  const species = {
+    commonName: 'Chinook Salmon',
+    scientificName: 'Oncorhynchus tshawytscha',
+    traits: 'Black spots across the back.',
+    sourceUrl: 'https://wdfw.wa.gov/species-habitats/species/oncorhynchus-tshawytscha',
+  };
+  const speciesWithPhoto = {
+    ...species,
+    photos: [{ asset, alt: 'Chinook salmon', sourceUrl: species.sourceUrl, credit: 'WDFW', label: 'Full body' }],
+  };
+  const boundaries = {
+    source: 'https://geodataservices.wdfw.wa.gov/example',
+    bounds: [-125, 46, -122, 49],
+    areas: { 1: [[[[-125, 46], [-125, 49], [-122, 49], [-125, 46]]]] },
+  };
+  const snapshot = createSnapshot();
+  const upstream = vi.fn<typeof fetch>();
+  const reserve = vi.fn(() => false);
+  try {
+    await mkdir(join(current, 'assets'), { recursive: true });
+    await mkdir(join(previous, 'assets'), { recursive: true });
+    await symlink(currentRelative, join(directory, 'current'));
+    await symlink(previousRelative, join(directory, 'previous'));
+    await writeFile(join(current, 'species-guide.json'), JSON.stringify([speciesWithPhoto]));
+    await writeFile(join(current, 'assets', asset), photo);
+    await writeFile(join(previous, 'assets', previousAsset), previousPhoto);
+    await writeFile(join(current, 'stable-snapshot.json'), JSON.stringify(snapshot));
+    await writeFile(join(current, 'preview-snapshot.json'), JSON.stringify(snapshot));
+    await writeFile(join(current, 'marine-boundaries.json'), JSON.stringify(boundaries));
+
+    await withApi(upstream, async url => {
+      expect((await fetch(url + '?guide=4')).status).toBe(403);
+      expect((await fetch(url + '?image=' + asset)).status).toBe(403);
+      const legacy = await hostedGuide(url + '?guide=3', invite);
+      expect(validate('fishIdGuideV3', await legacy.json())).toEqual([species]);
+      const guide = await hostedGuide(url + '?guide=4', invite);
+      expect(guide.headers.get('content-type')).toBe(fishIdGuideV4MediaType);
+      expect(validate('fishIdGuideV4', await guide.json())).toEqual([speciesWithPhoto]);
+
+      const image = await hostedGuide(url + '?image=' + asset, invite);
+      expect(image.status).toBe(200);
+      expect(image.headers.get('content-type')).toBe('image/png');
+      expect(image.headers.get('cache-control')).toBe('no-store');
+      expect(image.headers.get('x-content-type-options')).toBe('nosniff');
+      expect(Buffer.from(await image.arrayBuffer())).toEqual(photo);
+      const retained = await hostedGuide(url + '?image=' + previousAsset, invite);
+      expect(retained.status).toBe(200);
+      expect(Buffer.from(await retained.arrayBuffer())).toEqual(previousPhoto);
+      expect((await hostedGuide(url + '?image=not-an-asset', invite)).status).toBe(400);
+      expect((await hostedGuide(url + '?image=' + 'f'.repeat(64) + '.png', invite)).status).toBe(404);
+
+      await writeFile(join(current, 'assets', asset), previousPhoto);
+      expect((await hostedGuide(url + '?image=' + asset, invite)).status).toBe(503);
+
+      const { origin } = new URL(url);
+      for (const [path, expected] of [
+        ['snapshot.json', snapshot], ['preview-snapshot.json', snapshot], ['marine-boundaries.json', boundaries],
+      ] as const) {
+        const data = await fetch(origin + '/api/v1/' + path);
+        expect(data.status).toBe(200);
+        expect(data.headers.get('cache-control')).toBe('no-store');
+        expect(await data.json()).toEqual(expected);
+      }
+      await writeFile(join(current, 'preview-snapshot.json'), '{"date":"invalid"}');
+      expect((await fetch(origin + '/api/v1/preview-snapshot.json')).status).toBe(503);
+      await rm(join(directory, 'current'));
+      expect((await fetch(origin + '/api/v1/snapshot.json')).status).toBe(503);
+    }, false, {
+      accessCodeVerifier: inviteVerifier(invite),
+      budget: { hasAttempts: () => false, reserve },
+      publicationDirectory: directory,
+    });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+  expect(reserve).not.toHaveBeenCalled();
+  expect(upstream).not.toHaveBeenCalled();
 });
 
 it('serves WDFW details in v3 while preserving the guide shapes for older clients', async () => {
@@ -305,7 +417,8 @@ it('serves WDFW details in v3 while preserving the guide shapes for older client
 
 it('protects the hosted guide and reloads a validated server override without spending credits', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'pnw-fish-id-guide-'));
-  const speciesGuidePath = join(directory, 'species-guide.json');
+  const catalogFile = join(directory, 'species-guide.json');
+  const speciesGuidePath = join(directory, 'vm-override.json');
   const upstream = vi.fn<typeof fetch>();
   const reserve = vi.fn(() => false);
   const species = {
@@ -324,22 +437,18 @@ it('protects the hosted guide and reloads a validated server override without sp
     },
   };
   try {
+    await symlink(catalogFile, speciesGuidePath);
     await withApi(upstream, async url => {
       expect((await fetch(url)).status).toBe(403);
       expect((await hostedGuide(url, 'wrong-code')).status).toBe(403);
-      const bundled = await hostedGuide(url, invite);
-      expect(bundled.status).toBe(200);
-      expect(bundled.headers.get('cache-control')).toBe('no-store');
-      expect(validate('fishIdGuide', await bundled.json())).toContainEqual(
-        expect.objectContaining({ commonName: 'Chinook Salmon' }),
-      );
+      expect((await hostedGuide(url, invite)).status).toBe(503);
 
-      await writeFile(speciesGuidePath, JSON.stringify([species]));
-      const guide = await hostedGuide(url, invite);
+      await writeFile(catalogFile, JSON.stringify([species]));
+      const guide = await hostedGuide(url + '?guide=4', invite);
       expect(guide.status).toBe(200);
       expect(await guide.json()).toEqual([species]);
 
-      await writeFile(speciesGuidePath, JSON.stringify([speciesWithImage]));
+      await writeFile(catalogFile, JSON.stringify([speciesWithImage]));
       const updated = await hostedGuide(url, invite);
       expect(updated.status).toBe(200);
       expect(updated.headers.get('content-type')).toBe('application/json');
@@ -359,7 +468,7 @@ it('protects the hosted guide and reloads a validated server override without sp
         { credit: '   ' },
       ];
       for (const invalidFields of invalidImages) {
-        await writeFile(speciesGuidePath, JSON.stringify([
+        await writeFile(catalogFile, JSON.stringify([
           { ...speciesWithImage, image: { ...speciesWithImage.image, ...invalidFields } },
         ]));
         const invalidImage = await hostedGuide(url, invite);
@@ -367,7 +476,7 @@ it('protects the hosted guide and reloads a validated server override without sp
         expect(validateError(await invalidImage.json())).toEqual({ error: 'Fish ID guide is unavailable' });
       }
 
-      await writeFile(speciesGuidePath, JSON.stringify([{ ...species, sourceUrl: 'https://wdfw.wa.gov.example.com/pike' }]));
+      await writeFile(catalogFile, JSON.stringify([{ ...species, sourceUrl: 'https://wdfw.wa.gov.example.com/pike' }]));
       const invalid = await hostedGuide(url, invite);
       expect(invalid.status).toBe(503);
       expect(validateError(await invalid.json())).toEqual({ error: 'Fish ID guide is unavailable' });
@@ -493,7 +602,7 @@ it('disables hosted recognition when configuration or the attempt allowance is a
       accessCodeRequired: true,
     });
     expect((await verifyInvite(url, 'wrong-code')).status).toBe(403);
-    expect((await hostedGuide(url, invite)).status).toBe(200);
+    expect((await hostedGuide(url, invite)).status).toBe(503);
     expect((await hostedUpload(url, invite)).status).toBe(429);
   }, true, { accessCodeVerifier: inviteVerifier(invite), budget: { hasAttempts: () => false, reserve } });
   await withApi(upstream, async url => {
@@ -507,7 +616,7 @@ it('disables hosted recognition when configuration or the attempt allowance is a
     const unlock = await verifyInvite(url, invite);
     expect(unlock.status).toBe(200);
     expect(validate('verifyFishIdInvite', await unlock.json()).enabled).toBe(false);
-    expect((await hostedGuide(url, invite)).status).toBe(200);
+    expect((await hostedGuide(url, invite)).status).toBe(503);
     expect((await hostedUpload(url, invite)).status).toBe(503);
   }, false, { accessCodeVerifier: inviteVerifier(invite), budget: { hasAttempts: () => true, reserve } });
   expect(reserve).not.toHaveBeenCalled();

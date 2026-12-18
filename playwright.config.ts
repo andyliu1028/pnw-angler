@@ -9,6 +9,7 @@ export default defineConfig({
   webServer: [
     {
       command: 'corepack pnpm exec vite preview apps/preview --config apps/preview/vite.config.mts --host 127.0.0.1 --port 4174 --strictPort',
+      env: { PNW_PREVIEW_TEST_FIXTURES: 'true' },
       url: 'http://127.0.0.1:4174/preview/',
     },
     {

@@ -1,5 +1,10 @@
 # Import inside the existing HTTPS site, before its static-site fallback.
-@fish_id path /api/v1/fish-identification /api/v1/fish-identification/availability
+# Enable after v4 Preview is active, ahead of the site's static handlers:
+# @retired_fish_guide path /preview/guide /preview/guide/* /guide /guide/*
+# handle @retired_fish_guide {
+# 	respond 404
+# }
+@fish_id path /api/v1/fish-identification /api/v1/fish-identification/availability /api/v1/snapshot.json /api/v1/preview-snapshot.json /api/v1/marine-boundaries.json
 handle @fish_id {
 	reverse_proxy 127.0.0.1:8787 {
 		header_up -Cookie

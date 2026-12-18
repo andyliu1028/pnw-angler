@@ -1,15 +1,26 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { open, realpath } from 'node:fs/promises';
 import { createServer, type IncomingMessage } from 'node:http';
-import { fishIdGuideV2MediaType, fishIdGuideV3MediaType, validate, validateDate, validateError } from '../../packages/contracts';
+import { basename, dirname, join } from 'node:path';
+import {
+  fishIdGuideImageMediaType, fishIdGuideV2MediaType, fishIdGuideV3MediaType, fishIdGuideV4MediaType,
+  validate, validateDate, validateError,
+} from '../../packages/contracts';
 import {
   areas, emergencyRules, resolveMapSelection, sourceDocuments, species,
 } from '../../packages/regulations/src';
 import { createFishial, FishIdentificationError, type FishialOptions } from './fishial';
-import bundledFishIdGuide from './fish-id-guide.json';
 
 const areaCode = (id: string) => id.replace(/^ma/, '');
 const maxPhotoBytes = 20_000_000;
+const maxCatalogBytes = 1024 * 1024;
+const maxGuideImageBytes = 5 * 1024 * 1024;
+const publicDataFiles = new Map<string, { file: string; operation: 'snapshot' | 'previewSnapshot' | 'marineBoundaries'; limit: number }>([
+  ['/api/v1/snapshot.json', { file: 'stable-snapshot.json', operation: 'snapshot', limit: 2 * 1024 * 1024 }],
+  ['/api/v1/preview-snapshot.json', { file: 'preview-snapshot.json', operation: 'previewSnapshot', limit: 2 * 1024 * 1024 }],
+  ['/api/v1/marine-boundaries.json', { file: 'marine-boundaries.json', operation: 'marineBoundaries', limit: 8 * 1024 * 1024 }],
+]);
 const fishIdentificationPath = '/api/v1/fish-identification';
 const inviteDigestPattern = /^[a-f0-9]{64}$/;
 const inviteFailureLimit = 5;
@@ -77,14 +88,61 @@ function queryDate(url: URL) {
   }
 }
 
-async function loadFishIdGuide(path: string | undefined) {
-  if (!path) return validate('fishIdGuideV3', bundledFishIdGuide);
-  const contents = await readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => {
-    if (error.code !== 'ENOENT') throw error;
-    return null;
-  });
-  const guide: unknown = contents === null ? bundledFishIdGuide : JSON.parse(contents);
-  return validate('fishIdGuideV3', guide);
+function absentFile(error: NodeJS.ErrnoException) {
+  if (error.code !== 'ENOENT') throw error;
+  return null;
+}
+
+async function publicationRevision(directory: string | undefined, pointer: 'current' | 'previous' = 'current') {
+  if (!directory) return null;
+  const base = await realpath(directory).catch(absentFile);
+  if (!base) return null;
+  const revision = await realpath(join(base, pointer)).catch(absentFile);
+  if (revision && (dirname(revision) !== join(base, 'revisions') || !/^[a-f0-9]{40}$/.test(basename(revision)))) {
+    throw new Error('Invalid Fish ID publication revision');
+  }
+  return revision;
+}
+
+async function readPublishedFile(path: string, limit: number) {
+  const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try {
+    const info = await file.stat();
+    const { size } = info;
+    if (!info.isFile() || size < 1 || size > limit) throw new Error('Invalid Fish ID publication file');
+    const data = Buffer.alloc(size);
+    for (let offset = 0; offset < size;) {
+      const { bytesRead } = await file.read(data, offset, size - offset, offset);
+      if (!bytesRead) throw new Error('Incomplete Fish ID publication file');
+      offset += bytesRead;
+    }
+    return data;
+  } finally {
+    await file.close();
+  }
+}
+
+async function loadFishIdGuide(revision: string | null, overridePath: string | undefined, localSpeciesGuide: unknown) {
+  if (revision) {
+    const data = await readPublishedFile(join(revision, 'species-guide.json'), maxCatalogBytes);
+    return validate('fishIdGuideV4', JSON.parse(data.toString('utf8')));
+  }
+  // The legacy VM override is an administrator-configured symlink to a validated catalog.
+  const override = overridePath && await realpath(overridePath).catch(absentFile);
+  const data = override && await readPublishedFile(override, maxCatalogBytes).catch(absentFile);
+  return validate('fishIdGuideV3', data ? JSON.parse(data.toString('utf8')) : localSpeciesGuide);
+}
+
+async function readGuideImage(revision: string, asset: string, mediaType: string) {
+  const directory = join(revision, 'assets');
+  const resolvedDirectory = await realpath(directory).catch(absentFile);
+  if (!resolvedDirectory) return null;
+  if (resolvedDirectory !== directory) throw new Error('Invalid Fish ID asset directory');
+  const data = await readPublishedFile(join(directory, asset), maxGuideImageBytes).catch(absentFile);
+  if (data && (!photoTypes.get(mediaType)?.(data) || createHash('sha256').update(data).digest('hex') !== asset.slice(0, 64))) {
+    throw new Error('Invalid Fish ID asset');
+  }
+  return data;
 }
 
 // Local HTTP contract target. The bundled publication is historical and has
@@ -92,12 +150,15 @@ async function loadFishIdGuide(path: string | undefined) {
 export function createApi({
   fishial: fishialOptions,
   hostedFishId,
+  localSpeciesGuide,
 }: {
   fishial?: FishialOptions;
+  localSpeciesGuide?: unknown;
   hostedFishId?: {
     accessCodeVerifier: string;
     budget: NonNullable<FishialOptions['budget']>;
     speciesGuidePath?: string;
+    publicationDirectory?: string;
   };
 } = {}) {
   const configuredOptions: FishialOptions = fishialOptions ?? {
@@ -127,6 +188,13 @@ export function createApi({
       response.writeHead(status, { 'Content-Type': mediaType, 'Cache-Control': 'no-store', 'X-PNW-Data': 'reference' });
       response.end(json);
     };
+    const sendPublished = (data: Buffer, mediaType: string) => {
+      response.writeHead(200, {
+        'Content-Type': mediaType, 'Content-Length': data.length, 'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff', 'X-PNW-Data': 'reference',
+      });
+      response.end(data);
+    };
     const fail = (status: number, error: string) => send(status, validateError({ error }));
     const failFishRequest = (status: number, error: string) => {
       if (!request.readableEnded) response.setHeader('Connection', 'close');
@@ -155,6 +223,22 @@ export function createApi({
     };
     try {
       const url = new URL(request.url ?? '/', 'http://localhost');
+      const publicData = publicDataFiles.get(url.pathname);
+      if (publicData) {
+        if (request.method !== 'GET') {
+          response.setHeader('Allow', 'GET');
+          return fail(405, 'GET required');
+        }
+        try {
+          const revision = await publicationRevision(hostedFishId?.publicationDirectory);
+          if (!revision) return fail(503, 'Map data is unavailable');
+          const data = await readPublishedFile(join(revision, publicData.file), publicData.limit);
+          validate(publicData.operation, JSON.parse(data.toString('utf8')));
+          return sendPublished(data, 'application/json');
+        } catch {
+          return fail(503, 'Map data is unavailable');
+        }
+      }
       if (url.pathname === fishIdentificationPath + '/availability') {
         if (request.method !== 'GET' && request.method !== 'POST') {
           response.setHeader('Allow', 'GET, POST');
@@ -183,9 +267,29 @@ export function createApi({
             if (!verifyInvite()) return;
           }
           try {
-            const guide = await loadFishIdGuide(hostedFishId?.speciesGuidePath);
+            const assets = url.searchParams.getAll('image');
             const version = url.searchParams.get('guide');
-            if (version === '3') return send(200, guide, fishIdGuideV3MediaType);
+            if (assets.length && !hostedFishId) return failFishRequest(403, 'A valid Fish ID invite code is required');
+            const revision = await publicationRevision(hostedFishId?.publicationDirectory);
+            if (assets.length) {
+              const [asset] = assets;
+              const mediaType = fishIdGuideImageMediaType(asset);
+              if (assets.length !== 1 || version !== null || !mediaType) return failFishRequest(400, 'Invalid Fish ID guide image');
+              if (!revision) return failFishRequest(503, 'Fish ID guide images are unavailable');
+              let data = await readGuideImage(revision, asset, mediaType);
+              if (!data) {
+                const previous = await publicationRevision(hostedFishId?.publicationDirectory, 'previous');
+                if (previous && previous !== revision) data = await readGuideImage(previous, asset, mediaType);
+              }
+              return data ? sendPublished(data, mediaType) : failFishRequest(404, 'Fish ID guide image was not found');
+            }
+            const guide = await loadFishIdGuide(revision, hostedFishId?.speciesGuidePath, hostedFishId ? undefined : localSpeciesGuide);
+            if (version === '4') return send(200, guide, fishIdGuideV4MediaType);
+            if (version === '3') {
+              return send(200, guide.map(({ commonName, scientificName, traits, sourceUrl, image, salmonCard, rockfishProfile }) => (
+                { commonName, scientificName, traits, sourceUrl, image, salmonCard, rockfishProfile }
+              )), fishIdGuideV3MediaType);
+            }
             if (version === '2') {
               return send(200, guide.map(({ commonName, scientificName, traits, sourceUrl, image }) => (
                 { commonName, scientificName, traits, sourceUrl, image }

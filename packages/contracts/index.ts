@@ -13,11 +13,22 @@ export type Rules = Schemas['Rules'];
 export type ApiError = Schemas['Error'];
 export const fishIdGuideV2MediaType = 'application/vnd.pnw-angler.fish-id-guide.v2+json';
 export const fishIdGuideV3MediaType = 'application/vnd.pnw-angler.fish-id-guide.v3+json';
+export const fishIdGuideV4MediaType = 'application/vnd.pnw-angler.fish-id-guide.v4+json';
+const fishIdGuideAssetPattern = new RegExp(spec.components.schemas.FishIdGuidePhoto.properties.asset.pattern);
+
+export function fishIdGuideImageMediaType(asset: string) {
+  if (!fishIdGuideAssetPattern.test(asset)) return null;
+  if (asset.endsWith('.jpg')) return 'image/jpeg';
+  if (asset.endsWith('.png')) return 'image/png';
+  return 'image/webp';
+}
+
 export type Payloads = {
   [K in keyof operations]: operations[K]['responses'][200]['content']['application/json'];
 } & {
   fishIdGuideV2: operations['fishIdGuide']['responses'][200]['content'][typeof fishIdGuideV2MediaType];
   fishIdGuideV3: operations['fishIdGuide']['responses'][200]['content'][typeof fishIdGuideV3MediaType];
+  fishIdGuideV4: operations['fishIdGuide']['responses'][200]['content'][typeof fishIdGuideV4MediaType];
 };
 
 const ajv = new Ajv2020({ strict: true, ownProperties: true });
@@ -43,7 +54,11 @@ for (const path of Object.values(spec.paths)) {
   }
 }
 const fishIdGuideResponseContent = spec.paths['/api/v1/fish-identification'].get.responses[200].content;
-const versionedFishIdGuideMediaTypes = { fishIdGuideV2: fishIdGuideV2MediaType, fishIdGuideV3: fishIdGuideV3MediaType } as const;
+const versionedFishIdGuideMediaTypes = {
+  fishIdGuideV2: fishIdGuideV2MediaType,
+  fishIdGuideV3: fishIdGuideV3MediaType,
+  fishIdGuideV4: fishIdGuideV4MediaType,
+} as const;
 for (const [key, mediaType] of Object.entries(versionedFishIdGuideMediaTypes)) {
   validators.set(key, ajv.compile({ $defs, ...schemaForAjv(fishIdGuideResponseContent[mediaType].schema) }));
 }

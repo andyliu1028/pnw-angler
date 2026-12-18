@@ -32,6 +32,7 @@ createApi({
     accessCodeVerifier: credential(credentialsDirectory, 'FISHIAL_ACCESS_CODE_VERIFIER'),
     budget: createFishIdBudget(stateDirectory),
     speciesGuidePath: '/etc/pnw-fish-id/species-guide.json',
+    publicationDirectory: '/var/lib/pnw-guide-sync',
   },
 }).listen(8787, '127.0.0.1', () => {
   console.log('Hosted Fish ID API listening on loopback');

@@ -1,4 +1,4 @@
-import marineBoundaries from './marine-boundaries.json'
+import stableBoundaries from './marine-boundaries.json'
 
 (()=>{
 // Label anchors are approximate. The filled shapes use the simplified WDFW layer.
@@ -22,18 +22,26 @@ const labelAnchors={
 }
 const merc=(lat,lng)=>[(lng+180)/360,(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2]
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v))
-const [west,south,east,north]=marineBoundaries.bounds
-const mapBounds={west:west-.6,south:south-.6,east:east+.6,north:north+.6}
-const minCenter=merc(mapBounds.north,mapBounds.west)
-const maxCenter=merc(mapBounds.south,mapBounds.east)
-const worldRings=Object.fromEntries(Object.entries(marineBoundaries.areas).map(([id,polygons])=>[
- id,polygons.flatMap(polygon=>polygon.map(ring=>ring.map(([lng,lat])=>merc(lat,lng)))),
-]))
-const worldBounds=Object.fromEntries(Object.entries(worldRings).map(([id,rings])=>{
- const points=rings.flat()
- const xs=points.map(([x])=>x),ys=points.map(([,y])=>y)
- return [id,[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]]
-}))
+let currentBoundaries,mapBounds,minCenter,maxCenter,worldRings,worldBounds
+function useBoundaries(boundaries) {
+ if(currentBoundaries===boundaries)return
+ currentBoundaries=boundaries
+ const [west,south,east,north]=boundaries.bounds
+ mapBounds={west:west-.6,south:south-.6,east:east+.6,north:north+.6}
+ minCenter=merc(mapBounds.north,mapBounds.west)
+ maxCenter=merc(mapBounds.south,mapBounds.east)
+ worldRings=Object.fromEntries(Object.entries(boundaries.areas).map(([id,polygons])=>[
+  id,polygons.flatMap(polygon=>polygon.map(ring=>ring.map(([lng,lat])=>merc(lat,lng)))),
+ ]))
+ worldBounds=Object.fromEntries(Object.entries(worldRings).map(([id,rings])=>{
+  const bounds=[Infinity,Infinity,-Infinity,-Infinity]
+  for(const ring of rings)for(const [x,y] of ring){
+    bounds[0]=Math.min(bounds[0],x);bounds[1]=Math.min(bounds[1],y)
+    bounds[2]=Math.max(bounds[2],x);bounds[3]=Math.max(bounds[3],y)
+  }
+  return [id,bounds]
+ }))
+}
 const labelGap=4
 const minZoom=5,maxZoom=15
 const initialLocationZoom=11
@@ -100,13 +108,20 @@ function requestInitialLocation() {
  }
 }
 
-window.renderGeo=({areas,a,s,states,table,visible})=>{
+window.renderGeo=({areas,a,s,states,table,visible,marineBoundaries,boundariesUnavailable})=>{
  observer?.disconnect();clearTimeout(timer);cancelAnimationFrame(frame)
  redrawVisibleMap=undefined
  if(previousArea!==undefined&&a!==previousArea)cancelInitialLocation()
  previousArea=a
  if(!visible)return
  const el=document.getElementById('geo'), actions=document.getElementById('actions'),warn=document.getElementById('failed')
+ const boundaries=__STABLE__?stableBoundaries:marineBoundaries
+ if(!boundaries){
+   actions.hidden=true
+   warn.textContent=boundariesUnavailable?'Map boundaries unavailable · ':'Loading map boundaries… · '
+   return
+ }
+ useBoundaries(boundaries)
  const controls=[document.getElementById('mapBtns'),document.getElementById('mapCredit')]
  el.innerHTML='<svg aria-hidden="true"></svg><div id="tiles"></div><svg aria-label="Marine areas"></svg>'
  const [coast,tiles,overlay]=el.children

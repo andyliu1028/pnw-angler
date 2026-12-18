@@ -247,13 +247,19 @@
       "get": {
         "operationId": "fishIdGuide",
         "summary": "Get the fish species guide",
-        "description": "Reads the server's guide without calling Fishial or spending recognition allowance. Hosted Preview requires a valid invite. Local development can read the bundled guide.",
+        "description": "Reads the server's guide or a photo from the verified private publication without calling Fishial or spending recognition allowance. Hosted Preview requires a valid invite. Local development can use a test guide.",
         "parameters": [
           {
             "name": "guide",
             "in": "query",
-            "description": "Set to 2 to include optional image metadata or 3 to include images, salmon cards, and rockfish profiles.",
-            "schema": { "type": "string", "enum": ["2", "3"] }
+            "description": "Set to 2 for legacy image metadata, 3 for salmon cards and rockfish profiles, or 4 for private photo metadata. Omit this parameter when requesting an image.",
+            "schema": { "type": "string", "enum": ["2", "3", "4"] }
+          },
+          {
+            "name": "image",
+            "in": "query",
+            "description": "An asset name from a version 4 guide entry. Requires a hosted invite.",
+            "schema": { "type": "string", "pattern": "^[a-f0-9]{64}\\.(?:jpg|png|webp)$" }
           }
         ],
         "security": [
@@ -262,7 +268,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Fish species and identification traits. The requested guide version determines the media type.",
+            "description": "Fish species and identification traits, or the requested authenticated guide photo.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/FishIdGuide" }
@@ -272,6 +278,18 @@
               },
               "application/vnd.pnw-angler.fish-id-guide.v3+json": {
                 "schema": { "$ref": "#/components/schemas/FishIdGuideV3" }
+              },
+              "application/vnd.pnw-angler.fish-id-guide.v4+json": {
+                "schema": { "$ref": "#/components/schemas/FishIdGuideV4" }
+              },
+              "image/jpeg": {
+                "schema": { "type": "string", "format": "binary" }
+              },
+              "image/png": {
+                "schema": { "type": "string", "format": "binary" }
+              },
+              "image/webp": {
+                "schema": { "type": "string", "format": "binary" }
               }
             }
           },
@@ -289,7 +307,7 @@
             }
           },
           "default": {
-            "description": "HTTP 403 rejects an invalid or missing invite. HTTP 503 indicates the hosted service or guide is unavailable.",
+            "description": "HTTP 400 rejects ambiguous or invalid image parameters. HTTP 403 rejects an invalid or missing invite. HTTP 404 indicates that the asset is absent. HTTP 503 indicates that the publication is unavailable.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/Error" }
@@ -372,6 +390,39 @@
           },
           "default": {
             "description": "Snapshot unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/preview-snapshot.json": {
+      "get": {
+        "operationId": "previewSnapshot",
+        "summary": "Read the dated WDFW Washington statewide Preview regulations snapshot",
+        "description": "The response represents the stated Pacific calendar date. It carries no live or emergency freshness guarantee.",
+        "responses": {
+          "200": {
+            "description": "Dated, source-backed Washington marine regulations snapshot",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RegulationsSnapshot" } } }
+          },
+          "default": {
+            "description": "Snapshot unavailable",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          }
+        }
+      }
+    },
+    "/api/v1/marine-boundaries.json": {
+      "get": {
+        "operationId": "marineBoundaries",
+        "summary": "Read the simplified WDFW Washington marine area boundaries",
+        "responses": {
+          "200": {
+            "description": "Source, map bounds and simplified marine area polygons",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MarineBoundaries" } } }
+          },
+          "default": {
+            "description": "Marine boundaries unavailable",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
           }
         }
       }
@@ -689,6 +740,126 @@
               "properties": {
                 "assetId": { "type": "string", "enum": ["black", "canary", "copper", "quillback", "yelloweye"] },
                 "description": { "type": "string", "pattern": "\\S" }
+              }
+            }
+          }
+        }
+      },
+      "FishIdGuideV4": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["commonName", "scientificName", "traits", "sourceUrl"],
+          "properties": {
+            "commonName": { "type": "string", "pattern": "\\S" },
+            "scientificName": { "type": "string", "pattern": "\\S" },
+            "traits": { "type": "string", "pattern": "\\S" },
+            "sourceUrl": {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https://(?:[a-z0-9-]+\\.)*wdfw\\.wa\\.gov(?:[/?#][^\\s]*)?$"
+            },
+            "image": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["url", "sourceUrl", "credit"],
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "format": "uri",
+                  "pattern": "^https://upload\\.wikimedia\\.org/wikipedia/commons/(?:[^/?#\\s]+/)*[^/?#\\s]+$"
+                },
+                "sourceUrl": {
+                  "type": "string",
+                  "format": "uri",
+                  "pattern": "^https://commons\\.wikimedia\\.org/wiki/File:[^/?#\\s]+$"
+                },
+                "credit": { "type": "string", "pattern": "\\S" }
+              }
+            },
+            "salmonCard": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["assetId", "body", "jaw", "tail"],
+              "properties": {
+                "assetId": { "type": "string", "enum": ["chinook", "coho", "pink", "chum", "sockeye"] },
+                "body": { "type": "string", "pattern": "\\S" },
+                "jaw": { "type": "string", "pattern": "\\S" },
+                "tail": { "type": "string", "pattern": "\\S" }
+              }
+            },
+            "rockfishProfile": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["description"],
+              "properties": {
+                "assetId": { "type": "string", "enum": ["black", "canary", "copper", "quillback", "yelloweye"] },
+                "description": { "type": "string", "pattern": "\\S" }
+              }
+            },
+            "photos": {
+              "type": "array",
+              "maxItems": 20,
+              "items": { "$ref": "#/components/schemas/FishIdGuidePhoto" }
+            }
+          }
+        }
+      },
+      "FishIdGuidePhoto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["asset", "alt", "sourceUrl", "credit"],
+        "properties": {
+          "asset": { "type": "string", "pattern": "^[a-f0-9]{64}\\.(?:jpg|png|webp)$" },
+          "alt": { "type": "string", "pattern": "\\S", "maxLength": 300 },
+          "sourceUrl": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https://(?:[a-z0-9-]+\\.)*wdfw\\.wa\\.gov(?:[/?#][^\\s]*)?$",
+            "maxLength": 2048
+          },
+          "credit": { "type": "string", "pattern": "\\S", "maxLength": 600 },
+          "label": { "type": "string", "pattern": "\\S", "maxLength": 160 },
+          "notes": { "type": "string", "pattern": "\\S", "maxLength": 800 }
+        }
+      },
+      "MarineBoundaries": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source", "bounds", "areas"],
+        "properties": {
+          "source": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https://(?:[a-z0-9-]+\\.)*wdfw\\.wa\\.gov(?:[/?#][^\\s]*)?$"
+          },
+          "bounds": {
+            "type": "array",
+            "minItems": 4,
+            "maxItems": 4,
+            "items": { "type": "number" }
+          },
+          "areas": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": { "pattern": "^[0-9]+(?:-[0-9]+)?$" },
+            "additionalProperties": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "array",
+                  "minItems": 4,
+                  "items": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "items": { "type": "number" }
+                  }
+                }
               }
             }
           }
