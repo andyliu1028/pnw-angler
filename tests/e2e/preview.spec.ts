@@ -28,6 +28,7 @@ async function stubApi(page: Page, syncTimes: Record<string, string> = {}) {
 }
 
 test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-17T18:00:00Z'));
   // Browser checks must work without access to third-party map tiles.
   await page.route('https://tile.openstreetmap.org/**', route => route.abort());
   await page.route('https://tiles.openseamap.org/seamark/**', route => route.abort());
@@ -265,7 +266,7 @@ test('Preview uses runtime WDFW rules and switches areas on the map', async ({ p
   await expect(page.locator('#cards').getByRole('link')).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Emergency alerts' }).click();
-  await expect(page.getByRole('dialog')).toContainText('No alerts to display.');
+  await expect(page.getByRole('dialog')).toContainText('Alerts are unavailable.');
   await expect(page.getByRole('dialog').getByRole('link')).toHaveCount(0);
   await expect(page.getByRole('dialog').getByRole('button', { name: /Area 10/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Done' }).click();

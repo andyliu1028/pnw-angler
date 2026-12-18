@@ -92,7 +92,7 @@ function mapResults(locations: Area[], species: Species[], rules: (Rules | null)
 
 function presentSnapshot(snapshot: Payloads['snapshot']) {
   if (snapshot.date > queryDate) throw new Error('Future rules snapshot')
-  const archived = __STABLE__ && snapshot.date < queryDate
+  const archived = snapshot.date < queryDate
   if (!snapshot.areas.some(({ id }) => areas.includes(id)) ||
       !originalSnapshotSpecies.every(({ id }) => hasUnique(snapshot.species, id))) {
     throw new Error('Incomplete or ambiguous rules snapshot')
@@ -130,8 +130,7 @@ export async function loadMap() {
     const path = __STABLE__ ? '/api/v1/snapshot.json' : '/api/v1/preview-snapshot.json'
     const snapshot = validate('snapshot', await fetchMapJson(path, __API_ORIGIN__ || location.origin))
     if (queryDate !== pacificDate()) throw new Error('Query date changed')
-    const presented = presentSnapshot(snapshot)
-    return __STABLE__ ? presented : { ...presented, alerts: [] }
+    return presentSnapshot(snapshot)
   }
 
   const [locations, species, alerts] = await Promise.all([

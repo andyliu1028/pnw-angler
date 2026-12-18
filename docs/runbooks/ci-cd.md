@@ -50,7 +50,7 @@ Update the guide, images, rules snapshots, and marine boundaries in the private 
 
 ## Fish ID runtime
 
-The static release can discover hosted Fish ID once the Phoenix operator follows the [Fish ID runbook](../../tools/phx/fish-id/README.md). After the service is enabled, verify invite rejection, one live match in Preview, and the unchanged Stable release using that runbook.
+The static release can discover hosted Fish ID once the Phoenix operator follows the [Fish ID runbook](../../tools/phx/fish-id/README.md). After the service is enabled, verify invite rejection and the grouped results and guide on both channels using that runbook. Use mocked responses for repeated browser checks to preserve the shared recognition allowance.
 
 ## Operations and recovery
 

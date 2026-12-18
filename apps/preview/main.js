@@ -12,7 +12,7 @@ const full=[...defaultSpeciesNames]
 let speciesIndices=full.slice(0,originalSpeciesCount).map((_,i)=>i)
 const states=['Open','Restricted','Closed','','Release only']
 const fills=['#55cbb2','#edb34a','#bac8db','#d8c8ef','#2563eb']
-let table=unknownTable(),alerts=null,limits=[],snapshotRules=null,loading=true
+let table=unknownTable(),alerts=null,limits=[],snapshotRules=null,snapshotArchived=false,loading=true
 let marineBoundaries=null,boundariesUnavailable=false,boundariesLoading=false
 document.title='PNW Angler • '+channel
 document.querySelector('#bar b').textContent=channel.toUpperCase()
@@ -28,7 +28,7 @@ let page='Map',a=areas.indexOf('9'),s=0,snap=50,wide=!narrowViewport.matches,rul
 const badge=v=>states[v] ? '<span class="badge S'+v+'">'+states[v].toUpperCase()+'</span>' : ''
 window.navigate=(p,ar,sp,accessOptions)=>{
   const next=names.includes(p)?p:'Map'
-  const hostedFishId=next==='Fish ID'&&!__STABLE__&&!__FISH_ID_DEV__
+  const hostedFishId=next==='Fish ID'&&!__FISH_ID_DEV__
   if(hostedFishId&&!fishIdInviteToken())restoreFishIdAccess()
   if(next!=='Fish ID')clearFishIdAccess()
   page=next
@@ -213,7 +213,12 @@ function ruleCard(i){
   const limit=limits[a]?.[i]
   const snapshot=snapshotRules?.[a]?.[i]
   const species=fish[i]
+  const beach=isBeachSpecies(species)
   const razorClams=species==='Razor Clams'
+  const unavailable=usingSnapshot&&!loading&&(snapshotArchived||!snapshot)
+  const ruleNotice=snapshotArchived
+    ? 'This snapshot is archived. Check official sources for current status and limits.'
+    : 'Rule details are unavailable for this area and species.'
   return `<div class="rule-card ${i===s?'selected':''}">
     <button class="${i===s?'active':''}" id="rule-toggle-${i}" aria-expanded="${expanded}" aria-controls="rule-detail-${i}" onclick="rule(${i})">
       <span class="line"><strong>${full[i]}${alertFor(i)?' <small class="S1">ALERT</small>':''}</strong>${badge(table[a][i])}</span>
@@ -221,12 +226,13 @@ function ruleCard(i){
     </button>
     <div id="rule-detail-${i}" class="rule-detail" ${expanded?'':'hidden'}>
       <p>Marine Area ${areas[a]} · ${places[a]}</p>
+      ${unavailable?`<p>${ruleNotice}</p>`:''}
       ${snapshot ? `<p><strong>Season</strong> ${escape(snapshot.season)}</p><p>${escape(snapshot.detail)}</p>` : ''}
       ${limit ? `<p><strong>Limit</strong> ${escape(limit)}</p>` : ''}
-      ${snapshot&&isBeachSpecies(species) ? `<div class="rule-links">
+      ${beach&&(snapshot||unavailable) ? `<div class="rule-links">
         <a href="${razorClams?'https://wdfw.wa.gov/razorclams':'https://wdfw.wa.gov/places-to-go/shellfish-beaches'}" target="_blank" rel="noopener">${razorClams?'Confirmed razor clam digs':'Find a shellfish beach'}</a>
         <a href="https://fortress.wa.gov/doh/biotoxin/biotoxin.html" target="_blank" rel="noopener">Shellfish Safety Map</a>
-      </div>` : ''}
+      </div>` : unavailable?`<div class="rule-links"><a href="https://wdfw.wa.gov/fishing/regulations" target="_blank" rel="noopener">Current WDFW regulations</a></div>`:''}
     </div>
   </div>`
 }
@@ -324,6 +330,7 @@ async function reloadRules() {
   alerts=null
   limits=[]
   snapshotRules=null
+  snapshotArchived=false
   void reloadBoundaries()
   if(page==='Map')refresh()
   try {
@@ -332,6 +339,7 @@ async function reloadRules() {
     alerts=result.alerts
     limits=result.limits
     snapshotRules=result.snapshotRules
+    snapshotArchived=result.archived
     showDataSource(result.syncedAt, result.snapshotDate)
     result.areaNames.forEach((name,i)=>{if(name)places[i]=escape(name)})
     result.speciesNames.forEach((name,i)=>{if(name)full[i]=escape(name)})

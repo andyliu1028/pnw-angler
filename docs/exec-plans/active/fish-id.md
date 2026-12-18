@@ -36,3 +36,9 @@ The follow-up covers [invite revalidation and the WDFW guide](../../features/fis
 The 42 contract tests verify authorization, guide overrides and the provider allowance. The 10 Fish ID browser tests cover the modal, browser reload, code rotation, server-supplied profiles and automatic selection across detections. Both builds and the docs checks passed.
 
 Install the reviewed API bundle on the Phoenix VM before publishing the Preview client. Check the guide and verification routes without sending a photo, and confirm the allowance is unchanged. If the runtime health check fails, restore the previous bundle before publishing the client. If the client rollout fails, roll Preview back before rolling back the API.
+
+## Publish the same experience on both channels
+
+- Share the Fish ID screen and the existing hosted invite flow. Both channels use the same server validation and recognition allowance.
+- Apply the Pacific-date archive policy to both dated rules views. Keep official sources accessible in archived cards and withhold current statuses, limits, and emergency alert claims until verified.
+- Run the hosted invite, grouped results, and archived rules checks against both channels. Rehearse restoring the previous Stable pin before promoting the approved manifest. Verify both public bundles and use intercepted responses to check the interface without spending Fishial credits.
