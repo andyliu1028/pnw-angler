@@ -138,16 +138,20 @@ for (const [place, coords] of [
     expect(offset).toBeLessThan(16);
     const marker = page.getByRole('img', { name: 'Your location' });
     await expect(marker).toBeInViewport();
-    const map = (await page.locator('#geo').boundingBox())!;
-    const dot = (await marker.boundingBox())!;
-    expect(dot.x + dot.width / 2).toBeCloseTo(map.x + map.width / 2, 0);
-    expect(dot.y + dot.height / 2).toBeCloseTo(map.y + map.height / 2, 0);
+    const coordinates = () => page.locator('#geo').evaluate(map => {
+      const dot = map.querySelector('.user-location');
+      return {
+        x: Number(dot?.getAttribute('cx')) - map.clientWidth / 2,
+        y: Number(dot?.getAttribute('cy')) - map.clientHeight / 2,
+      };
+    });
+    await expect.poll(coordinates).toEqual({ x: 0, y: 0 });
     await page.locator('#geo').press('ArrowRight');
-    await expect.poll(async () => (await marker.boundingBox())!.x).toBeCloseTo(dot.x - 50, 0);
+    await expect.poll(async () => (await coordinates()).x).toBeCloseTo(-50, 0);
     await page.getByRole('button', { name: 'Zoom in' }).click();
     await expect.poll(() => mapZoom(page)).toBe(12);
     await page.getByRole('button', { name: 'Show your location' }).click();
-    await expect.poll(async () => (await marker.boundingBox())!.x).toBeCloseTo(dot.x, 0);
+    await expect.poll(coordinates).toEqual({ x: 0, y: 0 });
     await expect.poll(() => mapZoom(page)).toBe(12);
     await expect(page.locator('#head h2')).toHaveText('Marine Area 9');
     await page.locator('#geo').press('Home');
