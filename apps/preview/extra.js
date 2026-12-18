@@ -14,9 +14,8 @@ let log=[],draft=null,catchMessage='',settingsMessage='',unitMessage='',id=0,cur
 let metric=readCatchLengthUnit()==='cm'
 let photoRecognitionEnabled=__FISH_ID_DEV__
 let availabilityCheck,guideCheck,catalog,guideError,selectedGuide=-1
-const matchGuideId='fish-id-top-guide'
-const manualGuideId='fish-id-manual-entry'
-const guideImageLoads=new Map()
+const guideProfileId='fish-id-guide-profile'
+let guideImageLoad
 const wdfwIndex='https://wdfw.wa.gov/species-habitats/species'
 const salmonIdCard='https://wdfw.wa.gov/sites/default/files/2024-08/pacific-salmon-id-card-2024-4.pdf'
 const rockfishIdCard='https://wdfw.wa.gov/sites/default/files/2025-03/rockfish-id-chart-2025.pdf'
@@ -138,13 +137,15 @@ function clearPhoto(){
   photo=null
   photoUrl=''
   recognition=null
-  clearMatches()
   photoMessage=''
+  return clearMatches()
 }
 
 function clearMatches(){
+  const hadMatch=Boolean(selectedMatch)
   matches=null
   selectedMatch=null
+  return hadMatch
 }
 
 async function checkHostedRecognition(){
@@ -195,7 +196,6 @@ function updateRecognition(focusId){
   status.textContent=photoStatus()
   if(!__STABLE__){
     document.getElementById('fish-id-results').innerHTML=photoResults()
-    updateMatchGuide()
     const input=document.getElementById('fish-id-input')
     input.disabled=!canChoosePhoto()
     input.closest('label').classList.toggle('locked',input.disabled)
@@ -222,7 +222,7 @@ async function identifyPhoto(){
   const inviteToken=fishIdInviteToken()
   const controller=new AbortController()
   recognition=controller
-  clearMatches()
+  if(clearMatches())updateGuideProfile()
   photoMessage='Identifying fish…'
   updateRecognition('fish-id-status')
   try{
@@ -232,6 +232,7 @@ async function identifyPhoto(){
     for(const [first] of matches){
       if(!selectedMatch||first.confidence>selectedMatch.confidence)selectedMatch=first
     }
+    if(selectedMatch)openMatchProfile()
     photoMessage=matches.length
       ? `${matches.length} fish detected.`
       : 'No fish detected. Try a clearer photo with the whole fish visible.'
@@ -267,37 +268,42 @@ window.ang={
    showGuideSpecies(groupIndex){
      if(!catalog?.length)return
      const group=guideGroups[groupIndex]
+     const activeGuide=currentGuideIndex()
      const rows=catalog.map((entry,index)=>{
        if(group&&!group.name.test(entry.commonName))return ''
-       return `<button class="item" type="button" ${index===selectedGuide?'aria-current="true"':''} onclick="ang.selectGuide(${index})">${escapeText(entry.commonName)}</button>`
+       return `<button class="item" type="button" ${index===activeGuide?'aria-current="true"':''} onclick="ang.selectGuide(${index})">${escapeText(entry.commonName)}</button>`
      })
      dialog(group?group.label:'Select species',rows.join(''))
    },
    selectGuide(index){
      selectedGuide=index
-     clearGuideImages(manualGuideId)
-     document.getElementById(manualGuideId).innerHTML=guideProfile(catalog[selectedGuide])
-     loadGuideImages(manualGuideId)
+     selectedMatch=null
+     clearPressedMatch()
      document.getElementById('pop').close()
+     updateGuideProfile()
    },
    toggleGuidePhotos(guide){
      if(!guide.isConnected)return
-     if(guide.open)loadGuideImages(manualGuideId)
-     else clearGuideImages(manualGuideId)
+     if(guide.open)loadGuideImages()
+     else clearGuideImages()
    },
    selectMatch(fishIndex,matchIndex){
      const match=matches?.[fishIndex]?.[matchIndex]
-     if(!match||match===selectedMatch)return
-     document.querySelector('#fish-id-results .fish-match-choice[aria-pressed="true"]')?.setAttribute('aria-pressed','false')
+     if(!match)return
+     if(match===selectedMatch){
+       document.getElementById('fish-id-guide').open=true
+       return
+     }
+     clearPressedMatch()
      selectedMatch=match
      document.getElementById('fish-id-match-'+fishIndex+'-'+matchIndex)?.setAttribute('aria-pressed','true')
-     updateMatchGuide()
+     openMatchProfile()
    },
  }),
  upload(file){
    if(!file||!canChoosePhoto())return
    if(!photoRecognitionEnabled&&!/^image\/[a-zA-Z0-9+.-]+$/.test(file.type))return
-   clearPhoto()
+   if(clearPhoto())updateGuideProfile()
    if(photoRecognitionEnabled)photoMessage=recognitionPhotoError(file)
    if(!photoMessage){
      photo=file
@@ -315,8 +321,7 @@ window.ang={
      availabilityCheck=undefined
      guideCheck?.abort()
      guideCheck=undefined
-     clearGuideImages(matchGuideId)
-     clearGuideImages(manualGuideId)
+     clearGuideImages()
      catalog=undefined
      guideError=false
      selectedGuide=-1
@@ -460,7 +465,7 @@ function photoResults(){
 ${matches.map((candidates,fishIndex)=>`<div class="box fish-match" role="group" aria-labelledby="fish-id-fish-${fishIndex}">
 <h4 id="fish-id-fish-${fishIndex}">Fish ${fishIndex+1}</h4>
 <ol>${candidates.map((match,matchIndex)=>`<li><button class="fish-match-choice${matchIndex===0?' fish-match-best':''}" id="fish-id-match-${fishIndex}-${matchIndex}"
-type="button" aria-controls="fish-id-top-guide" aria-pressed="${match===selectedMatch}" onclick="ang.selectMatch(${fishIndex},${matchIndex})">
+type="button" aria-controls="${guideProfileId}" aria-pressed="${match===selectedMatch}" onclick="ang.selectMatch(${fishIndex},${matchIndex})">
 <strong>${escapeText(match.commonName)}</strong>
 <em>${escapeText(match.scientificName)}</em>
 <span class="fish-match-detail">${Math.round(match.confidence*100)}% confidence
@@ -491,10 +496,8 @@ async function loadSpeciesGuide(){
   }finally{
     if(guideCheck===controller){
       guideCheck=undefined
-      clearGuideImages(manualGuideId)
-      document.getElementById('fish-id-guide-options').innerHTML=manualGuide()
-      loadGuideImages(manualGuideId)
-      updateMatchGuide()
+      document.getElementById('fish-id-guide-options').innerHTML=guideShortcuts()
+      updateGuideProfile()
     }
   }
 }
@@ -502,10 +505,10 @@ async function loadSpeciesGuide(){
 const escapeAttribute=value=>escapeText(value).replace(/"/g,'&quot;')
 const guideLink=(url,label)=>`<a href="${escapeAttribute(url)}" target="_blank" rel="noopener">${label}</a>`
 
-function clearGuideImages(id){
-  const state=guideImageLoads.get(id)
+function clearGuideImages(){
+  const state=guideImageLoad
   if(!state)return
-  guideImageLoads.delete(id)
+  guideImageLoad=undefined
   state.controller.abort()
   for(const img of state.images){
     const url=img.getAttribute('src')
@@ -517,13 +520,12 @@ function clearGuideImages(id){
   }
 }
 
-function loadGuideImages(id){
-  if(guideImageLoads.has(id))return
-  if(id===manualGuideId&&!document.getElementById('fish-id-guide')?.open)return
-  const images=document.getElementById(id)?.querySelectorAll('img[data-guide-asset]')
+function loadGuideImages(){
+  if(guideImageLoad||!document.getElementById('fish-id-guide')?.open)return
+  const images=document.getElementById(guideProfileId)?.querySelectorAll('img[data-guide-asset]')
   if(!images?.length)return
   const controller=new AbortController()
-  guideImageLoads.set(id,{controller,images})
+  guideImageLoad={controller,images}
   const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(8_000)])
   const inviteToken=fishIdInviteToken()
   for(const img of images)void loadGuideImage(img,signal,controller.signal,inviteToken)
@@ -593,36 +595,51 @@ ${entry.salmonCard?salmonCardProfile(entry):entry.rockfishProfile?rockfishCardPr
 ${entry.photos?.length?`<details class="guide-notice"><summary>WDFW source notice</summary><p>${wdfwReproductionNotice}</p></details>`:''}</div>`
 }
 
-function updateMatchGuide(){
-  const matchGuide=document.getElementById(matchGuideId)
-  if(matchGuide){
-    clearGuideImages(matchGuideId)
-    matchGuide.innerHTML=selectedMatchGuide()
-    loadGuideImages(matchGuideId)
-  }
+function clearPressedMatch(){
+  document.querySelector('#fish-id-results .fish-match-choice[aria-pressed="true"]')?.setAttribute('aria-pressed','false')
 }
 
-function selectedMatchGuide(){
-  if(!selectedMatch)return ''
-  const scientificName=selectedMatch.scientificName.trim().toLowerCase()
-  const entry=catalog?.find(entry=>entry.scientificName.trim().toLowerCase()===scientificName)
-  const fallback=guideError?'The species guide is unavailable.':catalog?'No WDFW guide entry is available for this match.':'Loading species guide…'
-  return `<h3>WDFW match guide</h3>${entry?guideProfile(entry):`<p>${fallback} ${guideLink(wdfwIndex,'Browse WDFW species')}</p>`}`
+function currentGuideIndex(){
+  if(!selectedMatch)return selectedGuide
+  const name=selectedMatch.scientificName.trim().toLowerCase()
+  return catalog?.findIndex(entry=>entry.scientificName.trim().toLowerCase()===name)??-1
 }
 
-function manualGuide(){
-  if(!hasPhotoAccess())return `<p>${guideLink(wdfwIndex,'Browse WDFW species')}</p>`
-  if(!catalog?.length){
-    const message=guideError?'The species guide is unavailable.':catalog?'No guide entries are available.':'Loading species guide…'
-    return `<p>${message} ${guideLink(wdfwIndex,'Browse WDFW species')}</p>`
+function currentGuideProfile(){
+  const entry=catalog?.[currentGuideIndex()]
+  if(entry)return guideProfile(entry)
+  let message=''
+  if(hasPhotoAccess()){
+    if(guideError)message='The species guide is unavailable.'
+    else if(!catalog)message='Loading species guide…'
+    else if(selectedMatch)message='No WDFW guide entry is available for this match.'
+    else if(!catalog.length)message='No guide entries are available.'
+    else return ''
   }
+  return `<p>${message} ${guideLink(wdfwIndex,'Browse WDFW species')}</p>`
+}
+
+function updateGuideProfile(){
+  const profile=document.getElementById(guideProfileId)
+  if(!profile)return
+  clearGuideImages()
+  profile.innerHTML=currentGuideProfile()
+  loadGuideImages()
+}
+
+function openMatchProfile(){
+  document.getElementById('fish-id-guide').open=true
+  updateGuideProfile()
+}
+
+function guideShortcuts(){
+  if(!catalog?.length)return ''
   const shortcuts=guideGroups.map((group,index)=>catalog.some(entry=>group.name.test(entry.commonName))
     ? `<button type="button" aria-haspopup="dialog" onclick="ang.showGuideSpecies(${index})">${group.label}</button>` : '').join('')
   const lingcod=catalog.findIndex(entry=>entry.scientificName.trim().toLowerCase()==='ophiodon elongatus')
   return `<div class="guide-shortcuts">${shortcuts}
 ${lingcod<0?'':`<button type="button" onclick="ang.selectGuide(${lingcod})">Lingcod</button>`}
-<button class="dark" type="button" aria-haspopup="dialog" onclick="ang.showGuideSpecies()">More Species…</button></div>
-<div id="${manualGuideId}">${guideProfile(catalog[selectedGuide])}</div>`
+<button class="dark" type="button" aria-haspopup="dialog" onclick="ang.showGuideSpecies()">More Species…</button></div>`
 }
 
 function salmonGuide(){
@@ -639,9 +656,9 @@ return heading(__STABLE__?'Salmon field guide':'','Fish ID','<b>Marine Area '+ar
 ${__STABLE__?'':`<div id="fish-id-actions">${photoActions()}</div>`}
 <div id="fish-id-status" tabindex="-1" role="status">${photoStatus()}</div>
 <div id="fish-id-results">${__STABLE__?'':photoResults()}</div>
-${__STABLE__?salmonGuide():`<section id="${matchGuideId}" aria-live="polite">${selectedMatchGuide()}</section>
-<details class="box fish-guide" id="fish-id-guide" ontoggle="ang.toggleGuidePhotos(this)"${guideOpen?' open':''}>
-<summary>WDFW species guide</summary><div id="fish-id-guide-options">${manualGuide()}</div>
+${__STABLE__?salmonGuide():`<details class="box fish-guide" id="fish-id-guide" ontoggle="ang.toggleGuidePhotos(this)"${guideOpen?' open':''}>
+<summary>WDFW species guide</summary><div id="fish-id-guide-options">${guideShortcuts()}</div>
+<div id="${guideProfileId}" aria-live="polite">${currentGuideProfile()}</div>
 </details>`}`
 }
 
@@ -703,12 +720,10 @@ if(name==='Fish ID'&&current!==name&&!__STABLE__&&hasPhotoAccess()){
   void loadSpeciesGuide()
 }
 if(name==='Fish ID'&&!__STABLE__){
-  clearGuideImages(matchGuideId)
-  clearGuideImages(manualGuideId)
+  clearGuideImages()
   queueMicrotask(()=>{
     if(current!=='Fish ID')return
-    loadGuideImages(matchGuideId)
-    loadGuideImages(manualGuideId)
+    loadGuideImages()
   })
 }
 if(name!=='Catch'){
