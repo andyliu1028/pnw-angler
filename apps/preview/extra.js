@@ -1,13 +1,17 @@
 import { FishIdentificationError, fetchFishIdGuide, fishIdentificationAvailability, identifyFish } from '../../packages/api-client/index'
 import { fishIdInviteToken, forgetFishIdAccess } from './fish-id-access.js'
 import { dialog } from './dialog.js'
+import {
+  addCatch, catchClipTypes, catchLifeStages, catchSpecies, centimetersPerInch, clearCatches, deleteCatch,
+  isCatchKey, isCatchLength, isCatchSalmon, minimumCatchInches, readCatchLengthUnit, readCatches, writeCatchLengthUnit,
+} from './catch-storage'
 
 (()=>{
 const fish=['Chinook','Coho','Pink']
 const traits=['Dark gums • Spots on both tail lobes • Thick tail base','Pale gum line • Spots on upper tail lobe','Large oval spots • Small scales']
 const names=['Chinook Salmon (King)','Coho Salmon (Silver)','Pink Salmon (Humpy)']
-const kinds=[...fish,'Crab','Chum','Spot Shrimp']
-let log=[],filter='Recent',id=0,metric=false,added=false,current,area,species,areas
+let log=[],draft=null,catchMessage='',settingsMessage='',unitMessage='',id=0,current,area,species,areas
+let metric=readCatchLengthUnit()==='cm'
 let photoRecognitionEnabled=__FISH_ID_DEV__
 let availabilityCheck,guideCheck,catalog,guideError,selectedGuide=-1
 const wdfwIndex='https://wdfw.wa.gov/species-habitats/species'
@@ -28,8 +32,101 @@ const escapeText=value=>{
 }
 const button=(title,action,active=false)=>`<button type="button" onclick="ang.${action}" class="${active?'on':''}">${title}</button>`
 const heading=(sub,title,action='')=>`${sub?`<small>${sub}</small>`:''}<div class="line"><h2>${title}</h2>${action}</div>`
-const length=x=>metric?Math.round(x*25.4)/10+' cm':Math.round(x*10)/10+' in'
-const choices=(arr,val)=>arr.map(v=>`<option ${v===val?'selected':''}>${v}</option>`).join('')
+const catchLengthUnits=[['in','Inches'],['cm','Centimeters']]
+const displayedLength=new Intl.NumberFormat('en-US',{maximumFractionDigits:1})
+const length=inches=>`${displayedLength.format(metric?inches*centimetersPerInch:inches)} ${metric?'cm':'in'}`
+const speciesLabel=species=>isCatchSalmon(species)?`${species} Salmon`:species==='Crab'?'Dungeness Crab':species
+
+function dropdown(id,label,values,value,{name,placeholder=''}={}){
+  const items=values.map(item=>typeof item==='string'?[item,item]:item)
+  const selected=items.find(([choice])=>choice===value)
+  return `<div class="dropdown" data-placeholder="${placeholder}">
+<label id="${id}-label" for="${id}">${label}</label>
+<button class="dropdown-toggle" id="${id}" type="button" aria-labelledby="${id}-label" aria-describedby="${id}-value" aria-controls="${id}-options" aria-expanded="false" onclick="ang.toggleDropdown(this)">
+<span class="dropdown-value" id="${id}-value">${selected?.[1]??placeholder}</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+</button>
+<div class="dropdown-options" id="${id}-options" role="group" aria-label="${label} options" hidden>
+${items.map(([choice,text])=>`<button type="button" value="${choice}" aria-pressed="${choice===value}" onclick="ang.chooseDropdown(this)">
+<span>${text}</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg></button>`).join('')}
+</div>${name?`<input type="hidden" name="${name}" value="${selected?.[0]??''}">`:''}</div>`
+}
+
+function catchDraft(selectedSpecies,selectedArea){
+  return {
+    species:catchSpecies.includes(selectedSpecies)?selectedSpecies:catchSpecies[0],
+    area:areas.includes(selectedArea)?selectedArea:areas[0],
+    length:'',
+    clipType:'',
+    lifeStage:'',
+  }
+}
+
+function readCatchDraft(form){
+  const data=new FormData(form)
+  const species=data.get('kind')
+  const salmon=isCatchSalmon(species)
+  return {
+    species,
+    area:data.get('zone'),
+    length:data.get('len'),
+    clipType:salmon?data.get('clipType')??'':'',
+    lifeStage:salmon?data.get('lifeStage')??'':'',
+  }
+}
+
+function setCatchMessage(message){
+  catchMessage=message
+  const feedback=document.getElementById('catch-message')
+  if(feedback)feedback.textContent=message
+}
+
+function renderCatchList(){
+  const list=document.getElementById('catch-list')
+  if(list){
+    const openRows=new Set(Array.from(list.querySelectorAll('details[open]'),row=>row.dataset.catchId))
+    list.innerHTML=catchRows(openRows)
+  }
+}
+
+window.addEventListener('storage',event=>{
+  if(current==='Catch'&&(event.key===null||isCatchKey(event.key)))renderCatchList()
+})
+
+const openDropdown=()=>document.querySelector('.dropdown-toggle[aria-expanded="true"]')?.closest('.dropdown')
+
+function setDropdownOpen(dropdown,open,returnFocus=false){
+  const toggle=dropdown.querySelector('.dropdown-toggle')
+  dropdown.querySelector('.dropdown-options').hidden=!open
+  toggle.setAttribute('aria-expanded',open)
+  if(returnFocus)toggle.focus()
+}
+
+function showDropdownValue(dropdown,selected){
+  let label=dropdown.dataset.placeholder
+  dropdown.querySelectorAll('.dropdown-options button').forEach(option=>{
+    const pressed=option.value===selected
+    option.setAttribute('aria-pressed',pressed)
+    if(pressed)label=option.querySelector('span').textContent
+  })
+  dropdown.querySelector('.dropdown-value').textContent=label
+  dropdown.querySelector('.dropdown-toggle').removeAttribute('aria-invalid')
+}
+
+function dismissOutsideDropdown(event){
+  const dropdown=openDropdown()
+  if(dropdown&&!dropdown.contains(event.target))setDropdownOpen(dropdown,false)
+}
+
+document.addEventListener('click',dismissOutsideDropdown)
+document.addEventListener('focusin',dismissOutsideDropdown)
+document.addEventListener('keydown',event=>{
+  if(event.key!=='Escape')return
+  const dropdown=openDropdown()
+  if(dropdown?.contains(event.target)){
+    event.preventDefault()
+    setDropdownOpen(dropdown,false,true)
+  }
+})
 
 function clearPhoto(){
   recognition?.abort()
@@ -179,13 +276,123 @@ window.ang={
    photoRecognitionEnabled=__FISH_ID_DEV__
    current=undefined
  },
- go(n){added=n==='Catch';filter='Recent';navigate(n,area,current==='Fish ID'?fish[id]:species)},
- set(v){filter=v;added=false;refresh()},
- toggle(){added=!added;refresh()},
- remove(i){log.splice(i,1);refresh()},
- save(form){const d=new FormData(form);log.unshift([d.get('kind'),d.get('zone'),Number(d.get('len'))/(metric?2.54:1),d.get('result')==='Kept']);this.set('Recent')},
- units(v){metric=v;refresh()},
- reset(){if(confirm('Clear catch notes, photo and preferences for this session?')){log=[];id=0;clearPhoto();metric=added=false;this.set('Recent')}}
+ go(n){
+   const selectedSpecies=current==='Fish ID'?fish[id]:species
+   if(n==='Catch')draft=catchDraft(selectedSpecies,area)
+   navigate(n,area,selectedSpecies)
+   if(n==='Catch')document.getElementById('catch-species')?.focus()
+ },
+ startCatch(){
+   draft=catchDraft(species,area)
+   setCatchMessage('')
+   refresh()
+   document.getElementById('catch-species')?.focus()
+ },
+ editCatch(form){
+   draft=readCatchDraft(form)
+   const fields=form.querySelector('#salmon-fields')
+   const salmon=isCatchSalmon(draft.species)
+   fields.hidden=!salmon
+   fields.disabled=!salmon
+   if(!salmon){
+     for(const input of fields.querySelectorAll('input[type="hidden"]')){
+       input.value=''
+       showDropdownValue(input.closest('.dropdown'),'')
+     }
+   }
+ },
+ cancelCatch(){
+   draft=null
+   setCatchMessage('')
+   refresh()
+   document.getElementById('add-catch')?.focus()
+ },
+ remove(catchId,control){
+   const row=control.closest('details')
+   const focusRow=row.nextElementSibling||row.previousElementSibling
+   try{
+     deleteCatch(catchId)
+   }catch{
+     setCatchMessage('This catch could not be deleted. Try again when browser storage is available.')
+     return
+   }
+   log=log.filter(entry=>entry.id!==catchId)
+   setCatchMessage('')
+   renderCatchList()
+   const next=Array.from(document.querySelectorAll('#catch-list details')).find(entry=>entry.dataset.catchId===focusRow?.dataset.catchId)
+   const focus=next?.querySelector('summary')||document.getElementById('add-catch')||document.getElementById('catch-species')
+   focus?.focus()
+ },
+ save(form){
+   draft=readCatchDraft(form)
+   const salmon=isCatchSalmon(draft.species)
+   const lengthInches=draft.length===''?undefined:Number(draft.length)/(metric?centimetersPerInch:1)
+   if(!catchSpecies.includes(draft.species)||!areas.includes(draft.area)||
+      (lengthInches!==undefined&&!isCatchLength(lengthInches))){
+     setCatchMessage('Choose a species and area, and enter a valid catch length.')
+     return
+   }
+   const validClip=catchClipTypes.includes(draft.clipType)
+   if(salmon&&(!validClip||!catchLifeStages.includes(draft.lifeStage))){
+     setCatchMessage(validClip?'Choose a life stage for this salmon.':'Choose a clip type for this salmon.')
+     const trigger=document.getElementById(validClip?'catch-life-stage':'catch-clip-type')
+     trigger.setAttribute('aria-invalid','true')
+     trigger.focus()
+     return
+   }
+   try{
+     const entry=addCatch({
+       species:draft.species,
+       areaId:draft.area,
+       lengthInches,
+       origin:salmon?draft.clipType:undefined,
+       lifeStage:salmon?draft.lifeStage:undefined,
+     })
+     log.unshift(entry)
+   }catch{
+     setCatchMessage('Couldn’t save this catch. Your entry is still here so you can try again.')
+     return
+   }
+   this.cancelCatch()
+ },
+ toggleDropdown(trigger){
+   const dropdown=trigger.closest('.dropdown')
+   const previous=openDropdown()
+   if(previous)setDropdownOpen(previous,false)
+   if(previous!==dropdown)setDropdownOpen(dropdown,true)
+   trigger.focus()
+ },
+ chooseDropdown(option){
+   const dropdown=option.closest('.dropdown')
+   const input=dropdown.querySelector('input[type="hidden"]')
+   if(input){
+     input.value=option.value
+     showDropdownValue(dropdown,option.value)
+     this.editCatch(input.form)
+     setCatchMessage('')
+   }else{
+     try{
+       metric=writeCatchLengthUnit(option.value)==='cm'
+       unitMessage=''
+     }catch{
+       unitMessage='Couldn’t save the catch length preference. Your previous choice is still in use.'
+     }
+     showDropdownValue(dropdown,metric?'cm':'in')
+     document.getElementById('unit-message').textContent=unitMessage
+   }
+   setDropdownOpen(dropdown,false,true)
+ },
+ deleteSavedCatches(){
+   if(!confirm('Delete all catches saved in this browser?'))return
+   try{
+     clearCatches()
+     log=[]
+     settingsMessage='Saved catches deleted.'
+   }catch{
+     settingsMessage='Couldn’t delete all saved catches. Try again when browser storage is available.'
+   }
+   document.getElementById('settings-message').textContent=settingsMessage
+ }
 }
 
 function photoControls(){
@@ -329,20 +536,57 @@ ${__STABLE__?salmonGuide():`<section id="fish-id-top-guide" aria-live="polite">$
 <summary>WDFW species guide</summary><div id="fish-id-guide-options">${manualGuide()}</div>
 </details>`}`
 }
+
+function catchRows(openRows=new Set()){
+  let warning=''
+  try{
+    log=readCatches()
+  }catch{
+    warning='<p class="warn" role="status">Saved catches are unavailable in this browser right now.</p>'
+  }
+  const rows=log.map(entry=>`<details class="catch-row" data-catch-id="${entry.id}" ${openRows.has(entry.id)?'open':''}>
+  <summary><span class="catch-summary"><strong>${speciesLabel(entry.species)}</strong><span>Area ${entry.areaId}${entry.origin?` · ${entry.origin}`:''}</span></span></summary>
+  <div class="catch-detail">${entry.lengthInches!==undefined||entry.lifeStage||entry.clipType?`<div>
+  ${entry.lengthInches!==undefined?`<p>Length <strong>${length(entry.lengthInches)}</strong></p>`:''}
+  ${entry.lifeStage?`<p>Life stage <strong>${entry.lifeStage}</strong></p>`:''}
+  ${entry.clipType?`<p>Recorded clip <strong>${entry.clipType}</strong></p>`:''}
+  </div>`:''}
+  <button type="button" onclick="ang.remove('${entry.id}',this)">Delete</button></div></details>`).join('')
+  return warning+(rows||(!warning?'<p>No catches yet.</p>':''))
+}
+
 function catches(){
-return heading('Personal log','Catch Record',button('Fish ID',"go('Fish ID')")+button(added?'Cancel':'+ Add','toggle()',true))+
-(added?`<form class="box" onsubmit="event.preventDefault();ang.save(this)"><label>Species<select name="kind">${choices(kinds,species)}</select></label><label>Area<select name="zone">${choices(areas,area)}</select></label><label>Length (${metric?'cm':'in'})<input type="number" step="any" min=".1" name="len" required></label><label>Disposition<select name="result"><option>Released</option><option>Kept</option></select></label><button class="on" type="submit">Save note</button></form>`:'')+
-`<div class="line stats">${[log.length,log.filter(r=>r[3]).length,new Set(log.map(r=>r[1])).size].map((v,i)=>`<div class="box"><strong>${v}</strong>${['Logged','Kept Notes','Areas'][i]}</div>`).join('')}</div>
-${['Recent',...areas.map(a=>'Area '+a),...kinds].map(v=>button(v,`set('${v}')`,filter===v)).join('')}
-<p>Notes clear on reload. Nothing is submitted to WDFW.</p>
-${log.map(([s,a,l,k],i)=>filter==='Recent'||filter===s||filter==='Area '+a?`<div class="box"><div class="line"><strong>${s}${fish.includes(s)?' Salmon':''}</strong>Area ${a}${button('Delete','remove('+i+')')}</div>${length(l)} • ${k?'Kept':'Released'}</div>`:'').join('')||(log.length?'<p>No entries for this filter.</p>':'<p>No catches yet. Use + Add to start your log.</p>')}`
+  const add=draft?'':'<button id="add-catch" class="on" type="button" onclick="ang.startCatch()">Add catch</button>'
+  const minimum=metric?minimumCatchInches*centimetersPerInch:minimumCatchInches
+  const salmon=isCatchSalmon(draft?.species)
+  return heading('','Catch Record',add)+`
+<p class="catch-hint">Saved in this browser.</p>
+${draft?`<form class="box" oninput="ang.editCatch(this)" onsubmit="event.preventDefault();ang.save(this)">
+${dropdown('catch-species','Species',catchSpecies,draft.species,{name:'kind'})}
+${dropdown('catch-area','Area',areas,draft.area,{name:'zone'})}
+<fieldset id="salmon-fields" ${salmon?'':'hidden disabled'}>
+${dropdown('catch-clip-type','Clip type',catchClipTypes,draft.clipType,{name:'clipType',placeholder:'Choose clip type'})}
+${dropdown('catch-life-stage','Life stage',catchLifeStages,draft.lifeStage,{name:'lifeStage',placeholder:'Choose life stage'})}
+</fieldset>
+<label>Length (${metric?'cm':'in'}, optional)<input type="number" step="any" min="${minimum}" name="len" value="${draft.length}"></label>
+<div class="catch-actions"><button class="on" type="submit">Save catch</button>${button('Cancel','cancelCatch()')}</div>
+</form>`:''}
+<p id="catch-message" class="warn" role="status">${catchMessage}</p>
+<div id="catch-list">${catchRows()}</div>`
 }
 function license(){return heading('Washington','License & Catch Card')+`
-<div class="box"><h3>No license connected</h3><p>Manage your fishing license and catch record card through WDFW.</p>
-<a href="https://wdfw.wa.gov/licenses/fishing" target="_blank" rel="noopener">Open WDFW licensing ↗</a></div>`}
-function settings(){return heading('App Preferences','Settings')+`
-<div class="box"><h3>Measurement Units</h3>${button('Imperial (in, lb)','units(false)',!metric)+button('Metric (cm, kg)','units(true)',metric)}</div>
-<div class="box"><h3>Session data</h3><p>Clear your catch notes, photo and measurement preferences.</p>${button('Reset session','reset()')}</div>`}
+<div class="box"><p>Buy, renew, or view your fishing license in the official WDFW portal.</p>
+<a class="license-sign-in" href="https://fishhunt.dfw.wa.gov/login" target="_blank" rel="noopener">Sign in to WDFW</a>
+<p class="license-tab-note">Opens in a new tab.</p></div>`}
+function settings(){
+  const selected=metric?'cm':'in'
+  return heading('','Settings')+`
+<section class="box"><h3>Measurements</h3>
+${dropdown('catch-length-toggle','Catch length',catchLengthUnits,selected)}
+<p id="unit-message" class="warn" role="status">${unitMessage}</p></section>
+<section class="box"><h3>Catch data</h3><p>Saved catches stay in this browser.</p>
+<button class="delete-catches" type="button" onclick="ang.deleteSavedCatches()">Delete saved catches</button>
+<p id="settings-message" role="status">${settingsMessage}</p></section>`}
 window.other=(name,a,s,availableAreas)=>{
 areas=availableAreas
 const changed=species!==s||area!==a;area=a;species=s
@@ -352,12 +596,40 @@ if(name==='Fish ID'&&current!==name&&!__STABLE__){
   void checkHostedRecognition()
   void loadSpeciesGuide()
 }
-if(name!=='Catch')added=false
+if(name!=='Catch'){
+  draft=null
+  catchMessage=''
+}
 current=name
 return `<style>
 .extra{box-sizing:border-box;width:100%;height:100%;overflow:auto;background:#f6f9fc;color:#101c31;padding:20px 4% 60px;font:13px/1.5 system-ui;text-align:left}
-.extra .wrap{max-width:690px;margin:auto}.extra small{color:#087871;text-transform:uppercase;letter-spacing:.08em;font-weight:800}.extra h2{font:bold 21px system-ui;margin:5px 0 14px;flex:1}.extra h3{font:bold 15px system-ui;margin:8px 0}.extra .line{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}.extra button,.extra .upload{border:1px solid #dde4ea;border-radius:10px;background:#edf2f7;color:#152238;padding:9px 11px;margin:2px;cursor:pointer;font:bold 12px system-ui}.extra .on,.extra .upload{background:#087872;color:white}.extra .upload{display:block;position:relative;text-align:center;padding:13px}.extra .upload input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.extra .upload:focus-within{outline:2px solid blue}.extra .box{background:white;border:1px solid #dee6ed;border-radius:16px;padding:14px;margin:12px 0}.extra .sea{background:linear-gradient(125deg,#0e192e,#115754);color:white;padding:20px}.extra b{color:#096d62;background:#d1f7ed;padding:4px 7px;border-radius:8px;font-size:11px}.extra .warn{padding:12px;background:#fff6d9;color:#784411;border-radius:10px}.extra .stats div{flex:1;text-align:center;padding:10px 0}.extra .stats strong{display:block;font-size:22px}.extra img{max-width:100%;max-height:210px}.extra progress{width:100%;accent-color:#087872;display:block;margin:8px 0}.extra hr{opacity:.23;margin:16px 0}.extra form label{display:block;margin:8px 0}.extra form input,.extra form select{box-sizing:border-box;display:block;width:100%;padding:9px;border:1px solid #abbacc;background:white;color:#101c31;border-radius:7px;font-size:16px}
+.extra .wrap{max-width:690px;margin:auto}.extra small{color:#087871;text-transform:uppercase;letter-spacing:.08em;font-weight:800}.extra h2{font:bold 21px system-ui;margin:5px 0 14px;flex:1}.extra h3{font:bold 15px system-ui;margin:8px 0}.extra .line{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}.extra button,.extra .upload{border:1px solid #dde4ea;border-radius:10px;background:#edf2f7;color:#152238;padding:9px 11px;margin:2px;cursor:pointer;font:bold 12px system-ui}.extra .on,.extra .upload{background:#087872;color:white}.extra .upload{display:block;position:relative;text-align:center;padding:13px}.extra .upload input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.extra .upload:focus-within{outline:2px solid blue}.extra .box{background:white;border:1px solid #dee6ed;border-radius:16px;padding:14px;margin:12px 0}.extra .sea{background:linear-gradient(125deg,#0e192e,#115754);color:white;padding:20px}.extra b{color:#096d62;background:#d1f7ed;padding:4px 7px;border-radius:8px;font-size:11px}.extra .warn{padding:12px;background:#fff6d9;color:#784411;border-radius:10px}.extra img{max-width:100%;max-height:210px}.extra progress{width:100%;accent-color:#087872;display:block;margin:8px 0}.extra hr{opacity:.23;margin:16px 0}.extra form label{display:block;margin:8px 0}.extra form input[type=number]{box-sizing:border-box;display:block;width:100%;padding:9px;border:1px solid #abbacc;background:white;color:#101c31;border-radius:7px;font-size:16px}
 .extra .identify{min-height:44px;width:100%;margin:8px 0 0}.extra .identify:disabled{cursor:default;opacity:.65}.extra .photo-preview{display:grid;place-items:center;background:white;border:1px solid #dee6ed;border-radius:12px;margin-top:12px;padding:8px}.extra .photo-preview img{display:block;height:auto;object-fit:contain}.extra #fish-id-status:not(:empty){margin:10px 0}.extra .guide-phase{font-weight:700}.extra .guide-photos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.extra .guide-photos .guide-image{margin:0}.extra .guide-photos .guide-image:first-child{grid-column:1/-1}.extra .guide-image{margin:12px 0}.extra .guide-photos figcaption p{margin:2px 0 0}.extra .guide-notice{font-size:11px;color:#475569}.extra .guide-image img{display:block;width:100%;height:auto;max-height:240px;object-fit:contain;object-position:center;border-radius:10px;background:#f6f9fc}.extra .guide-image figcaption{font-size:11px;margin-top:5px;overflow-wrap:anywhere}.extra .guide-photos figcaption{font-size:inherit}.extra .guide-shortcuts{display:flex;flex-wrap:wrap;gap:6px}.extra .guide-shortcuts button{border-radius:30px;min-height:44px;margin:0}.extra .guide-shortcuts button.dark{background:#172034;color:white}.extra .fish-guide summary{cursor:pointer;font-weight:700}.extra .fish-guide[open] summary{margin-bottom:10px}.extra .fish-match h4{margin:0}.extra .fish-match ol{margin:5px 0 0;padding-left:20px}.extra .fish-match li{padding:5px 0;overflow-wrap:anywhere}.extra .fish-match li+li{border-top:1px solid #e2e8f0}.extra .fish-match span{margin-left:6px;color:#475569}.extra .fish-match em{display:block}
+.extra .catch-hint{color:#475569;margin:0 0 12px}
+.extra .dropdown{position:relative;width:min(100%,15rem);margin:8px 0}
+.extra form .dropdown{width:100%}
+.extra .dropdown>label{display:block;margin:0 0 4px}
+.extra .dropdown-toggle,.extra .dropdown-options button{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.extra .dropdown-toggle{width:100%;min-height:42px;margin:0;background:white;font-size:13px;text-align:left}
+.extra .dropdown-toggle[aria-invalid="true"]{border-color:#b45309}
+.extra .dropdown-toggle[aria-expanded="true"] svg{transform:rotate(180deg)}
+.extra .dropdown-options{position:absolute;z-index:1;top:calc(100% + 5px);inset-inline:0}
+.extra .dropdown-options button[aria-pressed="false"] svg{visibility:hidden}
+.extra .catch-actions{display:flex;gap:6px;align-items:center}
+.extra #salmon-fields{border:0;margin:0;padding:0;min-width:0}
+.extra .catch-row{background:white;border:1px solid #dee6ed;border-radius:12px;margin:7px 0}
+.extra .catch-row summary{cursor:pointer;padding:10px 12px}
+.extra .catch-summary{display:inline-flex;vertical-align:middle;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;width:calc(100% - 18px)}
+.extra .catch-summary>span,.extra .catch-detail p{color:#475569}
+.extra .catch-detail{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 12px 8px;border-top:1px solid #e2e8f0}
+.extra .catch-detail p{margin:2px 0;overflow-wrap:anywhere}
+.extra .catch-detail button{margin-left:auto}
+.extra .license-sign-in{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:10px;background:#087872;color:white;font-weight:700;text-decoration:none}
+.extra .license-sign-in:hover{text-decoration:underline}
+.extra .license-sign-in:focus-visible{outline:2px solid #087872;outline-offset:3px}
+.extra .license-tab-note{color:#475569;margin:6px 0 0}
+.extra button.delete-catches{margin-left:0;border-color:#f2bac6;background:white;color:#9f1239}
+.extra #catch-message:empty,.extra #settings-message:empty,.extra #unit-message:empty{margin:0;padding:0}
 </style><div class="extra"><div class="wrap">${({'Fish ID':identify,Catch:catches,License:license,Settings:settings}[name]||settings)()}</div></div>`
 }
 })();
