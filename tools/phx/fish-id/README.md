@@ -42,6 +42,33 @@ openssl pkeyutl -decrypt -inkey "$wrapping_dir/key.pem" \
 
 Verify the install and remove the temporary wrapping key. The installer stores the verifier derived from the invite code in the GitHub environment. To rotate it, update `FISHIAL_ACCESS_CODE` there, run the protected handoff with a fresh wrapping key, and apply it while the service is stopped. Share the new code privately with approved testers.
 
+## Add Fishial accounts
+
+The primary credentials use the existing GitHub environment fields. For two more accounts, add the pairs `FISHIAL_CLIENT_ID_2` and `FISHIAL_CLIENT_SECRET_2`, and `FISHIAL_CLIENT_ID_3` and `FISHIAL_CLIENT_SECRET_3` to the same locked release environment. Only enter keys authorized for this deployment. Fishial credits remain specific to each account.
+
+The protected handoff encrypts the extra pairs separately for the one-use VM wrapping key. Decrypt both slot envelopes into an `accounts` array and pipe the JSON object to `install-credentials.py --extra-accounts` while the service is stopped. Empty slots produce explicit disabled records. The installer validates the complete pair of envelopes and replaces the extras file atomically. Set each new account's local allowance to the number of attempts approved for the billing period. The primary counter is `remaining-attempts`. Extra accounts use `remaining-attempts-2` and `remaining-attempts-3` in the same state directory. Retain the balances when rotating credentials for the same accounts. When replacing a slot with a different account, set that slot's allowance to the number approved for the new account.
+
+Run this on the VM with the service stopped and both ciphertext files in the current directory. The pipeline keeps the unwrapped credentials on the VM.
+
+```sh
+set -o pipefail
+decrypt_account() {
+  openssl pkeyutl -decrypt -inkey "$wrapping_dir/key.pem" \
+    -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -pkeyopt rsa_mgf1_md:sha256 \
+    -in "fish-id-account-$1.oaep"
+}
+
+(
+  printf '{"accounts":['
+  decrypt_account 2 || exit 1
+  printf ','
+  decrypt_account 3 || exit 1
+  printf ']}'
+) | sudo python3 install-credentials.py --extra-accounts
+```
+
+Start the service and verify readiness before deleting the wrapping key. Account allowances are capped at 100 attempts each and require an operator refill for a new billing period.
+
 ## Update the species guide
 
 Fish ID serves the guide from the VM. Use an array of entries with the four fields in the [bundled guide](../../../apps/api/fish-id-guide.json). Enter the species' common name as `commonName`, its scientific name as `scientificName`, a short identification description as `traits`, and an HTTPS WDFW link as `sourceUrl`. To add a reference image, include an optional `image` object with an `upload.wikimedia.org` HTTPS image `url`, a Wikimedia Commons file `sourceUrl`, and a `credit` naming the creator and license. A salmon profile can use the WDFW marine-phase card by providing a `salmonCard` object with an `assetId` of `chinook`, `coho`, `pink`, `chum`, or `sockeye`, plus the identification notes `body`, `jaw`, and `tail`. A `rockfishProfile` provides a `description` and can select a WDFW chart photo with an `assetId` of `black`, `canary`, `copper`, `quillback`, or `yelloweye`.

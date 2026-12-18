@@ -96,17 +96,17 @@ export function createApi({
   fishial?: FishialOptions;
   hostedFishId?: {
     accessCodeVerifier: string;
-    budget: { hasAttempts: () => boolean; reserve: () => boolean };
+    budget: NonNullable<FishialOptions['budget']>;
     speciesGuidePath?: string;
   };
 } = {}) {
-  const configuredOptions = fishialOptions ?? {
+  const configuredOptions: FishialOptions = fishialOptions ?? {
     clientId: process.env.FISHIAL_CLIENT_ID,
     clientSecret: process.env.FISHIAL_CLIENT_SECRET,
   };
   const fishial = createFishial({
     ...configuredOptions,
-    reserveAttempt: hostedFishId?.budget.reserve ?? configuredOptions.reserveAttempt,
+    budget: hostedFishId?.budget ?? configuredOptions.budget,
   });
   const inviteVerifier = hostedFishId && inviteDigestPattern.test(hostedFishId.accessCodeVerifier)
     ? Buffer.from(hostedFishId.accessCodeVerifier, 'hex') : null;
@@ -161,7 +161,7 @@ export function createApi({
           return failFishRequest(405, 'GET or POST required');
         }
         if (request.method === 'GET') {
-          if (!hostedFishId || !fishIdAvailable || !hostedFishId.budget.hasAttempts()) {
+          if (!hostedFishId || !fishIdAvailable || !fishial.hasAttempts()) {
             return failFishRequest(503, 'Fish identification is unavailable');
           }
           return send(200, validate('fishIdentificationAvailability', { enabled: true, accessCodeRequired: true }));
@@ -173,7 +173,7 @@ export function createApi({
           return failFishRequest(400, 'Send only the Fish ID invite credential');
         }
         if (!verifyInvite()) return;
-        const enabled = fishIdAvailable && hostedFishId.budget.hasAttempts();
+        const enabled = fishIdAvailable && fishial.hasAttempts();
         return send(200, validate('verifyFishIdInvite', { enabled, accessCodeRequired: true }));
       }
       if (url.pathname === fishIdentificationPath) {
@@ -205,7 +205,7 @@ export function createApi({
         if (!fishIdAvailable) return failFishRequest(503, 'Fish identification is unavailable');
         if (hostedFishId) {
           if (!verifyInvite()) return;
-          if (!hostedFishId.budget.hasAttempts()) {
+          if (!fishial.hasAttempts()) {
             return failFishRequest(429, 'Fish identification Preview has reached its usage limit');
           }
         }
