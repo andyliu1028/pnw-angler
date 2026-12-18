@@ -20,6 +20,10 @@ Review bootstrap.sh at the exact merged revision before running it. Generate a d
 
 The installer adds pnwdeploy, a restricted SSH account, and pnw-private.service. The web process runs as a dynamic nonroot user. The deployment identity only publishes static archives, rolls back the current revision and forwards to the local site.
 
+## Fish ID runtime
+
+[Install and verify hosted Fish ID](fish-id/README.md) separately from the static release. The Preview client discovers availability through the exact Fish ID routes after the loopback service is configured.
+
 ## Activate and validate
 
 The release workflow on main dispatches phx-publisher using only actions write permission. The locked branch must be the only deployment branch in oci-pnw-angler. Only the publisher reads the compartment-scoped OCI signing key and the separate forced-command SSH key. Do not use an administrator signer. Keep both credentials out of the build job.

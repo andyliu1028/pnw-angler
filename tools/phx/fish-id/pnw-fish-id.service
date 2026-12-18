@@ -1,0 +1,23 @@
+[Unit]
+Description=PNW Angler Preview Fish ID
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pnw-fish-id
+Group=pnw-fish-id
+ExecStart=/usr/bin/node /opt/pnw-fish-id/server.mjs
+Environment=CREDENTIALS_DIRECTORY=/etc/pnw-fish-id/credentials
+StateDirectory=pnw-fish-id
+StateDirectoryMode=0700
+UMask=0077
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+RestrictSUIDSGID=yes
+
+[Install]
+WantedBy=multi-user.target

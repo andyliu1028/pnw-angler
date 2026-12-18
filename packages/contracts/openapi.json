@@ -174,6 +174,90 @@
         }
       }
     },
+    "/api/v1/fish-identification/availability": {
+      "get": {
+        "operationId": "fishIdentificationAvailability",
+        "summary": "Check whether hosted Fish ID accepts invited testers",
+        "responses": {
+          "200": {
+            "description": "Fish ID is configured and has a request allowance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FishIdentificationAvailability"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Fish ID is unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/fish-identification": {
+      "post": {
+        "operationId": "fishIdentification",
+        "summary": "Identify fish in a photo using Fishial",
+        "security": [
+          { "FishIdInvite": [] },
+          {}
+        ],
+        "requestBody": {
+          "description": "Raw image bytes, up to 20 MB. Choose an image at least 32 by 32 pixels.",
+          "required": true,
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Possible species by detected fish. An empty array means there were no matches.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FishIdentification"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Upload rejected or Fishial unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/snapshot.json": {
       "get": {
         "operationId": "snapshot",
@@ -199,6 +283,13 @@
     }
   },
   "components": {
+    "securitySchemes": {
+      "FishIdInvite": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Invite code required by hosted Preview. Local developer opt-in does not require a code."
+      }
+    },
     "schemas": {
       "Id": {
         "type": "string",
@@ -368,6 +459,76 @@
             "items": {
               "$ref": "#/components/schemas/Rule"
             }
+          }
+        }
+      },
+      "FishIdentificationAvailability": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "enabled",
+          "accessCodeRequired"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "const": true
+          },
+          "accessCodeRequired": {
+            "type": "boolean",
+            "const": true
+          }
+        }
+      },
+      "FishIdentification": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "fish"
+        ],
+        "properties": {
+          "fish": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "matches"
+              ],
+              "properties": {
+                "matches": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "$ref": "#/components/schemas/FishMatch"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "FishMatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "commonName",
+          "scientificName",
+          "confidence"
+        ],
+        "properties": {
+          "commonName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scientificName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
           }
         }
       },

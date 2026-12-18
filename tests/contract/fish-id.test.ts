@@ -1,0 +1,272 @@
+import { once } from 'node:events';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { request } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { expect, it, vi } from 'vitest';
+import { createFishIdBudget } from '../../apps/api/fish-id-budget';
+import { createApi } from '../../apps/api/server';
+import { validate, validateError } from '../../packages/contracts';
+
+const providerOrigin = 'https://api-recognition.fishial.ai';
+const photo = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAGUlEQVR4nO3BMQEAAADCoPVP7WENoAAAAG4MIAABt9NlCQAAAABJRU5ErkJggg==',
+  'base64',
+);
+const recognized = {
+  ok: true,
+  queryToken: 'provider-only',
+  objects: [
+    { species: [{ id: 'pike', certainty: 0.94 }, { id: 'pickerel', certainty: 0.32 }] },
+    { species: [{ id: 'pickerel', certainty: 0.8 }] },
+  ],
+  definitions: {
+    pike: { commonName: 'Northern pike', scientificName: 'Esox lucius', imageUrl: 'https://example.com/pike.png' },
+    pickerel: { commonName: 'Chain pickerel', scientificName: 'Esox niger' },
+  },
+};
+
+function provider(recognize: (init?: RequestInit) => Response | Promise<Response>) {
+  return vi.fn<typeof fetch>(async (input, init) => {
+    if (input === providerOrigin + '/v2/auth') {
+      expect(init?.method).toBe('POST');
+      expect(JSON.parse(String(init?.body))).toEqual({ client_id: 'test-id', client_secret: 'test-secret' });
+      return Response.json({ token_type: 'Bearer', access_token: 'test-token' });
+    }
+    expect(input).toBe(providerOrigin + '/v2/recognize');
+    return recognize(init);
+  });
+}
+
+async function withApi(
+  fetcher: typeof fetch,
+  exercise: (url: string) => Promise<void>,
+  configured = true,
+  hostedFishId?: NonNullable<Parameters<typeof createApi>[0]>['hostedFishId'],
+) {
+  const server = createApi({
+    fishial: configured ? { clientId: 'test-id', clientSecret: 'test-secret', fetcher } : { fetcher },
+    hostedFishId,
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  try {
+    await exercise('http://127.0.0.1:' + (server.address() as AddressInfo).port + '/api/v1/fish-identification');
+  } finally {
+    await new Promise<void>(resolve => server.close(() => resolve()));
+  }
+}
+
+function upload(url: string, contentType = 'image/png', body = photo) {
+  return fetch(url, { method: 'POST', body, headers: { 'Content-Type': contentType } });
+}
+
+it('sends the original image to Fishial, reuses auth and returns only validated matches', async () => {
+  const upstream = provider(async init => {
+    expect(init?.method).toBe('POST');
+    const headers = new Headers(init?.headers);
+    expect(headers.get('authorization')).toBe('Bearer test-token');
+    expect(headers.get('content-type')).toBe('image/png');
+    expect(headers.get('fishial-location-lat-lon')).toBeNull();
+    expect(Buffer.from(await new Response(init?.body).arrayBuffer())).toEqual(photo);
+    return Response.json(recognized);
+  });
+  await withApi(upstream, async url => {
+    const responses = await Promise.all([upload(url), upload(url)]);
+    for (const response of responses) {
+      expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toBe('no-store');
+      expect(validate('fishIdentification', await response.json())).toEqual({
+        fish: [
+          { matches: [
+            { commonName: 'Northern pike', scientificName: 'Esox lucius', confidence: 0.94 },
+            { commonName: 'Chain pickerel', scientificName: 'Esox niger', confidence: 0.32 },
+          ] },
+          { matches: [{ commonName: 'Chain pickerel', scientificName: 'Esox niger', confidence: 0.8 }] },
+        ],
+      });
+    }
+  });
+  expect(upstream.mock.calls.filter(([input]) => input === providerOrigin + '/v2/auth')).toHaveLength(1);
+  expect(upstream).toHaveBeenCalledTimes(3);
+});
+
+it('refreshes an expired bearer once and preserves an empty result', async () => {
+  let attempts = 0;
+  const upstream = provider(() => ++attempts === 1
+    ? Response.json({ error: 'auth_token_expired' }, { status: 401 })
+    : Response.json({ ok: true, objects: [], definitions: {} }));
+  await withApi(upstream, async url => {
+    const response = await upload(url);
+    expect(response.status).toBe(200);
+    expect(validate('fishIdentification', await response.json())).toEqual({ fish: [] });
+  });
+  expect(upstream).toHaveBeenCalledTimes(4);
+});
+
+it.each([
+  [415, 'file type rejected'],
+  [422, 'image dimensions too small'],
+  [429, 'upstream busy'],
+  [502, 'invalid upstream response'],
+] as const)('returns a safe %i response for %s', async (status, _case) => {
+  const upstream = provider(() => status === 502
+    ? Response.json({ ...recognized, definitions: {} })
+    : new Response('private provider details', { status }));
+  await withApi(upstream, async url => {
+    const response = await upload(url);
+    expect(response.status).toBe(status);
+    const payload = validateError(await response.json());
+    expect(payload.error).not.toContain('private provider details');
+  });
+  expect(upstream).toHaveBeenCalledTimes(2);
+});
+
+it('reports unavailable credentials without making a provider request', async () => {
+  const upstream = vi.fn<typeof fetch>();
+  await withApi(upstream, async url => {
+    const response = await upload(url);
+    expect(response.status).toBe(503);
+    validateError(await response.json());
+  }, false);
+  expect(upstream).not.toHaveBeenCalled();
+});
+
+it('rejects unsupported media and caps chunked uploads before contacting Fishial', async () => {
+  const upstream = vi.fn<typeof fetch>();
+  await withApi(upstream, async url => {
+    const unsupported = await upload(url, 'image/gif');
+    expect(unsupported.status).toBe(415);
+    validateError(await unsupported.json());
+
+    const oversized = await new Promise<number | undefined>((resolve, reject) => {
+      const client = request(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'image/png', 'Transfer-Encoding': 'chunked' },
+      }, response => {
+        response.resume();
+        resolve(response.statusCode);
+      });
+      client.on('error', reject);
+      client.write(photo);
+      client.end(Buffer.alloc(20_000_000));
+    });
+    expect(oversized).toBe(413);
+  });
+  expect(upstream).not.toHaveBeenCalled();
+});
+
+it('limits concurrent recognition requests and releases the slots when they finish', async () => {
+  let upstreamCount = 0;
+  let allStarted!: () => void;
+  const started = new Promise<void>(resolve => { allStarted = resolve; });
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  const upstream = provider(async () => {
+    if (++upstreamCount === 4) allStarted();
+    await held;
+    return Response.json({ ok: true, objects: [], definitions: {} });
+  });
+  await withApi(upstream, async url => {
+    const pending = Array.from({ length: 4 }, () => upload(url));
+    try {
+      await started;
+      const response = await upload(url);
+      expect(response.status).toBe(429);
+      validateError(await response.json());
+    } finally {
+      release();
+      await Promise.all(pending);
+    }
+    expect((await upload(url)).status).toBe(200);
+  });
+  expect(upstreamCount).toBe(5);
+});
+
+const invite = 'test-only-' + 'x'.repeat(33);
+
+function hostedUpload(url: string, code: string) {
+  return fetch(url, {
+    method: 'POST',
+    body: photo,
+    headers: { Authorization: 'Bearer ' + code, 'Content-Type': 'image/png' },
+  });
+}
+
+it('checks hosted availability without Fishial calls and rejects missing and incorrect invites', async () => {
+  const upstream = provider(() => Response.json(recognized));
+  const reserve = vi.fn(() => true);
+  await withApi(upstream, async url => {
+    const available = await fetch(url + '/availability', { headers: { Origin: 'http://localhost:4174' } });
+    expect(available.status).toBe(200);
+    expect(available.headers.get('access-control-allow-origin')).toBeNull();
+    expect(validate('fishIdentificationAvailability', await available.json())).toEqual({
+      enabled: true,
+      accessCodeRequired: true,
+    });
+    expect((await upload(url)).status).toBe(403);
+    expect((await hostedUpload(url, 'z'.repeat(43))).status).toBe(403);
+    expect((await fetch(url.replace('fish-identification','areas'))).status).toBe(404);
+    expect(reserve).not.toHaveBeenCalled();
+    expect(upstream).not.toHaveBeenCalled();
+
+    const response = await hostedUpload(url, invite);
+    expect(response.status).toBe(200);
+    validate('fishIdentification', await response.json());
+    expect(reserve).toHaveBeenCalledTimes(1);
+  }, true, { accessCode: invite, budget: { hasAttempts: () => true, reserve } });
+});
+
+it('disables hosted recognition when configuration or the attempt allowance is absent', async () => {
+  const upstream = vi.fn<typeof fetch>();
+  const reserve = vi.fn(() => false);
+  await withApi(upstream, async url => {
+    expect((await fetch(url + '/availability')).status).toBe(503);
+    expect((await hostedUpload(url, invite)).status).toBe(429);
+  }, true, { accessCode: invite, budget: { hasAttempts: () => false, reserve } });
+  await withApi(upstream, async url => {
+    expect((await fetch(url + '/availability')).status).toBe(503);
+    expect((await hostedUpload(url, invite)).status).toBe(503);
+  }, true, { accessCode: '', budget: { hasAttempts: () => true, reserve } });
+  expect(reserve).not.toHaveBeenCalled();
+  expect(upstream).not.toHaveBeenCalled();
+});
+
+it('durably reserves each recognition attempt, including the retry after an expired token', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'pnw-fish-id-budget-'));
+  const balance = join(directory, 'remaining-attempts');
+  try {
+    const budget = createFishIdBudget(directory);
+    expect(budget.hasAttempts()).toBe(false);
+    expect(budget.reserve()).toBe(false);
+    await writeFile(balance, '101\n');
+    expect(budget.reserve()).toBe(false);
+    await writeFile(balance, '2\n');
+
+    let attempts = 0;
+    const upstream = provider(() => ++attempts === 1
+      ? Response.json({ error: 'auth_token_expired' }, { status: 401 })
+      : Response.json(recognized));
+    await withApi(upstream, async url => {
+      expect((await hostedUpload(url, invite)).status).toBe(200);
+      expect((await fetch(url + '/availability')).status).toBe(503);
+    }, true, { accessCode: invite, budget });
+
+    expect(attempts).toBe(2);
+    expect(await readFile(balance, 'utf8')).toBe('0\n');
+    expect(createFishIdBudget(directory).reserve()).toBe(false);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+it('never sends an expired-token recognition retry after the last hosted attempt', async () => {
+  const upstream = provider(() => Response.json({ error: 'auth_token_expired' }, { status: 401 }));
+  const reserve = vi.fn().mockReturnValueOnce(true).mockReturnValue(false);
+  await withApi(upstream, async url => {
+    expect((await hostedUpload(url, invite)).status).toBe(429);
+  }, true, { accessCode: invite, budget: { hasAttempts: () => true, reserve } });
+  expect(reserve).toHaveBeenCalledTimes(2);
+  expect(upstream.mock.calls.filter(([url]) => url === providerOrigin + '/v2/recognize')).toHaveLength(1);
+});

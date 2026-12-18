@@ -1,0 +1,32 @@
+import { readFileSync } from 'node:fs';
+import { isAbsolute, join } from 'node:path';
+import { createFishIdBudget } from './fish-id-budget';
+import { createApi } from './server';
+
+const credentialsDirectory = process.env.CREDENTIALS_DIRECTORY;
+const stateDirectory = process.env.STATE_DIRECTORY;
+if (!credentialsDirectory || !isAbsolute(credentialsDirectory) ||
+    !stateDirectory || !isAbsolute(stateDirectory)) {
+  throw new Error('Fish ID requires absolute credential and state directories');
+}
+
+function credential(directory: string, file: string) {
+  try {
+    return readFileSync(join(directory, file), 'utf8').trim();
+  } catch {
+    return '';
+  }
+}
+
+createApi({
+  fishial: {
+    clientId: credential(credentialsDirectory, 'FISHIAL_CLIENT_ID'),
+    clientSecret: credential(credentialsDirectory, 'FISHIAL_CLIENT_SECRET'),
+  },
+  hostedFishId: {
+    accessCode: credential(credentialsDirectory, 'FISHIAL_ACCESS_CODE'),
+    budget: createFishIdBudget(stateDirectory),
+  },
+}).listen(8787, '127.0.0.1', () => {
+  console.log('Hosted Fish ID API listening on loopback');
+});

@@ -1,10 +1,69 @@
-import { createServer } from 'node:http';
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { createServer, type IncomingMessage } from 'node:http';
 import { validate, validateDate, validateError } from '../../packages/contracts';
 import {
   areas, emergencyRules, resolveMapSelection, sourceDocuments, species,
 } from '../../packages/regulations/src';
+import { createFishial, FishIdentificationError, type FishialOptions } from './fishial';
 
 const areaCode = (id: string) => id.replace(/^ma/, '');
+const maxPhotoBytes = 20_000_000;
+const fishIdentificationPath = '/api/v1/fish-identification';
+const invitePattern = /^[A-Za-z0-9_-]{43}$/;
+const hashInvite = (code: string) => createHash('sha256').update(code).digest();
+const jpegSignature = Buffer.from([0xff, 0xd8, 0xff]);
+const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const riffSignature = Buffer.from('RIFF');
+const webpSignature = Buffer.from('WEBP');
+const photoTypes = new Map<string, (photo: Buffer) => boolean>([
+  ['image/jpeg', photo => photo.subarray(0, 3).equals(jpegSignature)],
+  ['image/png', photo => photo.subarray(0, 8).equals(pngSignature)],
+  ['image/webp', photo => photo.subarray(0, 4).equals(riffSignature) && photo.subarray(8, 12).equals(webpSignature)],
+]);
+
+function readPhoto(request: IncomingMessage, disconnected: AbortSignal) {
+  const deadline = AbortSignal.any([disconnected, AbortSignal.timeout(10_000)]);
+  return new Promise<Buffer<ArrayBuffer>>((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let length = 0;
+    function stop() {
+      request.off('data', onData);
+      request.off('end', onEnd);
+      deadline.removeEventListener('abort', onAbort);
+    }
+    function fail(error: FishIdentificationError) {
+      stop();
+      request.pause();
+      chunks.length = 0;
+      reject(error);
+    }
+    function onData(chunk: Buffer) {
+      length += chunk.length;
+      if (length > maxPhotoBytes) {
+        fail(new FishIdentificationError(413, 'Photo is too large'));
+        return;
+      }
+      chunks.push(chunk);
+    }
+    function onEnd() {
+      stop();
+      request.off('error', onError);
+      const photo = Buffer.concat(chunks, length);
+      chunks.length = 0;
+      resolve(photo);
+    }
+    function onAbort() {
+      fail(new FishIdentificationError(408, 'Photo upload timed out'));
+    }
+    function onError() {
+      fail(new FishIdentificationError(400, 'Photo upload was interrupted'));
+    }
+    request.once('error', onError);
+    request.once('end', onEnd);
+    deadline.addEventListener('abort', onAbort, { once: true });
+    request.on('data', onData);
+  });
+}
 
 function queryDate(url: URL) {
   const dates = url.searchParams.getAll('date');
@@ -17,10 +76,29 @@ function queryDate(url: URL) {
 
 // Local HTTP contract target. The bundled publication is historical and has
 // no live emergency feed. Keep provenance but suppress all actionable advice.
-export function createApi() {
-  return createServer((request, response) => {
+export function createApi({
+  fishial: fishialOptions,
+  hostedFishId,
+}: {
+  fishial?: FishialOptions;
+  hostedFishId?: { accessCode: string; budget: { hasAttempts: () => boolean; reserve: () => boolean } };
+} = {}) {
+  const configuredOptions = fishialOptions ?? {
+    clientId: process.env.FISHIAL_CLIENT_ID,
+    clientSecret: process.env.FISHIAL_CLIENT_SECRET,
+  };
+  const fishial = createFishial({
+    ...configuredOptions,
+    reserveAttempt: hostedFishId?.budget.reserve ?? configuredOptions.reserveAttempt,
+  });
+  const inviteDigest = hostedFishId && invitePattern.test(hostedFishId.accessCode)
+    ? hashInvite(hostedFishId.accessCode) : null;
+  const fishIdAvailable = fishial.configured && (!hostedFishId || inviteDigest !== null);
+  const maxPhotoRequests = hostedFishId ? 1 : 4;
+  let activePhotos = 0;
+  return createServer(async (request, response) => {
     const origin = request.headers.origin;
-    if (origin === 'http://127.0.0.1:4174' || origin === 'http://localhost:4174') {
+    if (!hostedFishId && (origin === 'http://127.0.0.1:4174' || origin === 'http://localhost:4174')) {
       response.setHeader('Access-Control-Allow-Origin', origin);
       response.setHeader('Access-Control-Expose-Headers', 'X-PNW-Data');
       response.setHeader('Vary', 'Origin');
@@ -32,8 +110,65 @@ export function createApi() {
     };
     const fail = (status: number, error: string) => send(status, validateError({ error }));
     try {
-      if (request.method !== 'GET') return fail(405, 'GET required');
       const url = new URL(request.url ?? '/', 'http://localhost');
+      if (url.pathname === fishIdentificationPath + '/availability') {
+        if (request.method !== 'GET') {
+          response.setHeader('Allow', 'GET');
+          return fail(405, 'GET required');
+        }
+        if (!hostedFishId || !fishIdAvailable || !hostedFishId.budget.hasAttempts()) {
+          return fail(503, 'Fish identification is unavailable');
+        }
+        return send(200, validate('fishIdentificationAvailability', { enabled: true, accessCodeRequired: true }));
+      }
+      if (url.pathname === fishIdentificationPath) {
+        const failPhoto = (status: number, message: string) => {
+          if (!request.readableEnded) response.setHeader('Connection', 'close');
+          return fail(status, message);
+        };
+        if (request.method !== 'POST') {
+          response.setHeader('Allow', 'POST');
+          return failPhoto(405, 'POST required');
+        }
+        if (!fishIdAvailable) return failPhoto(503, 'Fish identification is unavailable');
+        if (hostedFishId) {
+          const supplied = request.headers.authorization?.match(/^Bearer ([A-Za-z0-9_-]{43})$/i)?.[1];
+          if (!supplied || !inviteDigest || !timingSafeEqual(hashInvite(supplied), inviteDigest)) {
+            return failPhoto(403, 'A valid Fish ID invite code is required');
+          }
+          if (!hostedFishId.budget.hasAttempts()) {
+            return failPhoto(429, 'Fish identification Preview has reached its usage limit');
+          }
+        }
+        if (activePhotos >= maxPhotoRequests) return failPhoto(429, 'Fish identification is busy');
+        const contentType = request.headers['content-type']?.split(';')[0]?.trim().toLowerCase() ?? '';
+        const matchesType = photoTypes.get(contentType);
+        if (!matchesType) return failPhoto(415, 'Choose a JPEG, PNG, or WebP photo');
+        if (Number(request.headers['content-length']) > maxPhotoBytes) {
+          return failPhoto(413, 'Photo is too large');
+        }
+        activePhotos++;
+        const disconnected = new AbortController();
+        const onDisconnect = () => disconnected.abort();
+        response.once('close', onDisconnect);
+        try {
+          const photo = await readPhoto(request, disconnected.signal);
+          if (!photo.length) return failPhoto(400, 'Photo is required');
+          if (!matchesType(photo)) return failPhoto(415, 'Unsupported or unreadable photo');
+          const result = await fishial.recognize(photo, contentType, disconnected.signal);
+          if (!response.destroyed) return send(200, validate('fishIdentification', result));
+        } catch (error) {
+          if (response.destroyed) return;
+          if (error instanceof FishIdentificationError) return failPhoto(error.status, error.message);
+          return failPhoto(502, 'Fish identification is unavailable');
+        } finally {
+          activePhotos--;
+          response.off('close', onDisconnect);
+        }
+        return;
+      }
+      if (hostedFishId) return fail(404, 'Unknown endpoint');
+      if (request.method !== 'GET') return fail(405, 'GET required');
       if (url.pathname === '/api/v1/areas') {
         return send(200, validate('areas', areas.map(area => ({ id: areaCode(area.id), name: area.subtitle }))));
       }

@@ -18,10 +18,27 @@ export default defineConfig(({ command, isPreview }) => {
     define: {
       __API_ORIGIN__: JSON.stringify(origin),
       __STABLE__: JSON.stringify(stable),
+      __FISH_ID_DEV__: JSON.stringify(fishIdDev),
     },
     server: fishIdDev ? {
       proxy: {
-        '^/api/v1/fish-identification(?:\\?|$)': 'http://127.0.0.1:8787',
+        '^/api/v1/fish-identification(?:\\?|$)': {
+          target: 'http://127.0.0.1:8787',
+          configure(proxy) {
+            proxy.on('proxyReq', (upstream, _incoming, downstream) => {
+              // Vite's proxy detects interrupted uploads. Also handle disconnects after upload.
+              const onClose = () => {
+                if (!downstream.writableEnded) upstream.destroy()
+              }
+              if (downstream.destroyed) {
+                onClose()
+                return
+              }
+              downstream.once('close', onClose)
+              upstream.once('close', () => downstream.off('close', onClose))
+            })
+          },
+        },
       },
     } : undefined,
   }

@@ -10,4 +10,4 @@ Use `corepack pnpm preview:dev` and open the local `/preview/` route for the cur
 2. Switch tabs and return. Check that the selection survives. At phone width, expand and collapse a species card in the sheet. Check that the map stays visible. On desktop, collapse and reopen the inspector. The snapshot label stays visible above the map.
 3. With an HTTP provider configured, interrupt a rule request, remove a species row or return stale evidence. During loading, offline operation or failure, confirm no sample opening appears. Check that unavailable statuses are blank and closed species keep their status.
 
-Boundaries are approximate. Fish ID is a manual comparison guide. Catch notes are session-only. The license screen links to WDFW. Reviewers should identify which provider they exercised. Approval of a screen does not establish regulatory accuracy.
+Boundaries are approximate. Fish ID includes a manual comparison guide and [photo identification](../fish-id/UX.md). Catch notes are session-only. The license screen links to WDFW. Reviewers should identify which provider they exercised. Approval of a screen does not establish regulatory accuracy.

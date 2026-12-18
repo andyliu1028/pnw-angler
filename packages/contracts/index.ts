@@ -30,9 +30,10 @@ function schemaForAjv(schema: object) {
 
 const $defs = schemaForAjv(spec.components.schemas);
 const validators = new Map<string, ValidateFunction>();
-for (const { get } of Object.values(spec.paths)) {
-  const schema = get.responses[200].content['application/json'].schema;
-  validators.set(get.operationId, ajv.compile({ $defs, ...schemaForAjv(schema) }));
+for (const path of Object.values(spec.paths)) {
+  const operation = 'post' in path ? path.post : path.get;
+  const schema = operation.responses[200].content['application/json'].schema;
+  validators.set(operation.operationId, ajv.compile({ $defs, ...schemaForAjv(schema) }));
 }
 const errorValidator = ajv.compile<ApiError>(spec.components.schemas.Error);
 
