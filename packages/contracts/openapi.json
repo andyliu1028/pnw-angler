@@ -252,8 +252,8 @@
           {
             "name": "guide",
             "in": "query",
-            "description": "Set to 2 to include optional image metadata.",
-            "schema": { "type": "string", "enum": ["2"] }
+            "description": "Set to 2 to include optional image metadata or 3 to include images, salmon cards, and rockfish profiles.",
+            "schema": { "type": "string", "enum": ["2", "3"] }
           }
         ],
         "security": [
@@ -262,13 +262,16 @@
         ],
         "responses": {
           "200": {
-            "description": "Fish species and identification traits. The version 2 media type is returned when guide=2.",
+            "description": "Fish species and identification traits. The requested guide version determines the media type.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/FishIdGuide" }
               },
               "application/vnd.pnw-angler.fish-id-guide.v2+json": {
                 "schema": { "$ref": "#/components/schemas/FishIdGuideV2" }
+              },
+              "application/vnd.pnw-angler.fish-id-guide.v3+json": {
+                "schema": { "$ref": "#/components/schemas/FishIdGuideV3" }
               }
             }
           },
@@ -630,6 +633,62 @@
                   "pattern": "^https://commons\\.wikimedia\\.org/wiki/File:[^/?#\\s]+$"
                 },
                 "credit": { "type": "string", "pattern": "\\S" }
+              }
+            }
+          }
+        }
+      },
+      "FishIdGuideV3": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["commonName", "scientificName", "traits", "sourceUrl"],
+          "properties": {
+            "commonName": { "type": "string", "pattern": "\\S" },
+            "scientificName": { "type": "string", "pattern": "\\S" },
+            "traits": { "type": "string", "pattern": "\\S" },
+            "sourceUrl": {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https://(?:[a-z0-9-]+\\.)*wdfw\\.wa\\.gov(?:[/?#][^\\s]*)?$"
+            },
+            "image": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["url", "sourceUrl", "credit"],
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "format": "uri",
+                  "pattern": "^https://upload\\.wikimedia\\.org/wikipedia/commons/(?:[^/?#\\s]+/)*[^/?#\\s]+$"
+                },
+                "sourceUrl": {
+                  "type": "string",
+                  "format": "uri",
+                  "pattern": "^https://commons\\.wikimedia\\.org/wiki/File:[^/?#\\s]+$"
+                },
+                "credit": { "type": "string", "pattern": "\\S" }
+              }
+            },
+            "salmonCard": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["assetId", "body", "jaw", "tail"],
+              "properties": {
+                "assetId": { "type": "string", "enum": ["chinook", "coho", "pink", "chum", "sockeye"] },
+                "body": { "type": "string", "pattern": "\\S" },
+                "jaw": { "type": "string", "pattern": "\\S" },
+                "tail": { "type": "string", "pattern": "\\S" }
+              }
+            },
+            "rockfishProfile": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["description"],
+              "properties": {
+                "assetId": { "type": "string", "enum": ["black", "canary", "copper", "quillback", "yelloweye"] },
+                "description": { "type": "string", "pattern": "\\S" }
               }
             }
           }

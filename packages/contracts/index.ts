@@ -12,10 +12,12 @@ export type Status = Schemas['Status'];
 export type Rules = Schemas['Rules'];
 export type ApiError = Schemas['Error'];
 export const fishIdGuideV2MediaType = 'application/vnd.pnw-angler.fish-id-guide.v2+json';
+export const fishIdGuideV3MediaType = 'application/vnd.pnw-angler.fish-id-guide.v3+json';
 export type Payloads = {
   [K in keyof operations]: operations[K]['responses'][200]['content']['application/json'];
 } & {
   fishIdGuideV2: operations['fishIdGuide']['responses'][200]['content'][typeof fishIdGuideV2MediaType];
+  fishIdGuideV3: operations['fishIdGuide']['responses'][200]['content'][typeof fishIdGuideV3MediaType];
 };
 
 const ajv = new Ajv2020({ strict: true, ownProperties: true });
@@ -40,8 +42,11 @@ for (const path of Object.values(spec.paths)) {
     validators.set(operation.operationId, ajv.compile({ $defs, ...schemaForAjv(schema) }));
   }
 }
-const guideV2Schema = spec.paths['/api/v1/fish-identification'].get.responses[200].content[fishIdGuideV2MediaType].schema;
-validators.set('fishIdGuideV2', ajv.compile({ $defs, ...schemaForAjv(guideV2Schema) }));
+const fishIdGuideResponseContent = spec.paths['/api/v1/fish-identification'].get.responses[200].content;
+const versionedFishIdGuideMediaTypes = { fishIdGuideV2: fishIdGuideV2MediaType, fishIdGuideV3: fishIdGuideV3MediaType } as const;
+for (const [key, mediaType] of Object.entries(versionedFishIdGuideMediaTypes)) {
+  validators.set(key, ajv.compile({ $defs, ...schemaForAjv(fishIdGuideResponseContent[mediaType].schema) }));
+}
 const errorValidator = ajv.compile<ApiError>(spec.components.schemas.Error);
 
 export function validate<K extends keyof Payloads>(key: K, data: unknown): Payloads[K] {

@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage } from 'node:http';
-import { fishIdGuideV2MediaType, validate, validateDate, validateError } from '../../packages/contracts';
+import { fishIdGuideV2MediaType, fishIdGuideV3MediaType, validate, validateDate, validateError } from '../../packages/contracts';
 import {
   areas, emergencyRules, resolveMapSelection, sourceDocuments, species,
 } from '../../packages/regulations/src';
@@ -78,13 +78,13 @@ function queryDate(url: URL) {
 }
 
 async function loadFishIdGuide(path: string | undefined) {
-  if (!path) return validate('fishIdGuideV2', bundledFishIdGuide);
+  if (!path) return validate('fishIdGuideV3', bundledFishIdGuide);
   const contents = await readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => {
     if (error.code !== 'ENOENT') throw error;
     return null;
   });
   const guide: unknown = contents === null ? bundledFishIdGuide : JSON.parse(contents);
-  return validate('fishIdGuideV2', guide);
+  return validate('fishIdGuideV3', guide);
 }
 
 // Local HTTP contract target. The bundled publication is historical and has
@@ -184,7 +184,13 @@ export function createApi({
           }
           try {
             const guide = await loadFishIdGuide(hostedFishId?.speciesGuidePath);
-            if (url.searchParams.get('guide') === '2') return send(200, guide, fishIdGuideV2MediaType);
+            const version = url.searchParams.get('guide');
+            if (version === '3') return send(200, guide, fishIdGuideV3MediaType);
+            if (version === '2') {
+              return send(200, guide.map(({ commonName, scientificName, traits, sourceUrl, image }) => (
+                { commonName, scientificName, traits, sourceUrl, image }
+              )), fishIdGuideV2MediaType);
+            }
             return send(200, guide.map(({ commonName, scientificName, traits, sourceUrl }) => (
               { commonName, scientificName, traits, sourceUrl }
             )));

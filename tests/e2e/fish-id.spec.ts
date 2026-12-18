@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
+import wdfwCatalog from '../../apps/api/fish-id-guide.json';
 
 const localPreview = process.env.PREVIEW_API_TEST_URL || 'http://127.0.0.1:4175/preview/';
 const hostedPreview = process.env.PREVIEW_URL || 'http://127.0.0.1:4174/preview/';
@@ -52,7 +53,7 @@ const guide = [
 
 async function mockUploads(page: Page, upload: Parameters<Page['route']>[1]) {
   await page.route(rockfishImage.url, route => route.fulfill({ contentType: png.mimeType, body: png.buffer }));
-  await page.route(/\/api\/v1\/fish-identification(?:\?guide=2)?$/, (route, request) => request.method() === 'GET'
+  await page.route(/\/api\/v1\/fish-identification(?:\?guide=[23])?$/, (route, request) => request.method() === 'GET'
     ? route.fulfill({ json: guide })
     : upload(route, request));
 }
@@ -141,6 +142,34 @@ test('Fish ID previews locally, sends only on request and keeps matches separate
   await expect(moreSpecies).toBeFocused();
   await expect(top.getByRole('heading', { name: 'Black rockfish' })).toBeVisible();
   expect(uploads).toBe(1);
+});
+
+test('WDFW cards show the salmon anatomy views and the primary rockfish chart', async ({ page }) => {
+  await page.route(/\/api\/v1\/fish-identification\?guide=3$/, route => route.fulfill({ json: wdfwCatalog }));
+  await openFishId(page);
+  await page.getByText('WDFW species guide', { exact: true }).click();
+  await page.getByRole('button', { name: 'Salmon', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Salmon' }).getByRole('button', { name: 'Coho Salmon', exact: true }).click();
+  const profile = page.locator('#fish-id-manual-entry');
+  const labels = ['Full body', 'Jaw', 'Tail'];
+  for (const label of labels) {
+    const photo = profile.getByRole('img', { name: 'Coho Salmon ' + label.toLowerCase(), exact: true });
+    await photo.scrollIntoViewIfNeeded();
+    await expect.poll(() => photo.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
+  }
+  await expect(profile.getByText('Marine phase', { exact: true })).toBeVisible();
+  await expect(profile).toContainText(wdfwCatalog.find(entry => entry.commonName === 'Coho Salmon')!.salmonCard!.jaw);
+  await expect(profile.getByRole('link', { name: 'Jaw and tail ID card' })).toHaveAttribute('href', /pacific-salmon-id-card-2024-4\.pdf#page=2$/);
+
+  await page.getByRole('button', { name: 'Rockfish', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Rockfish' }).getByRole('button', { name: 'Copper Rockfish', exact: true }).click();
+  const rockfish = profile.getByRole('img', { name: 'Copper Rockfish', exact: true });
+  await rockfish.scrollIntoViewIfNeeded();
+  await expect.poll(() => rockfish.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
+  await expect(profile).toContainText('rear two-thirds of the lateral line');
+  await expect(profile.getByRole('link', { name: 'WDFW Rockfish ID card' })).toHaveAttribute('href', /rockfish-id-chart-2025\.pdf#page=2$/);
+  await expect(profile).toContainText('Photo by WDFW');
+  await expect(profile.locator('.guide-notice')).toContainText('The accuracy of the reproduction cannot be guaranteed by WDFW.');
 });
 
 test('Fish ID keeps the guide available on empty results and retries provider failures', async ({ page }) => {
