@@ -44,17 +44,11 @@ Verify the install and remove the temporary wrapping key. The installer stores t
 
 ## Update the species guide
 
-Fish ID serves the guide from the VM. Use an array of entries with the four fields in the [bundled guide](../../../apps/api/fish-id-guide.json). Enter the species' common name as `commonName`, its scientific name as `scientificName`, a short identification description as `traits`, and an HTTPS WDFW link as `sourceUrl`. To add a reference image, include an optional `image` object with an `upload.wikimedia.org` HTTPS image `url`, a Wikimedia Commons file `sourceUrl`, and a `credit` naming the creator and license. A salmon profile can use the WDFW marine-phase card by providing a `salmonCard` object with an `assetId` of `chinook`, `coho`, `pink`, `chum`, or `sockeye`, plus the identification notes `body`, `jaw`, and `tail`. A `rockfishProfile` provides a `description` and can select a WDFW chart photo with an `assetId` of `black`, `canary`, `copper`, `quillback`, or `yelloweye`.
+Edit the [species catalog in GitHub](../../../apps/api/fish-id-guide.json) and merge the change to `main`. Preview's build validates the guide and its local photo references, then packages the catalog with the site's existing Phoenix release. Fish ID reads the catalog from the current release on each guide request. Reopen Fish ID to see the update. A guide edit needs no manual VM upload or service restart, and reading it does not spend Fishial credits.
 
-Start with a copy of the bundled guide or the site's current guide. After editing, check the JSON, then install it under a temporary name in the same directory and rename it into place.
+Each entry contains `commonName`, `scientificName`, `traits` and a WDFW `sourceUrl`. Reference images can use an optional `image` object with a Wikimedia Commons image URL, source and credit. A `salmonCard` uses a bundled WDFW photo set and notes for the body, jaw and tail. A `rockfishProfile` contains a description and can reference a bundled WDFW chart photo.
 
-```sh
-python3 -m json.tool species-guide.json >/dev/null &&
-  sudo install -o root -g pnw-fish-id -m 0640 species-guide.json /etc/pnw-fish-id/.species-guide.json.new &&
-  sudo mv /etc/pnw-fish-id/.species-guide.json.new /etc/pnw-fish-id/species-guide.json
-```
-
-Open Fish ID with an invite to check the updated entry. The API reads the file on each guide request, so reopening Fish ID picks up changes without rebuilding the app or restarting the server. An invalid file makes the guide unavailable. Restore the last valid copy or remove the override to use the bundled guide. Reading the guide does not spend Fishial credits.
+Install the current Fish ID service and both catalog HTTP guards before the first catalog-bearing release. The [Caddy routes](routes.caddy) and [private static server](../bootstrap.sh) reject direct requests for `/preview/guide-catalog.json`. For an existing VM, apply the static-server guard to `/usr/local/bin/pnw-private.py` and restart `pnw-private.service`. Install the Caddy guard with the release of this change and validate the edge configuration. Keep the SSH and deployment configuration in place. The API reads the file under `/var/lib/pnw-angler/releases/current` after invite validation. Confirm the direct URL returns 404 and the guide API returns 403 without an invite. Earlier archives without a catalog use the pre-existing VM override or bundled data. Leave the legacy file in place for rollback and make further edits in GitHub.
 
 ## Enable and verify
 

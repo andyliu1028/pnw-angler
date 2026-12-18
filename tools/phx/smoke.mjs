@@ -49,5 +49,7 @@ export async function smoke(sha, request = path => fetch(new URL(path, site), {
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   await smoke(process.argv[2], undefined, readManifest(process.argv[3]));
+  const catalog = await fetch(new URL('preview/guide-catalog.json', site), { redirect: 'error', signal: AbortSignal.timeout(12000) });
+  assert.equal(catalog.status, 404, 'The release catalog must stay behind the Fish ID API');
   console.log('OCI Stable, Preview and route retirement verified');
 }

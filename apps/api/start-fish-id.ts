@@ -26,6 +26,7 @@ createApi({
   hostedFishId: {
     accessCodeVerifier: credential(credentialsDirectory, 'FISHIAL_ACCESS_CODE_VERIFIER'),
     budget: createFishIdBudget(stateDirectory),
+    publishedSpeciesGuidePath: '/var/lib/pnw-angler/releases/current/preview/guide-catalog.json',
     speciesGuidePath: '/etc/pnw-fish-id/species-guide.json',
   },
 }).listen(8787, '127.0.0.1', () => {

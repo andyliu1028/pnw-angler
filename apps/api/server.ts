@@ -77,14 +77,16 @@ function queryDate(url: URL) {
   }
 }
 
-async function loadFishIdGuide(path: string | undefined) {
-  if (!path) return validate('fishIdGuideV3', bundledFishIdGuide);
-  const contents = await readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => {
-    if (error.code !== 'ENOENT') throw error;
-    return null;
-  });
-  const guide: unknown = contents === null ? bundledFishIdGuide : JSON.parse(contents);
-  return validate('fishIdGuideV3', guide);
+async function loadFishIdGuide(...paths: (string | undefined)[]) {
+  for (const path of paths) {
+    if (!path) continue;
+    const contents = await readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT') throw error;
+      return null;
+    });
+    if (contents !== null) return validate('fishIdGuideV3', JSON.parse(contents));
+  }
+  return validate('fishIdGuideV3', bundledFishIdGuide);
 }
 
 // Local HTTP contract target. The bundled publication is historical and has
@@ -97,6 +99,7 @@ export function createApi({
   hostedFishId?: {
     accessCodeVerifier: string;
     budget: { hasAttempts: () => boolean; reserve: () => boolean };
+    publishedSpeciesGuidePath?: string;
     speciesGuidePath?: string;
   };
 } = {}) {
@@ -183,7 +186,7 @@ export function createApi({
             if (!verifyInvite()) return;
           }
           try {
-            const guide = await loadFishIdGuide(hostedFishId?.speciesGuidePath);
+            const guide = await loadFishIdGuide(hostedFishId?.publishedSpeciesGuidePath, hostedFishId?.speciesGuidePath);
             const version = url.searchParams.get('guide');
             if (version === '3') return send(200, guide, fishIdGuideV3MediaType);
             if (version === '2') {

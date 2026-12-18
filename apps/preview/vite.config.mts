@@ -1,4 +1,29 @@
-import { defineConfig } from 'vite'
+import { existsSync } from 'node:fs'
+import { defineConfig, type Plugin } from 'vite'
+import catalog from '../api/fish-id-guide.json'
+import { validate } from '../../packages/contracts'
+
+function fishIdCatalog(): Plugin {
+  return {
+    name: 'fish-id-catalog',
+    apply: 'build',
+    generateBundle() {
+      const entries = validate('fishIdGuideV3', catalog)
+      for (const { salmonCard, rockfishProfile } of entries) {
+        const paths = salmonCard
+          ? ['body', 'jaw', 'tail'].map(part => `salmon/${salmonCard.assetId}-${part}.jpg`)
+          : []
+        if (rockfishProfile?.assetId) paths.push(`rockfish/${rockfishProfile.assetId}.jpg`)
+        for (const path of paths) {
+          if (!existsSync(new URL('./public/guide/' + path, import.meta.url))) {
+            this.error('Missing Fish ID guide photo ' + path)
+          }
+        }
+      }
+      this.emitFile({ type: 'asset', fileName: 'guide-catalog.json', source: JSON.stringify(entries, null, 2) + '\n' })
+    },
+  }
+}
 
 export default defineConfig(({ command, isPreview }) => {
   const channel = process.env.RELEASE_CHANNEL ?? 'preview'
@@ -15,6 +40,7 @@ export default defineConfig(({ command, isPreview }) => {
   }
   return {
     base: stable ? '/' : '/preview/',
+    plugins: stable ? [] : [fishIdCatalog()],
     define: {
       __API_ORIGIN__: JSON.stringify(origin),
       __STABLE__: JSON.stringify(stable),
