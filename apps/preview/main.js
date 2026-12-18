@@ -1,6 +1,7 @@
 import './coast.js'
 import './geo.js'
 import './extra.js'
+import { dialog } from './dialog.js'
 import { clearFishIdAccess, fishIdInviteToken, requestFishIdAccess } from './fish-id-access.js'
 import { areas, areaNames, fish, defaultSpeciesNames, originalSpeciesCount, channel, usingBundledRules, pacificDate, queryDate, unknownTable, loadMap } from './map-data'
 import { isBeachSpecies } from '../../packages/regulations/src/snapshot-species'
@@ -24,7 +25,6 @@ const narrowViewport=matchMedia('(max-width:740px)')
 const nav=$('nav'),viewsButton=$('views-toggle'),viewMenu=$('view-menu')
 let page='Map',a=areas.indexOf('9'),s=0,snap=50,wide=!narrowViewport.matches,rulesOpen=true,expandedRule=null
 const badge=v=>states[v] ? '<span class="badge S'+v+'">'+states[v].toUpperCase()+'</span>' : ''
-const dialog=(title,body,label='Done')=>{$('pop').innerHTML='<div class="line"><b class="eyebrow">PNW ANGLER</b><button aria-label="Close" onclick="this.closest(\'dialog\').close()">×</button></div><h2>'+title+'</h2>'+body+'<button class="primary" onclick="this.closest(\'dialog\').close()">'+label+'</button>';if(!$('pop').open)$('pop').showModal()}
 window.navigate=(p,ar,sp,accessOptions)=>{
   const next=names.includes(p)?p:'Map'
   if(next==='Fish ID'&&!__STABLE__&&!__FISH_ID_DEV__&&!fishIdInviteToken()){
