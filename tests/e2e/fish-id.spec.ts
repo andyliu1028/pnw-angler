@@ -13,12 +13,36 @@ const png = {
 const candidates = {
   fish: [
     { matches: [
-      { commonName: 'Northern pike', scientificName: 'Esox lucius', confidence: 0.94 },
+      { commonName: 'Northern pike', scientificName: 'Esox lucius', confidence: 0.84 },
       { commonName: 'Chain pickerel', scientificName: 'Esox niger', confidence: 0.32 },
     ] },
-    { matches: [{ commonName: '<img src=x>', scientificName: 'Esox masquinongy', confidence: 0.71 }] },
+    { matches: [
+      { commonName: '<img src=x>', scientificName: 'Esox masquinongy', confidence: 0.71 },
+      { commonName: 'Black rockfish', scientificName: 'Sebastes melanops', confidence: 0.94 },
+    ] },
   ],
 };
+
+const guide = [
+  {
+    commonName: 'Black rockfish',
+    scientificName: 'sebastes melanops',
+    traits: 'Rockfish markings from the server',
+    sourceUrl: 'https://wdfw.wa.gov/species-habitats/species/sebastes-melanops',
+  },
+  {
+    commonName: 'Coho salmon',
+    scientificName: 'Oncorhynchus kisutch',
+    traits: 'Salmon markings from the server',
+    sourceUrl: 'https://wdfw.wa.gov/species-habitats/species/oncorhynchus-kisutch',
+  },
+];
+
+async function mockUploads(page: Page, upload: Parameters<Page['route']>[1]) {
+  await page.route(endpoint, (route, request) => request.method() === 'GET'
+    ? route.fulfill({ json: guide })
+    : upload(route, request));
+}
 
 async function openFishId(page: Page) {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -35,7 +59,7 @@ async function openDesktopView(page: Page, name: string) {
 
 test('Fish ID previews locally, sends only on request and keeps matches separate from manual selection', async ({ page }) => {
   let uploads = 0;
-  await page.route(endpoint, async route => {
+  await mockUploads(page, async route => {
     uploads++;
     expect(route.request().method()).toBe('POST');
     expect(route.request().headers()['content-type']).toBe(png.mimeType);
@@ -43,25 +67,37 @@ test('Fish ID previews locally, sends only on request and keeps matches separate
     await route.fulfill({ json: candidates });
   });
   await openFishId(page);
+  const identify = page.getByRole('button', { name: 'Identify fish', exact: true });
+  await expect(identify).toBeDisabled();
+  await expect(page.getByRole('heading', { name: 'Possible matches' })).toHaveCount(0);
+  await expect(page.getByLabel('Species', { exact: true })).toBeHidden();
   await page.getByLabel('Choose photo').setInputFiles(png);
   await expect(page.getByRole('img', { name: 'Selected fish photo' })).toBeVisible();
   await expect(page.getByText(/original photo and any embedded metadata/)).toBeVisible();
   expect(uploads).toBe(0);
-  await page.getByRole('button', { name: 'Identify fish', exact: true }).click();
+  await identify.click();
   const results = page.locator('#fish-id-results');
   await expect(results).toContainText('Northern pike');
+  await expect(results).not.toContainText(/Chinook|Coho|Pink/);
   await expect(results).toContainText('Esox lucius');
   await expect(results).toContainText('94% confidence');
   await expect(results.getByRole('heading', { name: 'Fish 2' })).toBeVisible();
   await expect(results.getByText('<img src=x>')).toBeVisible();
   await expect(results.locator('img')).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Chinook Salmon (King)' })).toBeVisible();
+  const top = page.locator('#fish-id-top-guide');
+  await expect(top.getByRole('heading', { name: 'Black rockfish' })).toBeVisible();
+  await expect(top).toContainText('Rockfish markings from the server');
+  await expect(top.getByRole('link', { name: 'WDFW identification reference' })).toHaveAttribute('href', guide[0].sourceUrl);
+  await page.getByText('WDFW species guide', { exact: true }).click();
+  await page.getByLabel('Species', { exact: true }).selectOption({ label: 'Coho salmon' });
+  await expect(page.locator('#fish-id-manual-entry')).toContainText('Salmon markings from the server');
+  await expect(top.getByRole('heading', { name: 'Black rockfish' })).toBeVisible();
   expect(uploads).toBe(1);
 });
 
 test('Fish ID keeps the guide available on empty results and retries provider failures', async ({ page }) => {
   let uploads = 0;
-  await page.route(endpoint, route => ++uploads === 1
+  await mockUploads(page, route => ++uploads === 1
     ? route.fulfill({ status: 503 })
     : route.fulfill({ json: { fish: [] } }));
   await openFishId(page);
@@ -74,20 +110,21 @@ test('Fish ID keeps the guide available on empty results and retries provider fa
   await expect(page.getByText(/Fish identification is unavailable/)).toBeVisible();
   await identify.click();
   await expect(page.getByText(/No fish detected/)).toBeVisible();
-  await page.getByRole('button', { name: 'Coho', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Coho Salmon (Silver)' })).toBeVisible();
+  await page.getByText('WDFW species guide', { exact: true }).click();
+  await page.getByLabel('Species', { exact: true }).selectOption({ label: 'Coho salmon' });
+  await expect(page.getByRole('heading', { name: 'Coho salmon' })).toBeVisible();
 });
 
 test('Fish ID clears pending work when leaving for Map', async ({ page }) => {
   let release!: () => void;
   const heldResponse = new Promise<void>(resolve => { release = resolve; });
-  await page.route(endpoint, async route => {
+  await mockUploads(page, async route => {
     await heldResponse;
     await route.fulfill({ json: candidates }).catch(() => {});
   });
   await openFishId(page);
   await page.getByLabel('Choose photo').setInputFiles(png);
-  const requested = page.waitForRequest(endpoint);
+  const requested = page.waitForRequest(request => request.url().endsWith('/fish-identification') && request.method() === 'POST');
   await page.getByRole('button', { name: 'Identify fish', exact: true }).click();
   await requested;
   await expect(page.getByText('Identifying fish…')).toBeVisible();
@@ -104,7 +141,7 @@ test('Fish ID cancels an old upload when the photo changes', async ({ page }) =>
   let release!: () => void;
   const heldResponse = new Promise<void>(resolve => { release = resolve; });
   let uploads = 0;
-  await page.route(endpoint, async route => {
+  await mockUploads(page, async route => {
     if (++uploads === 1) {
       await heldResponse;
       await route.fulfill({ json: candidates }).catch(() => {});
@@ -115,7 +152,7 @@ test('Fish ID cancels an old upload when the photo changes', async ({ page }) =>
   await openFishId(page);
   await page.getByLabel('Choose photo').setInputFiles(png);
   const firstPhoto = await page.getByRole('img', { name: 'Selected fish photo' }).getAttribute('src');
-  const requested = page.waitForRequest(endpoint);
+  const requested = page.waitForRequest(request => request.url().endsWith('/fish-identification') && request.method() === 'POST');
   const identify = page.getByRole('button', { name: 'Identify fish', exact: true });
   await identify.click();
   await requested;
@@ -133,86 +170,178 @@ test('Fish ID cancels an old upload when the photo changes', async ({ page }) =>
   expect(uploads).toBe(2);
 });
 
-test('default preview leaves photo recognition disabled and the guide usable', async ({ page }) => {
-  await page.route('https://tile.openstreetmap.org/**', route => route.abort());
-  await page.goto(hostedPreview);
-  await openDesktopView(page, 'Fish ID');
-  await page.getByLabel('Choose photo').setInputFiles(png);
-  await expect(page.getByRole('img', { name: 'Selected fish photo' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Identify fish', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Chinook Salmon (King)' })).toBeVisible();
-});
+const available = { enabled: true, accessCodeRequired: true };
 
-test('hosted Preview asks for an invite code and only sends photos after pressing Identify fish', async ({ page }) => {
-  const invite = '01234';
-  const wrongInvite = 'Pêche +1';
-  const bearerFor = (code: string) => 'Bearer ' + createHash('sha256').update(code).digest('hex');
+function inviteDialog(page: Page) {
+  return page.getByRole('dialog', { name: 'Enter your Fish ID invite code' });
+}
+
+async function enterInvite(page: Page, invite: string) {
+  await inviteDialog(page).getByLabel('Fish ID invite code').fill(invite);
+  await inviteDialog(page).getByRole('button', { name: 'Continue', exact: true }).click();
+}
+
+test('hosted Preview keeps Fish ID closed when unavailable or canceled', async ({ page }) => {
   let uploads = 0;
   await page.route('https://tile.openstreetmap.org/**', route => route.abort());
-  await page.route(endpoint + '/availability', route => route.fulfill({
-    json: { enabled: true, accessCodeRequired: true },
-  }));
-  await page.route(endpoint, route => {
+  await page.route(endpoint + '/availability', route => route.fulfill({ status: 503 }));
+  await mockUploads(page, route => {
     uploads++;
-    const bearer = route.request().headers().authorization;
-    if (uploads === 1) {
-      expect(bearer).toBe(bearerFor(wrongInvite));
-      return route.fulfill({ status: 403 });
-    }
-    expect(bearer).toBe(bearerFor(invite));
     return route.fulfill({ json: candidates });
   });
   await page.goto(hostedPreview);
   await openDesktopView(page, 'Fish ID');
-  await expect(page.getByRole('heading', { name: 'Identify from a photo' })).toBeVisible();
-  await page.getByLabel('Choose photo').setInputFiles(png);
-  const code = page.getByLabel('Fish ID invite code');
-  const identify = page.getByRole('button', { name: 'Identify fish', exact: true });
-  await expect(code).toHaveAttribute('type', 'password');
-  await identify.click();
-  await expect(page.getByText('Enter your Fish ID invite code.')).toBeVisible();
-  expect(uploads).toBe(0);
-
-  await code.fill(wrongInvite);
-  await identify.click();
-  await expect(page.getByText('That Fish ID invite code was not accepted.')).toBeVisible();
-  await expect(code).toBeFocused();
-  await code.fill(invite);
-  await identify.click();
-  await expect(page.getByText('Northern pike')).toBeVisible();
-  expect(uploads).toBe(2);
-  expect(await page.evaluate(value => JSON.stringify([localStorage, sessionStorage]).includes(value), invite)).toBe(false);
-
-  await openDesktopView(page, 'Map');
+  const modal = inviteDialog(page);
+  await expect(modal.getByLabel('Fish ID invite code')).toBeFocused();
+  await modal.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(modal.getByText('Enter your Fish ID invite code.', { exact: true })).toBeVisible();
+  await enterInvite(page, '01234');
+  await expect(modal.getByText('Fish ID is unavailable. Please try again later.')).toBeVisible();
+  await expect(page.locator('#fish-id-input')).toHaveCount(0);
+  await modal.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(modal).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Views', exact: true })).toBeFocused();
   await openDesktopView(page, 'Fish ID');
-  await expect(page.getByRole('heading', { name: 'Identify from a photo' })).toBeVisible();
-  await page.getByLabel('Choose photo').setInputFiles(png);
-  await expect(code).toHaveValue('');
+  await expect(page.locator('#fish-id-entry-code')).toHaveValue('');
+  await page.keyboard.press('Escape');
+  await expect(modal).toBeHidden();
+  await expect(page.locator('#fish-id-input')).toHaveCount(0);
+  expect(uploads).toBe(0);
 });
 
-test('hosted Preview validates a local photo chosen before availability completes', async ({ page }) => {
+test('hosted Preview requires a valid invite before entering Fish ID and submits separate photo authorization', async ({ page }) => {
+  const invite = '01234';
+  const wrongInvite = 'Pêche +1';
+  const bearerFor = (code: string) => 'Bearer ' + createHash('sha256').update(code).digest('hex');
+  let checks = 0;
+  let uploads = 0;
+  await page.route('https://tile.openstreetmap.org/**', route => route.abort());
+  await page.route(endpoint + '/availability', route => {
+    if (route.request().method() === 'POST') {
+      checks++;
+      expect(route.request().postData()).toBeNull();
+      const bearer = route.request().headers().authorization;
+      if (checks === 1) {
+        expect(bearer).toBe(bearerFor(wrongInvite));
+        return route.fulfill({ status: 403 });
+      }
+      expect(bearer).toBe(bearerFor(invite));
+    }
+    return route.fulfill({ json: available });
+  });
+  await mockUploads(page, route => {
+    uploads++;
+    expect(route.request().headers().authorization).toBe(bearerFor(invite));
+    if (uploads === 2) return route.fulfill({ status: 403 });
+    return route.fulfill({ json: candidates });
+  });
+  await page.goto(hostedPreview);
+  await openDesktopView(page, 'Fish ID');
+  const modal = inviteDialog(page);
+  await expect(modal.getByLabel('Fish ID invite code')).toHaveAttribute('type', 'password');
+  await enterInvite(page, wrongInvite);
+  await expect(modal.getByText('That Fish ID invite code was not accepted.')).toBeVisible();
+  await expect(page.locator('#fish-id-input')).toHaveCount(0);
+  await enterInvite(page, invite);
+  await expect(modal).toBeHidden();
+  await expect(page.locator('#fish-id-entry-code')).toHaveValue('');
+  expect(uploads).toBe(0);
+
+  await page.getByLabel('Choose photo').setInputFiles(png);
+  await page.getByLabel('Change photo').setInputFiles(png);
+  await page.getByText('WDFW species guide', { exact: true }).click();
+  await page.getByLabel('Species', { exact: true }).selectOption({ label: 'Coho salmon' });
+  const identify = page.getByRole('button', { name: 'Identify fish', exact: true });
+  await identify.click();
+  await expect(page.getByText('Northern pike')).toBeVisible();
+  await identify.click();
+  await expect(modal).toBeVisible();
+  await expect(page.locator('#fish-id-input')).toHaveCount(0);
+  await expect(modal.getByText(/saved Fish ID invite is no longer valid/)).toBeVisible();
+  expect(uploads).toBe(2);
+  expect(await page.evaluate(token => JSON.stringify([localStorage, sessionStorage]).includes(token), bearerFor(invite).slice(7))).toBe(false);
+});
+
+test('hosted Preview remembers the invite across reload and replaces it after server rejection', async ({ page }) => {
+  let responseStatus = 200;
+  let checks = 0;
+  await page.route('https://tile.openstreetmap.org/**', route => route.abort());
+  await page.route(endpoint + '/availability', route => {
+    if (route.request().method() === 'POST') {
+      checks++;
+      return route.fulfill({ status: responseStatus, json: available });
+    }
+    return route.fulfill({ json: available });
+  });
+  await mockUploads(page, route => route.fulfill({ status: 500 }));
+  await page.goto(hostedPreview);
+  await openDesktopView(page, 'Catch');
+  await page.getByRole('button', { name: 'Fish ID', exact: true }).click();
+  await expect(inviteDialog(page)).toBeVisible();
+  await expect(page.locator('#other h2')).toHaveText('Catch Record');
+  await enterInvite(page, '01234');
+  await expect(page.locator('#fish-id-input')).toBeAttached();
+
+  await page.reload();
+  await openDesktopView(page, 'Fish ID');
+  await expect(page.locator('#fish-id-input')).toBeAttached();
+  expect(checks).toBe(2);
+  expect(await page.evaluate(() => localStorage.getItem('pnw-angler.fish-id-invite'))).toBe(createHash('sha256').update('01234').digest('hex'));
+
+  await openDesktopView(page, 'Map');
+  responseStatus = 503;
+  await openDesktopView(page, 'Fish ID');
+  const savedDialog = page.getByRole('dialog', { name: 'Fish ID access' });
+  await expect(savedDialog.getByRole('status')).toContainText('Fish ID is unavailable');
+  await expect(savedDialog.getByLabel('Fish ID invite code')).toBeHidden();
+
+  responseStatus = 403;
+  await savedDialog.getByRole('button', { name: 'Retry' }).click();
+  await expect(inviteDialog(page).getByText(/saved Fish ID invite is no longer valid/)).toBeVisible();
+  await expect(page.locator('#fish-id-input')).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('pnw-angler.fish-id-invite'))).toBeNull();
+
+  responseStatus = 200;
+  await enterInvite(page, '54321');
+  await expect(page.locator('#fish-id-input')).toBeAttached();
+});
+
+test('Fish ID links to WDFW when the top match has no catalog entry', async ({ page }) => {
+  await mockUploads(page, route => route.fulfill({ json: { fish: candidates.fish.slice(0, 1) } }));
+  await openFishId(page);
+  await page.getByLabel('Choose photo').setInputFiles(png);
+  await page.getByRole('button', { name: 'Identify fish', exact: true }).click();
+  await expect(page.locator('#fish-id-results')).toContainText('Northern pike');
+  const top = page.locator('#fish-id-top-guide');
+  await expect(top).toContainText('No WDFW guide entry is available for this match.');
+  await expect(top.getByRole('link', { name: 'Browse WDFW species' })).toBeVisible();
+});
+
+test('hosted Preview validates a local photo chosen before readiness completes', async ({ page }) => {
   let release!: () => void;
   const heldAvailability = new Promise<void>(resolve => { release = resolve; });
   let uploads = 0;
   await page.route('https://tile.openstreetmap.org/**', route => route.abort());
   await page.route(endpoint + '/availability', async route => {
-    await heldAvailability;
-    await route.fulfill({ json: { enabled: true, accessCodeRequired: true } });
+    if (route.request().method() === 'GET') await heldAvailability;
+    await route.fulfill({ json: available });
   });
-  await page.route(endpoint, route => {
+  await mockUploads(page, route => {
     uploads++;
     return route.fulfill({ json: candidates });
   });
   await page.goto(hostedPreview);
   await openDesktopView(page, 'Fish ID');
+  await enterInvite(page, '01234');
   try {
     await page.getByLabel('Choose photo').setInputFiles({ ...png, name: 'local.gif', mimeType: 'image/gif' });
     await expect(page.getByRole('img', { name: 'Selected fish photo' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Identify fish', exact: true })).toBeDisabled();
   } finally {
     release();
   }
-  await page.getByRole('button', { name: 'Identify fish', exact: true }).click();
   await expect(page.getByText('Choose a readable JPEG, PNG, or WebP photo.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Identify fish', exact: true })).toBeDisabled();
   expect(uploads).toBe(0);
   await expect(page.getByRole('img', { name: 'Selected fish photo' })).toBeVisible();
 });

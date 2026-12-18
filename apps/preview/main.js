@@ -1,6 +1,7 @@
 import './coast.js'
 import './geo.js'
 import './extra.js'
+import { clearFishIdAccess, fishIdInviteToken, requestFishIdAccess } from './fish-id-access.js'
 import { areas, areaNames, fish, defaultSpeciesNames, originalSpeciesCount, channel, usingBundledRules, pacificDate, queryDate, unknownTable, loadMap } from './map-data'
 import { isBeachSpecies } from '../../packages/regulations/src/snapshot-species'
 
@@ -24,7 +25,28 @@ const nav=$('nav'),viewsButton=$('views-toggle'),viewMenu=$('view-menu')
 let page='Map',a=areas.indexOf('9'),s=0,snap=50,wide=!narrowViewport.matches,rulesOpen=true,expandedRule=null
 const badge=v=>states[v] ? '<span class="badge S'+v+'">'+states[v].toUpperCase()+'</span>' : ''
 const dialog=(title,body,label='Done')=>{$('pop').innerHTML='<div class="line"><b class="eyebrow">PNW ANGLER</b><button aria-label="Close" onclick="this.closest(\'dialog\').close()">×</button></div><h2>'+title+'</h2>'+body+'<button class="primary" onclick="this.closest(\'dialog\').close()">'+label+'</button>';if(!$('pop').open)$('pop').showModal()}
-window.navigate=(p,ar,sp)=>{page=names.includes(p)?p:'Map';if(page==='Map')window.ang.leaveFishId();if(areas.includes(String(ar)))a=areas.indexOf(String(ar));if(fish.includes(sp))s=fish.indexOf(sp);if(full.includes(sp))s=full.indexOf(sp);$('pop').close();refresh()}
+window.navigate=(p,ar,sp,accessOptions)=>{
+  const next=names.includes(p)?p:'Map'
+  if(next==='Fish ID'&&!__STABLE__&&!__FISH_ID_DEV__&&!fishIdInviteToken()){
+    requestFishIdAccess(()=>{
+      navigate(next,ar,sp)
+      const heading=$('other')?.querySelector('h2')
+      if(heading){
+        heading.tabIndex=-1
+        heading.focus({preventScroll:true})
+      }
+    },accessOptions)
+    return
+  }
+  if(next!=='Fish ID')clearFishIdAccess()
+  page=next
+  if(page==='Map')window.ang.leaveFishId()
+  if(areas.includes(String(ar)))a=areas.indexOf(String(ar))
+  if(fish.includes(sp))s=fish.indexOf(sp)
+  if(full.includes(sp))s=full.indexOf(sp)
+  $('pop').close()
+  refresh()
+}
 window.choose=(i,j)=>{a=i;s=j;expandedRule=null;if(snap!==50)snap=50;navigate('Map')}
 window.resizeSheet=n=>{snap=n;refresh()}
 

@@ -1,0 +1,80 @@
+[
+  {
+    "commonName": "Chinook Salmon",
+    "scientificName": "Oncorhynchus tshawytscha",
+    "traits": "In the ocean, look for black gums and dark spotting across both halves of the tail.",
+    "sourceUrl": "https://wdfw.wa.gov/sites/default/files/2024-08/pacific-salmon-id-card-2024-4.pdf#page=1"
+  },
+  {
+    "commonName": "Coho Salmon",
+    "scientificName": "Oncorhynchus kisutch",
+    "traits": "In the ocean, look for a pale gum line and tail spots usually limited to the upper half.",
+    "sourceUrl": "https://wdfw.wa.gov/sites/default/files/2024-08/pacific-salmon-id-card-2024-4.pdf#page=1"
+  },
+  {
+    "commonName": "Pink Salmon",
+    "scientificName": "Oncorhynchus gorbuscha",
+    "traits": "In the ocean, look for tiny scales and large oval markings across both halves of the tail.",
+    "sourceUrl": "https://wdfw.wa.gov/sites/default/files/2024-08/pacific-salmon-id-card-2024-4.pdf#page=1"
+  },
+  {
+    "commonName": "Chum Salmon",
+    "scientificName": "Oncorhynchus keta",
+    "traits": "In the ocean, look for pale gums and an unspotted back and tail. Upright bars on the sides can be faint.",
+    "sourceUrl": "https://wdfw.wa.gov/sites/default/files/2024-08/pacific-salmon-id-card-2024-4.pdf#page=1"
+  },
+  {
+    "commonName": "Sockeye Salmon",
+    "scientificName": "Oncorhynchus nerka",
+    "traits": "In the ocean, look for a conspicuous golden eye, pale gums, and an unspotted back and tail.",
+    "sourceUrl": "https://wdfw.wa.gov/sites/default/files/2024-08/pacific-salmon-id-card-2024-4.pdf#page=1"
+  },
+  {
+    "commonName": "Black Rockfish",
+    "scientificName": "Sebastes melanops",
+    "traits": "Look for gray and black mottling and a dark spot near the rear of the spiny dorsal fin.",
+    "sourceUrl": "https://wdfw.wa.gov/species-habitats/species/sebastes-melanops"
+  },
+  {
+    "commonName": "Canary Rockfish",
+    "scientificName": "Sebastes pinniger",
+    "traits": "Look for three slanted orange bands on the head, bright fins, and a smooth underside of the lower jaw.",
+    "sourceUrl": "https://wdfw.wa.gov/species-habitats/species/sebastes-pinniger"
+  },
+  {
+    "commonName": "Yelloweye Rockfish",
+    "scientificName": "Sebastes ruberrimus",
+    "traits": "Adults pair an orange-red body with a golden eye. Young fish often show two white stripes running along their sides.",
+    "sourceUrl": "https://wdfw.wa.gov/species-habitats/species/sebastes-ruberrimus"
+  },
+  {
+    "commonName": "Copper Rockfish",
+    "scientificName": "Sebastes caurinus",
+    "traits": "Body color varies. Look for bands fanning back from the eye and a pale stripe along the rear part of the lateral line.",
+    "sourceUrl": "https://wdfw.wa.gov/species-habitats/species/sebastes-caurinus"
+  },
+  {
+    "commonName": "Quillback Rockfish",
+    "scientificName": "Sebastes maliger",
+    "traits": "Look for pale blotches on a dark body and deep gaps between the spines of the front dorsal fin.",
+    "sourceUrl": "https://wdfw.wa.gov/species-habitats/species/sebastes-maliger"
+  },
+  {
+    "commonName": "Lingcod",
+    "scientificName": "Ophiodon elongatus",
+    "traits": "Look for an elongated, mottled body, a pale lateral line, and a wide mouth with prominent teeth.",
+    "sourceUrl": "https://wdfw.wa.gov/species-habitats/species/ophiodon-elongatus"
+  },
+  {
+    "commonName": "Cabezon",
+    "scientificName": "Scorpaenichthys marmoratus",
+    "traits": "Look for a scaleless body, a fleshy flap between the nostrils, and a branched tuft above each eye.",
+    "sourceUrl": "https://wdfw.wa.gov/species-habitats/species/scorpaenichthys-marmoratus"
+  },
+  {
+    "commonName": "Northern Pike",
+    "scientificName": "Esox lucius",
+    "traits": "Look for a long body, a broad duckbill-shaped mouth, and a dorsal fin near the tail.",
+    "sourceUrl": "https://wdfw.wa.gov/species-habitats/invasive/esox-lucius"
+  }
+]

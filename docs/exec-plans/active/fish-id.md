@@ -30,3 +30,9 @@ On December 17, 2026, local Preview submitted Fishial’s tutorial photo through
 The hosted slice runs on Preview behind an invite code. The user approved this audience and a scoped outbound HTTPS change if needed. Review exact-route proxying, credential delivery from the locked publisher, and an operator-controlled allowance before enabling recognition.
 
 Independent review and local checks verified the standalone Node bundle, exact paths, invite rejection, and a restart-safe attempt allowance. The app delivers a manual comparison guide when the hosted readiness check fails.
+
+The follow-up covers [invite revalidation and the WDFW guide](../../features/fish-id/PRD.md#requirements). Independent planning defined the entry gate and its release order. Separate implementation added the invite check, the guide API and 13 WDFW entries. Independent review found no blocking issues and identified the need to clarify invite retention and public availability in the docs.
+
+The 42 contract tests verify authorization, guide overrides and the provider allowance. The 10 Fish ID browser tests cover the modal, browser reload, code rotation, server-supplied profiles and automatic selection across detections. Both builds and the docs checks passed.
+
+Install the reviewed API bundle on the Phoenix VM before publishing the Preview client. Check the guide and verification routes without sending a photo, and confirm the allowance is unchanged. If the runtime health check fails, restore the previous bundle before publishing the client. If the client rollout fails, roll Preview back before rolling back the API.

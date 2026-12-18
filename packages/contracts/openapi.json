@@ -177,10 +177,10 @@
     "/api/v1/fish-identification/availability": {
       "get": {
         "operationId": "fishIdentificationAvailability",
-        "summary": "Check whether hosted Fish ID accepts invited testers",
+        "summary": "Check hosted Fish ID access and photo recognition availability",
         "responses": {
           "200": {
-            "description": "Fish ID is configured and has a request allowance",
+            "description": "The invite is configured. Enabled indicates whether photo recognition is available.",
             "content": {
               "application/json": {
                 "schema": {
@@ -190,7 +190,7 @@
             }
           },
           "default": {
-            "description": "Fish ID is unavailable",
+            "description": "Hosted invite access is unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -200,9 +200,90 @@
             }
           }
         }
+      },
+      "post": {
+        "operationId": "verifyFishIdInvite",
+        "summary": "Verify an invite for hosted Fish ID",
+        "description": "Checks the invite independently of photo recognition availability. Failed guesses share a cooldown with the guide and photo uploads.",
+        "security": [
+          { "FishIdInvite": [] }
+        ],
+        "responses": {
+          "200": {
+            "description": "Invite accepted. Enabled indicates whether photo recognition is available.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FishIdentificationAvailability"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Invite verification is paused because of repeated incorrect codes",
+            "headers": {
+              "Retry-After": {
+                "schema": { "type": "integer", "minimum": 1 }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "default": {
+            "description": "Verification failed. HTTP 400 rejects an unexpected body, 403 rejects an invalid or missing invite, and 503 indicates that hosted invite access is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/fish-identification": {
+      "get": {
+        "operationId": "fishIdGuide",
+        "summary": "Get the fish species guide",
+        "description": "Reads the server's guide without calling Fishial or spending recognition allowance. Hosted Preview requires a valid invite. Local development can read the bundled guide.",
+        "security": [
+          { "FishIdInvite": [] },
+          {}
+        ],
+        "responses": {
+          "200": {
+            "description": "Fish species and identification traits",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/FishIdGuide" }
+              }
+            }
+          },
+          "429": {
+            "description": "Fish ID is paused because of repeated incorrect invites",
+            "headers": {
+              "Retry-After": {
+                "schema": { "type": "integer", "minimum": 1 }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "default": {
+            "description": "HTTP 403 rejects an invalid or missing invite. HTTP 503 indicates the hosted service or guide is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "operationId": "fishIdentification",
         "summary": "Identify fish in a photo using Fishial",
@@ -471,12 +552,29 @@
         ],
         "properties": {
           "enabled": {
-            "type": "boolean",
-            "const": true
+            "type": "boolean"
           },
           "accessCodeRequired": {
             "type": "boolean",
             "const": true
+          }
+        }
+      },
+      "FishIdGuide": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["commonName", "scientificName", "traits", "sourceUrl"],
+          "properties": {
+            "commonName": { "type": "string", "pattern": "\\S" },
+            "scientificName": { "type": "string", "pattern": "\\S" },
+            "traits": { "type": "string", "pattern": "\\S" },
+            "sourceUrl": {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https://(?:[a-z0-9-]+\\.)*wdfw\\.wa\\.gov(?:[/?#][^\\s]*)?$"
+            }
           }
         }
       },

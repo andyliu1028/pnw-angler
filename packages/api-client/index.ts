@@ -75,7 +75,7 @@ export class FishIdentificationError extends Error {
 
 const fishIdentificationPath = '/api/v1/fish-identification';
 
-async function fishIdentificationResponse<K extends 'fishIdentification' | 'fishIdentificationAvailability'>(
+async function fishIdentificationResponse<K extends 'fishIdentification' | 'fishIdentificationAvailability' | 'verifyFishIdInvite' | 'fishIdGuide'>(
   key: K,
   response: Response,
 ) {
@@ -96,13 +96,45 @@ export async function fishIdentificationAvailability(signal: AbortSignal) {
   return fishIdentificationResponse('fishIdentificationAvailability', response);
 }
 
-export async function identifyFish(photo: Blob, signal: AbortSignal, accessCode?: string) {
+async function fishIdInviteToken(code: string) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+export async function verifyFishIdInviteToken(inviteToken: string, signal: AbortSignal): Promise<void> {
+  const response = await fetch(fishIdentificationPath + '/availability', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + inviteToken },
+    cache: 'no-store',
+    credentials: 'omit',
+    redirect: 'error',
+    signal,
+  });
+  await fishIdentificationResponse('verifyFishIdInvite', response);
+}
+
+export async function verifyFishIdInvite(code: string, signal: AbortSignal) {
+  const inviteToken = await fishIdInviteToken(code);
+  await verifyFishIdInviteToken(inviteToken, signal);
+  return inviteToken;
+}
+
+export async function fetchFishIdGuide(signal: AbortSignal, inviteToken?: string) {
+  const response = await fetch(fishIdentificationPath, {
+    method: 'GET',
+    headers: inviteToken ? { Authorization: 'Bearer ' + inviteToken } : undefined,
+    cache: 'no-store',
+    credentials: 'omit',
+    redirect: 'error',
+    signal,
+  });
+  return fishIdentificationResponse('fishIdGuide', response);
+}
+
+export async function identifyFish(photo: Blob, signal: AbortSignal, invite?: string | { inviteToken: string }) {
   const headers = new Headers({ 'Content-Type': photo.type });
-  if (accessCode) {
-    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(accessCode));
-    const token = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
-    headers.set('Authorization', 'Bearer ' + token);
-  }
+  const token = typeof invite === 'string' ? (invite && await fishIdInviteToken(invite)) : invite?.inviteToken;
+  if (token) headers.set('Authorization', 'Bearer ' + token);
   const response = await fetch(fishIdentificationPath, {
     method: 'POST',
     headers,
