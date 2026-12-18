@@ -19,3 +19,4 @@ The web Preview has a separate bundled Washington marine snapshot based on rules
 - **RULE-003** Separate advisories from legal status.
 - **RULE-004** Honor applicable emergency restrictions before base rules.
 - **RULE-005** Make data freshness visible.
+- **RULE-006** Preview shows a compact status, a color matching the legend, reported season/open interval and brief summary without expanding. Never interpret closure dates as opening dates, invent missing opening dates, or present archived guidance as current. An optional clearly labeled, explicit sample view illustrates the design independently of real regulations.
