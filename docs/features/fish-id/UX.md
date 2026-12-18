@@ -16,4 +16,4 @@ For a live smoke test, send the northern pike photo from the [Fishial V2 tutoria
 
 ## Hosted Preview
 
-Hosted recognition is for invited testers. When the service is ready, Fish ID asks for the invite code before sending the photo. The code stays in the current page session. If the service is down or out of requests, use the manual guide.
+Hosted recognition is for invited testers. When the service is ready, Fish ID asks for the invite code before sending the photo. The code stays in the current page session. The operator shares it privately and can rotate it in the GitHub release environment. If the service is down or out of requests, use the manual guide.

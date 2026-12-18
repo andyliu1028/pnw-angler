@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Install a Fishial credential pair from a trusted pipe on the Phoenix VM."""
+"""Install Fishial credentials and the tester invite from a trusted pipe on the VM."""
 
 import grp
 import json
 import os
 from pathlib import Path
 import re
-import secrets
 import sys
 import tempfile
 
@@ -33,10 +32,15 @@ def install():
         raw = sys.stdin.buffer.read(1025)
         if len(raw) > 1024:
             raise ValueError()
-        pair = json.loads(raw)
-        if not isinstance(pair, dict) or set(pair) != {"clientId", "clientSecret"} or not all(
-            isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", value)
-            for value in pair.values()
+        credentials = json.loads(raw)
+        formats = {
+            "clientId": r"[A-Za-z0-9_-]{1,128}",
+            "clientSecret": r"[A-Za-z0-9_-]{1,128}",
+            "accessCode": r"[A-Za-z0-9_-]{43}",
+        }
+        if not isinstance(credentials, dict) or set(credentials) != set(formats) or not all(
+            isinstance(credentials[name], str) and re.fullmatch(pattern, credentials[name])
+            for name, pattern in formats.items()
         ):
             raise ValueError()
     except (UnicodeError, ValueError):
@@ -52,10 +56,9 @@ def install():
     os.chown(directory, 0, group)
     os.chmod(directory, 0o750)
 
-    write_credential(directory, "FISHIAL_CLIENT_ID", pair["clientId"], group)
-    write_credential(directory, "FISHIAL_CLIENT_SECRET", pair["clientSecret"], group)
-    if not (directory / "FISHIAL_ACCESS_CODE").exists():
-        write_credential(directory, "FISHIAL_ACCESS_CODE", secrets.token_urlsafe(32), group)
+    write_credential(directory, "FISHIAL_CLIENT_ID", credentials["clientId"], group)
+    write_credential(directory, "FISHIAL_CLIENT_SECRET", credentials["clientSecret"], group)
+    write_credential(directory, "FISHIAL_ACCESS_CODE", credentials["accessCode"], group)
     print("Fishial runtime credential files installed")
 
 
