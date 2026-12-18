@@ -160,18 +160,21 @@ export function createApi({
           response.setHeader('Allow', 'GET, POST');
           return failFishRequest(405, 'GET or POST required');
         }
+        if (request.method === 'GET') {
+          if (!hostedFishId || !fishIdAvailable || !hostedFishId.budget.hasAttempts()) {
+            return failFishRequest(503, 'Fish identification is unavailable');
+          }
+          return send(200, validate('fishIdentificationAvailability', { enabled: true, accessCodeRequired: true }));
+        }
         if (!hostedFishId || !inviteVerifier) {
           return failFishRequest(503, 'Fish ID invite access is unavailable');
         }
-        if (request.method === 'POST') {
-          if (request.headers['transfer-encoding'] || Number(request.headers['content-length']) > 0) {
-            return failFishRequest(400, 'Send only the Fish ID invite credential');
-          }
-          if (!verifyInvite()) return;
+        if (request.headers['transfer-encoding'] || Number(request.headers['content-length']) > 0) {
+          return failFishRequest(400, 'Send only the Fish ID invite credential');
         }
-        const operation = request.method === 'POST' ? 'verifyFishIdInvite' : 'fishIdentificationAvailability';
+        if (!verifyInvite()) return;
         const enabled = fishIdAvailable && hostedFishId.budget.hasAttempts();
-        return send(200, validate(operation, { enabled, accessCodeRequired: true }));
+        return send(200, validate('verifyFishIdInvite', { enabled, accessCodeRequired: true }));
       }
       if (url.pathname === fishIdentificationPath) {
         if (request.method === 'GET') {

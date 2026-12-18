@@ -75,7 +75,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Check hosted Fish ID access and photo recognition availability */
+        /** Check whether hosted Fish ID accepts invited testers */
         get: operations["fishIdentificationAvailability"];
         put?: never;
         /**
@@ -175,6 +175,12 @@ export interface components {
             rows: components["schemas"]["Rule"][];
         };
         FishIdentificationAvailability: {
+            /** @constant */
+            enabled: true;
+            /** @constant */
+            accessCodeRequired: true;
+        };
+        FishIdInviteVerification: {
             enabled: boolean;
             /** @constant */
             accessCodeRequired: true;
@@ -371,7 +377,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The invite is configured. Enabled indicates whether photo recognition is available. */
+            /** @description Fish ID is configured and has a request allowance */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -380,7 +386,7 @@ export interface operations {
                     "application/json": components["schemas"]["FishIdentificationAvailability"];
                 };
             };
-            /** @description Hosted invite access is unavailable */
+            /** @description Fish ID is unavailable */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -406,7 +412,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["FishIdentificationAvailability"];
+                    "application/json": components["schemas"]["FishIdInviteVerification"];
                 };
             };
             /** @description Invite verification is paused because of repeated incorrect codes */

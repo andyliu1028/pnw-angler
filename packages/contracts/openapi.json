@@ -177,10 +177,10 @@
     "/api/v1/fish-identification/availability": {
       "get": {
         "operationId": "fishIdentificationAvailability",
-        "summary": "Check hosted Fish ID access and photo recognition availability",
+        "summary": "Check whether hosted Fish ID accepts invited testers",
         "responses": {
           "200": {
-            "description": "The invite is configured. Enabled indicates whether photo recognition is available.",
+            "description": "Fish ID is configured and has a request allowance",
             "content": {
               "application/json": {
                 "schema": {
@@ -190,7 +190,7 @@
             }
           },
           "default": {
-            "description": "Hosted invite access is unavailable",
+            "description": "Fish ID is unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -214,7 +214,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FishIdentificationAvailability"
+                  "$ref": "#/components/schemas/FishIdInviteVerification"
                 }
               }
             }
@@ -552,12 +552,22 @@
         ],
         "properties": {
           "enabled": {
-            "type": "boolean"
+            "type": "boolean",
+            "const": true
           },
           "accessCodeRequired": {
             "type": "boolean",
             "const": true
           }
+        }
+      },
+      "FishIdInviteVerification": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["enabled", "accessCodeRequired"],
+        "properties": {
+          "enabled": { "type": "boolean" },
+          "accessCodeRequired": { "type": "boolean", "const": true }
         }
       },
       "FishIdGuide": {

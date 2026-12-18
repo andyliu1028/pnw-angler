@@ -371,12 +371,7 @@ it('disables hosted recognition when configuration or the attempt allowance is a
   const upstream = vi.fn<typeof fetch>();
   const reserve = vi.fn(() => false);
   await withApi(upstream, async url => {
-    const availability = await fetch(url + '/availability');
-    expect(availability.status).toBe(200);
-    expect(validate('fishIdentificationAvailability', await availability.json())).toEqual({
-      enabled: false,
-      accessCodeRequired: true,
-    });
+    expect((await fetch(url + '/availability')).status).toBe(503);
     const unlock = await verifyInvite(url, invite);
     expect(unlock.status).toBe(200);
     expect(validate('verifyFishIdInvite', await unlock.json())).toEqual({
@@ -394,10 +389,10 @@ it('disables hosted recognition when configuration or the attempt allowance is a
     expect((await hostedUpload(url, invite)).status).toBe(503);
   }, true, { accessCodeVerifier: '', budget: { hasAttempts: () => true, reserve } });
   await withApi(upstream, async url => {
-    const availability = await fetch(url + '/availability');
-    expect(availability.status).toBe(200);
-    expect(validate('fishIdentificationAvailability', await availability.json()).enabled).toBe(false);
-    expect((await verifyInvite(url, invite)).status).toBe(200);
+    expect((await fetch(url + '/availability')).status).toBe(503);
+    const unlock = await verifyInvite(url, invite);
+    expect(unlock.status).toBe(200);
+    expect(validate('verifyFishIdInvite', await unlock.json()).enabled).toBe(false);
     expect((await hostedGuide(url, invite)).status).toBe(200);
     expect((await hostedUpload(url, invite)).status).toBe(503);
   }, false, { accessCodeVerifier: inviteVerifier(invite), budget: { hasAttempts: () => true, reserve } });
@@ -422,9 +417,7 @@ it('durably reserves each recognition attempt, including the retry after an expi
       : Response.json(recognized));
     await withApi(upstream, async url => {
       expect((await hostedUpload(url, invite)).status).toBe(200);
-      const availability = await fetch(url + '/availability');
-      expect(availability.status).toBe(200);
-      expect(validate('fishIdentificationAvailability', await availability.json()).enabled).toBe(false);
+      expect((await fetch(url + '/availability')).status).toBe(503);
     }, true, { accessCodeVerifier: inviteVerifier(invite), budget });
 
     expect(attempts).toBe(2);
