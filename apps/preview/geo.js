@@ -68,17 +68,18 @@ const initialLocationZoom=11
 const maxLocationAccuracy=10000 // Meters at the city-scale default zoom.
 let center,zoom,observer,timer,frame,fitBounds=true
 let locationRequested=false,allowInitialCenter=true,userLocation,redrawVisibleMap,previousArea
-let locationRequestId=0,locationStatus=''
+let locationRequestId=0,locationStatus='',cameraRevision=0
 const cache=new Map()
 const seaMarkTileUrl=getBaseMapLayer('nautical').urlForTile
 
-function cancelInitialCenter() {
+function cancelPendingCenter() {
  allowInitialCenter=false
+ cameraRevision++
 }
 
 function applyInitialLocation(width,height) {
  if(!allowInitialCenter||!userLocation||width<=0||height<=0)return
- cancelInitialCenter()
+ cancelPendingCenter()
  fitBounds=false
  center=userLocation
  zoom=initialLocationZoom
@@ -94,9 +95,10 @@ function requestLocation(recenter=false) {
  if(locationRequested&&!recenter)return
  locationRequested=true
  const requestId=++locationRequestId
+ const requestedAt=cameraRevision
  const fail=(message)=>{
    if(requestId!==locationRequestId)return
-   cancelInitialCenter()
+   cancelPendingCenter()
    if(recenter)showLocationStatus(message)
  }
  if(recenter)showLocationStatus('Finding your location…')
@@ -118,13 +120,13 @@ function requestLocation(recenter=false) {
        return
      }
      userLocation=merc(latitude,longitude)
-     if(recenter){
-       cancelInitialCenter()
+     if(recenter&&cameraRevision===requestedAt){
+       cancelPendingCenter()
        fitBounds=false
        center=userLocation
        zoom=Math.max(zoom,initialLocationZoom)
-       showLocationStatus('')
      }
+     if(recenter)showLocationStatus('')
      redrawVisibleMap?.()
    },error=>fail(error.code===1?'Allow location access in your browser, then try again.':'Could not find your location. Try again.'),{timeout:15000})
  } catch {
@@ -135,7 +137,7 @@ function requestLocation(recenter=false) {
 window.renderGeo=({areas,a,s,states,table,visible,marineBoundaries,boundariesUnavailable})=>{
  observer?.disconnect();clearTimeout(timer);cancelAnimationFrame(frame)
  redrawVisibleMap=undefined
- if(previousArea!==undefined&&a!==previousArea)cancelInitialCenter()
+ if(previousArea!==undefined&&a!==previousArea)cancelPendingCenter()
  previousArea=a
  if(!visible)return
  const el=document.getElementById('geo'), actions=document.getElementById('actions'),warn=document.getElementById('failed')
@@ -327,7 +329,7 @@ window.renderGeo=({areas,a,s,states,table,visible,marineBoundaries,boundariesUna
  }
  const schedule=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(draw)}
  function change(x,y,toX,toY,dz){
-   cancelInitialCenter()
+   cancelPendingCenter()
    fitBounds=false
    const before=scale();zoom=clamp(zoom+dz,minZoom,maxZoom)
    center[0]+=(x-cx)/before-(toX-cx)/scale()
@@ -353,14 +355,14 @@ window.renderGeo=({areas,a,s,states,table,visible,marineBoundaries,boundariesUna
    const target=e.target.closest('g[data-zone]')
    if(target && ['Enter',' '].includes(e.key)){
      e.preventDefault()
-     cancelInitialCenter()
+     cancelPendingCenter()
      window.choose(Number(target.dataset.zone),s)
      document.querySelector(`#geo g[data-zone="${target.dataset.zone}"]`)?.focus()
      return
    }
    const delta={ArrowLeft:[50,0],ArrowRight:[-50,0],ArrowUp:[0,50],ArrowDown:[0,-50]}[e.key]
    if(delta)change(cx,cy,cx+delta[0],cy+delta[1],0)
-   else if(e.key==='Home'){cancelInitialCenter();reset()}
+   else if(e.key==='Home'){cancelPendingCenter();reset()}
    else if(['+','=','-'].includes(e.key))buttons[e.key==='-'?1:0].click()
    else return
    e.preventDefault()
@@ -373,7 +375,7 @@ window.renderGeo=({areas,a,s,states,table,visible,marineBoundaries,boundariesUna
  }
  el.onpointerdown=e=>{
    if(e.button!==0)return
-   cancelInitialCenter()
+   cancelPendingCenter()
    el.setPointerCapture(e.pointerId)
    start=local(e);touches.set(e.pointerId,start)
    zone=touches.size===1?e.target.closest('[data-zone]')?.dataset.zone:undefined

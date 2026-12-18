@@ -35,7 +35,7 @@ Tap an area label or polygon on the map to switch marine areas. The area sheet s
 
 When the browser shares a location within the map's bounds, the map zooms in and marks the location with a blue dot labeled **Your location**. This includes inland locations. If the location is unavailable, too imprecise, or outside the map's bounds, the map starts with all supported marine areas in view.
 
-Select **Show your location** to request a fresh position and center the map on the blue dot at city-level zoom or closer. If the browser cannot provide a usable position, the map explains why and keeps the current view. Press **Home** while the map has keyboard focus to fit all marine areas. If you move the map or select an area before the automatic location request finishes, the dot appears without moving the view.
+Select **Show your location** to request a fresh position and center the map on the blue dot at city-level zoom or closer. If the browser cannot provide a usable position, the map explains why and keeps the current view. Press **Home** while the map has keyboard focus to fit all marine areas. If you move the map or select an area before a location request finishes, the dot appears without moving the view.
 
 Find shellfish in species search or **More Species**. Crab and spot shrimp rules follow the selected marine area. Clam, oyster and mussel details show general public-beach limits and link to the beach lookup and the state's shellfish safety map. Razor clam details link to the confirmed dig schedule.
 

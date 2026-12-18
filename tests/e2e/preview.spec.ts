@@ -176,35 +176,41 @@ test('the map keeps statewide coverage for a location outside its bounds', async
   await expect(page.getByRole('img', { name: 'Your location' })).toHaveCount(0);
 });
 
-test('a delayed location fix cannot undo an explicit map reset', async ({ page }) => {
-  await page.setViewportSize({ width: 1100, height: 850 });
-  await page.addInitScript(coords => {
-    let requests = 0;
-    Object.defineProperty(navigator, 'geolocation', {
-      value: {
-        getCurrentPosition(success: PositionCallback) {
-          document.documentElement.dataset.testLocationRequests = String(++requests);
-          window.addEventListener('deliver-test-location', () => {
-            success({ coords: { ...coords, accuracy: 10 }, timestamp: Date.now() } as GeolocationPosition);
-            document.documentElement.dataset.testLocationDelivered = 'true';
-          }, { once: true });
+for (const mode of ['automatic', 'requested'] as const) {
+  test(`a delayed ${mode} location fix cannot undo a map reset`, async ({ page }) => {
+    await page.setViewportSize({ width: 1100, height: 850 });
+    await page.addInitScript(coords => {
+      let requests = 0;
+      Object.defineProperty(navigator, 'geolocation', {
+        value: {
+          getCurrentPosition(success: PositionCallback) {
+            document.documentElement.dataset.testLocationRequests = String(++requests);
+            window.addEventListener('deliver-test-location', () => {
+              success({ coords: { ...coords, accuracy: 10 }, timestamp: Date.now() } as GeolocationPosition);
+              document.documentElement.dataset.testLocationDelivered = 'true';
+            }, { once: true });
+          },
         },
-      },
-    });
-  }, seattle);
-  await page.goto(url);
-  await expect(page.locator('#data-source')).toContainText('WDFW snapshot');
-  await expect(page.locator('html')).toHaveAttribute('data-test-location-requests', '1');
-  await page.locator('#geo').press('Home');
-  await page.evaluate(() => new Promise<void>(resolve => {
-    window.dispatchEvent(new Event('deliver-test-location'));
-    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-  }));
-  await expect(page.locator('html')).toHaveAttribute('data-test-location-delivered', 'true');
-  await expect(page.getByRole('img', { name: 'Your location' })).toBeInViewport();
-  await expect(page.getByRole('button', { name: 'Marine Area 1', exact: true })).toBeInViewport();
-  await expect.poll(() => mapZoom(page)).toBeLessThan(9);
-});
+      });
+    }, seattle);
+    await page.goto(url);
+    await expect(page.locator('#data-source')).toContainText('WDFW snapshot');
+    await expect(page.locator('html')).toHaveAttribute('data-test-location-requests', '1');
+    if (mode === 'requested') {
+      await page.getByRole('button', { name: 'Show your location' }).click();
+      await expect(page.locator('html')).toHaveAttribute('data-test-location-requests', '2');
+    }
+    await page.locator('#geo').press('Home');
+    await page.evaluate(() => new Promise<void>(resolve => {
+      window.dispatchEvent(new Event('deliver-test-location'));
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    }));
+    await expect(page.locator('html')).toHaveAttribute('data-test-location-delivered', 'true');
+    await expect(page.getByRole('img', { name: 'Your location' })).toBeInViewport();
+    await expect(page.getByRole('button', { name: 'Marine Area 1', exact: true })).toBeInViewport();
+    await expect.poll(() => mapZoom(page)).toBeLessThan(9);
+  });
+}
 
 test('Preview uses runtime WDFW rules and switches areas on the map', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
