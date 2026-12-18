@@ -101,7 +101,7 @@ test('Fish ID previews locally, sends only on request and uses one guide for mat
   await expect(page.getByRole('button', { name: 'More Species…' })).toBeHidden();
   await page.getByLabel('Choose photo').setInputFiles(png);
   await expect(page.getByRole('img', { name: 'Selected fish photo' })).toBeVisible();
-  await expect(page.getByText(/original photo and any embedded metadata/)).toHaveCount(0);
+  await expect(page.getByText(/sends the original photo and any embedded metadata/)).toBeVisible();
   expect(uploads).toBe(0);
   await identify.click();
   const results = page.locator('#fish-id-results');
@@ -536,6 +536,8 @@ for (const [channel, channelUrl] of [['Preview', hostedPreview], ['Stable', stab
     expect(guideRequests).toBe(1);
     expect(imageRequests).toBe(1);
     const identify = page.getByRole('button', { name: 'Identify fish', exact: true });
+    await expect(identify).toHaveAccessibleDescription(/sends the original photo and any embedded metadata/);
+    expect(uploads).toBe(0);
     await identify.click();
     await expect(page.getByText('Northern pike')).toBeVisible();
     await expect(page.locator('#fish-id-results').getByText('Top match', { exact: true })).toHaveCount(2);

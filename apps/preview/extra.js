@@ -433,13 +433,14 @@ window.ang={
 
 function photoControls(){
   return `<label class="upload${canChoosePhoto()?'':' locked'}">${photo?'Change photo':'Choose photo'}<input id="fish-id-input" type="file" ${canChoosePhoto()?'':'disabled'} accept="${photoRecognitionEnabled?imageTypes.join(','):'image/*'}" onchange="ang.upload(this.files[0])"></label>
-${photo?`<div class="photo-preview"><img alt="Selected fish photo" src="${photoUrl}"></div>`:''}`
+${photo?`<div class="photo-preview"><img alt="Selected fish photo" src="${photoUrl}"></div>
+<p id="fish-id-disclosure">Identify fish sends the original photo and any embedded metadata, including location if present, to Fishial.</p>`:''}`
 }
 
 function photoActions(){
   return `${hasPhotoAccess()?'':'<button type="button" onclick="navigate(\'Fish ID\')">Enter invite code</button>'}
 <form onsubmit="event.preventDefault();ang.identifyPhoto()">
-<button id="fish-id-submit" class="on identify" type="submit" aria-describedby="fish-id-status" ${submitDisabled()?'disabled':''}>Identify fish</button>
+<button id="fish-id-submit" class="on identify" type="submit" aria-describedby="fish-id-status fish-id-disclosure" ${submitDisabled()?'disabled':''}>Identify fish</button>
 </form>`
 }
 
