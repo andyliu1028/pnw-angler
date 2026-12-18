@@ -7,7 +7,7 @@ The private PNW Angler data repository is the source for maintained guide and ma
 1. Validate the entire private revision in GitHub Actions. Publish the reviewed commit only after validation succeeds.
 2. Fetch the published commit on Phoenix with the existing read-only deploy key. Read the required files as Git blobs, validate again with the installed validator, and activate the complete revision atomically. Retain the previous validated revision for in-flight requests and recovery.
 3. Serve the rules and geometry over HTTPS as public map data. Serve the WDFW guide and image bytes only after the Fish ID invite check. Keep the existing guide response versions during migration.
-4. Load the current synced rules and geometry in hosted Preview. The browser downloads guide images for the profile being viewed. Updated images and descriptions do not require a web release.
+4. Load each channel’s current synced rules and the marine geometry in both hosted web channels. The browser downloads guide images for the profile being viewed. Updated images and descriptions do not require a web release.
 
 ## Acceptance and recovery
 

@@ -7,6 +7,7 @@ export const site = 'https://pnw-angler.129-146-236-197.sslip.io/';
 export const stable = JSON.parse(readFileSync(new URL('./stable.json', import.meta.url)));
 export const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 export const snapshotPath = 'api/v1/snapshot.json';
+const boundariesPath = 'api/v1/marine-boundaries.json';
 
 export function readManifest(path) {
   return path ? JSON.parse(readFileSync(path, 'utf8')) : stable;
@@ -14,7 +15,7 @@ export function readManifest(path) {
 
 export async function smoke(sha, request = path => fetch(new URL(path, site), {
   signal: AbortSignal.timeout(12000), redirect: 'error',
-}), manifest = stable) {
+}), manifest = stable, { liveMapData = false } = {}) {
   assert.match(sha, /^[a-f0-9]{40}$/);
   assert.ok(Object.hasOwn(manifest, 'index.html'), 'Stable manifest is missing index.html');
   async function read(path, contentType) {
@@ -28,11 +29,19 @@ export async function smoke(sha, request = path => fetch(new URL(path, site), {
     assert.match(path, /^(?:[\w-][\w.-]*\/)*[\w-][\w.-]*$/);
     assert.match(hash, /^[a-f0-9]{64}$/);
     const snapshot = path === snapshotPath;
-    const bytes = await read(path === 'index.html' ? '/' : '/' + path, snapshot ? /^application\/json\b/i : undefined);
-    assert.equal(digest(bytes), hash, path);
+    const boundaries = path === boundariesPath;
+    const mapData = snapshot || boundaries;
+    const bytes = await read(path === 'index.html' ? '/' : '/' + path, mapData ? /^application\/json\b/i : undefined);
+    if (!liveMapData || !mapData) assert.equal(digest(bytes), hash, path);
     if (snapshot) {
-      ({ date: snapshotDate } = JSON.parse(bytes.toString()));
+      const data = JSON.parse(bytes.toString());
+      ({ date: snapshotDate } = data);
       assert.match(snapshotDate, /^\d{4}-\d{2}-\d{2}$/);
+      assert.ok(data.areas?.length && data.species?.length && data.rules?.length, 'Missing Stable rule data');
+    }
+    if (boundaries) {
+      const data = JSON.parse(bytes.toString());
+      assert.ok(data.bounds?.length === 4 && Object.keys(data.areas ?? {}).length, 'Missing marine boundaries');
     }
   }
   for (const path of ['/release.txt', '/preview/release.txt']) {
@@ -48,6 +57,6 @@ export async function smoke(sha, request = path => fetch(new URL(path, site), {
   return { snapshotDate };
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  await smoke(process.argv[2], undefined, readManifest(process.argv[3]));
+  await smoke(process.argv[2], undefined, readManifest(process.argv[3]), { liveMapData: true });
   console.log('OCI Stable, Preview and route retirement verified');
 }
