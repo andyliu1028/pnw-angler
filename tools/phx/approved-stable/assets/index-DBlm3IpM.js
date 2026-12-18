@@ -81,6 +81,7 @@ ${_("catch-length-toggle","Catch length",le,T)}
 .extra .fish-match h4{margin:0}.extra .fish-match ol{margin:8px 0 0;padding-inline-start:20px}.extra .fish-match li+li{margin-top:6px}
 .extra .guide-image img[hidden]{display:none}
 .extra .fish-match-choice{display:grid;gap:3px;width:100%;min-height:44px;margin:0;background:white;color:#101c31;text-align:start;overflow-wrap:anywhere}
+.extra .fish-match-best{border-color:#bb873f;background:#fffaf0}
 .extra .fish-match-choice:hover{border-color:#087872}
 .extra .fish-match-choice[aria-pressed="true"]{border-color:#087872;background:#e8f9f6}
 .extra .fish-match-choice:focus-visible{outline:2px solid #087872;outline-offset:2px}
