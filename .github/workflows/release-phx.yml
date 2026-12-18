@@ -47,31 +47,55 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Check out the exact Preview source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ inputs.source_sha }}
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
-      - name: Validate and package static web release
-        working-directory: apps/web-demo
+      - name: Build and test Preview
         run: |
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
-          npm ci --ignore-scripts --workspaces=false --no-audit --no-fund
-          npm run lint
-          npm run typecheck
-          npm test
-          npm run build
-          echo "$SOURCE_SHA" >dist/release.txt
-          tar -C dist -cf "$RUNNER_TEMP/site.tar" .
-      - name: Browser smoke test on the runner
+          corepack pnpm install --filter pnw-angler --frozen-lockfile --ignore-scripts
+          corepack pnpm api:check
+          corepack pnpm preview:build
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: preview-${{ inputs.source_sha }}
+          path: apps/preview/dist/
+          if-no-files-found: error
+          retention-days: 1
+  assemble:
+    needs: build
+    permissions:
+      contents: read
+    env:
+      SOURCE_SHA: ${{ inputs.source_sha }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/phx
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: preview-${{ inputs.source_sha }}
+          path: ${{ runner.temp }}/site/preview
+      - name: Assemble approved Stable and test both channels
         run: |
-          python3 -m http.server 18443 --bind 127.0.0.1 --directory apps/web-demo/dist >/dev/null 2>&1 &
+          node tools/phx/assemble.mjs "$RUNNER_TEMP/site"
+          python3 -m http.server 18443 --bind 127.0.0.1 --directory "$RUNNER_TEMP/site" >/dev/null 2>&1 &
           server=$!
           trap 'kill "$server"' EXIT
           curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:18443/ >/dev/null
           node tools/phx/browser.mjs
+          tar -C "$RUNNER_TEMP/site" -cf "$RUNNER_TEMP/site.tar" .
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: web-${{ inputs.source_sha }}
@@ -79,7 +103,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
   deploy:
-    needs: build
+    needs: assemble
     concurrency: private-phx
     permissions:
       contents: read
