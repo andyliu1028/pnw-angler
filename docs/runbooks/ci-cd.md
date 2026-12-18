@@ -2,7 +2,7 @@
 
 ## Before review
 
-[Stable](https://pnw-angler.129-146-236-197.sslip.io/) serves the approved root. [Preview](https://pnw-angler.129-146-236-197.sslip.io/preview/) tracks main. Both ship in one atomic archive. Expo runs separately for local development. The first migration requires the edge change below. Until verified, use local Preview.
+[Stable](https://pnw-angler.129-146-236-197.sslip.io/) serves the approved root. [Preview](https://pnw-angler.129-146-236-197.sslip.io/preview/) tracks main. Both ship in one atomic archive. Expo runs separately for local development. Stable serves the approved app and its dated rules API at `/api/v1/snapshot.json`. A publisher release changes Preview and keeps the approved Stable directory pinned.
 
 ## Edge cutover
 
@@ -26,7 +26,7 @@ Check changed screens at phone width. Exercise map selection, zoom, assets and t
 ## Release path
 
 1. On the deployed main revision, `.github/workflows/release-phx.yml` dispatches when `PHX_RELEASE_ENABLED=true`. The locked `phx-publisher` branch verifies the requested SHA equals current main. A successful dispatch alone does not mean the app is live.
-2. The locked publisher runs standalone npm ci and npm run build in apps/web-demo without deployment secrets. With SOURCE_SHA set, the build verifies the approved Stable file hashes, installs frozen root dependencies and adds Preview under dist/preview. The root release.txt identifies the combined package. Stable changes require explicit approval of a new manifest in tools/phx/stable.json, review of the locked browser assertions and a tested rollback. Never refresh hashes to silence a failure.
+2. The locked publisher assembles the approved Stable directory and a separate Preview build. It verifies hashes for the entire Stable directory, including the API response. A Stable promotion requires explicit approval of the candidate manifest, independent review and a tested rollback. For a local candidate, run `SOURCE_SHA=$(git rev-parse HEAD) node tools/phx/package.mjs --candidate <empty-directory>` after the frozen root install. Check the candidate root, API response and Preview, then update the protected publisher with the approved files and manifest. The public root and Preview revision files identify the archive. The date in the snapshot response identifies the reviewed rule data.
 3. Only the restricted publish job uses `oci-pnw-angler`. Preserve its exact branch restriction and admin-enforced lock. Keep OCI signing and SSH keys in environment secrets. Never run application scripts with deployment credentials. Do not activate the old OIDC trust, restore administrator keys or loosen the environment for retries.
 4. The publisher opens temporary Bastion access, checks the pinned host key, rejects anonymous SSH and verifies the release through VM loopback. The public HTTPS edge is separate. No personal login or per-release approval is needed.
 
@@ -42,7 +42,7 @@ $served = (Invoke-RestMethod "$site/release.txt").Trim()
 if ($served -ne $expected) { throw "Expected $expected but saw $served" }
 ```
 
-Open the site without cookies. Confirm certificate trust, JS, CSS, visible boundaries, map tiles, zoom and area selection. The site is intentionally public. Keep personal data, credentials and private fixtures out of all assets. SSH must remain restricted to Bastion.
+Open the site without cookies. Confirm HTTPS, both channels, the rules API and its content type, the visible snapshot date, map boundaries and area selection. The site is intentionally public. Keep personal data, credentials and private fixtures out of all assets. SSH must remain restricted to Bastion.
 
 ## Operations and recovery
 

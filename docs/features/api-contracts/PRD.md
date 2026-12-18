@@ -4,13 +4,15 @@
 
 Anglers need to know when results are simulated or unavailable. Developers need to switch from sample responses to HTTP without rewriting the UI or accidentally showing a sample opening after a failed request.
 
+Stable reads the published WDFW snapshot over HTTPS. The rules and their date travel together. If the request fails, the map still opens and reports that regulations are unavailable. Preview can use the bundled snapshot for development.
+
 ## Acceptance criteria
 
 - **API-001** Define the four v1 reads in one OpenAPI document. Reject schema errors, stale generated types and incompatible changes to an existing contract before release.
 - **API-002** Validate deterministic fixtures and HTTP responses against the same success and error schemas. Malformed responses fail visibly.
 - **API-003** Display map statuses and alerts through one client. Preserve area and species selection. Open directly to the map without a modal, cached badge or preset toolbar. Keep synthetic decisions in tests.
 - **API-004** Require current, consistent evidence. Apply restrictive emergency orders before displaying an opening. Missing, stale, conflicting or unverified evidence and failed requests must never grant permission or select a sample fallback.
-- **API-005** Reject a Stable build without a real HTTPS API configuration. Keep demo data out of production rule responses.
+- **API-005** Reject a Stable build without HTTPS API configuration. Keep test and Preview fixtures out of the Stable bundle.
 
 ## Limits
 

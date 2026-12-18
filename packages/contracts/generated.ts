@@ -68,6 +68,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/snapshot.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the dated WDFW Puget Sound regulations snapshot
+         * @description The response represents the stated Pacific calendar date. It carries no live or emergency freshness guarantee.
+         */
+        get: operations["snapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -99,6 +119,8 @@ export interface components {
             sourceUrl: string | null;
             limit: string | null;
         };
+        /** Format: date-time */
+        WdfwSyncTime: string;
         Rules: {
             areaId: components["schemas"]["Id"];
             queryDate: components["schemas"]["Date"];
@@ -118,6 +140,23 @@ export interface components {
         Alerts: components["schemas"]["Alert"][];
         /** Format: date */
         Date: string;
+        SnapshotRule: {
+            areaId: components["schemas"]["Id"];
+            speciesId: components["schemas"]["Id"];
+            status: components["schemas"]["Status"];
+            season: string;
+            detail: string;
+            /** Format: uri */
+            sourceUrl: string;
+            limit?: string;
+        };
+        RegulationsSnapshot: {
+            /** @description Pacific calendar date represented by this published snapshot. */
+            date: components["schemas"]["Date"];
+            areas: components["schemas"]["Areas"];
+            species: components["schemas"]["SpeciesList"];
+            rules: components["schemas"]["SnapshotRule"][];
+        };
     };
     responses: never;
     parameters: never;
@@ -239,6 +278,8 @@ export interface operations {
             200: {
                 headers: {
                     "X-PNW-Data": components["headers"]["DataSource"];
+                    /** @description Last successful WDFW sync for the rules snapshot. Include only on live responses when the sync time is known. */
+                    "X-PNW-WDFW-Synced-At"?: components["schemas"]["WdfwSyncTime"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -253,6 +294,33 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"];
                 };
+            };
+        };
+    };
+    snapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dated, source-backed Puget Sound regulations snapshot */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegulationsSnapshot"];
+                };
+            };
+            /** @description Snapshot unavailable */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

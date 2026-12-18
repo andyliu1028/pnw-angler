@@ -19,7 +19,7 @@ corepack pnpm preview:dev
 
 For the mobile experience run `corepack pnpm --filter @pnw-angler/mobile web` or `corepack pnpm mobile`.
 
-For the contract-driven map, run `corepack pnpm preview:dev` and open [local Preview](http://localhost:4174/preview/). See [API development](docs/engineering/development-workflow.md#api-development) to switch from samples to the local HTTP provider and run contract tests. Preview uses HTTP and shows unknown when data is unavailable.
+For the contract-driven map, run `corepack pnpm preview:dev` and open [local Preview](http://localhost:4174/preview/). See [API development](docs/engineering/development-workflow.md#api-development) to switch from the bundled WDFW snapshot to the local HTTP provider and run contract tests. Preview labels the bundled rules with their WDFW snapshot date.
 
 ## Contribute
 

@@ -14,6 +14,12 @@ The first reviewed regulation slice now exists in `@pnw-angler/regulations`. It 
 
 Still not implemented: full pamphlet ingestion, freshwater fixtures, live emergency-rule fetching, backend API storage, mobile delta sync, official boundary geometry import, and species images.
 
+## Puget Sound web Preview snapshot
+
+The bundled records in `packages/regulations/src/puget-sound-snapshot.ts` cover the eight marine areas from Area 7 through Area 13 as of December 17, 2026. Use the [Puget Sound salmon rule](https://app.leg.wa.gov/wac/default.aspx?cite=220-313-060) and [salmon size rule](https://app.leg.wa.gov/wac/default.aspx?cite=220-313-010) for salmon. Use [WDFW's crab seasons](https://wdfw.wa.gov/fishing/shellfishing-regulations/crab) and [winter crab order](https://lawfilesext.leg.wa.gov/law/wsr/2026/21/26-21-018.htm) for crab. Use the [permanent shrimp rule](https://app.leg.wa.gov/wac/default.aspx?cite=220-330-070) and [WDFW's shrimp seasons](https://wdfw.wa.gov/fishing/shellfishing-regulations/shrimp/areas) for spot shrimp. Check the [emergency rule list](https://wdfw.wa.gov/fishing/regulations/emergency-rules) when reviewing the snapshot.
+
+Preview simplifies polygons from the [WDFW Marine Area Code layer](https://geodataservices.wdfw.wa.gov/arcgis/rest/services/FP_Projects/Recreational_Marine_Area/MapServer/2). Check pointer and keyboard selection of the new areas, a pier-only salmon exception, the Area 12 crab split and the Area 13 retention limits. Verify the snapshot stays out of the Stable bundle.
+
 ## Proposed design
 
 Use the design in `docs/architecture/regulations-data-store.md`: canonical PostgreSQL/PostGIS-oriented entities, TypeScript schema types first, source-document/source-location traceability, normalized waterbodies/areas/species/rules, versioned marine and freshwater boundaries, emergency-rule overrides, future-ready licensing/CRC/advisory/shellfish/protected-species fields, deterministic read models for app queries, map-selection Today responses, and server-managed sync manifests/deltas for mobile local cache updates.

@@ -152,6 +152,12 @@
             "headers": {
               "X-PNW-Data": {
                 "$ref": "#/components/headers/DataSource"
+              },
+              "X-PNW-WDFW-Synced-At": {
+                "description": "Last successful WDFW sync for the rules snapshot. Include only on live responses when the sync time is known.",
+                "schema": {
+                  "$ref": "#/components/schemas/WdfwSyncTime"
+                }
               }
             }
           },
@@ -164,6 +170,29 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/snapshot.json": {
+      "get": {
+        "operationId": "snapshot",
+        "summary": "Read the dated WDFW Puget Sound regulations snapshot",
+        "description": "The response represents the stated Pacific calendar date. It carries no live or emergency freshness guarantee.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Dated, source-backed Puget Sound regulations snapshot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegulationsSnapshot"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Snapshot unavailable"
           }
         }
       }
@@ -292,6 +321,10 @@
           }
         }
       },
+      "WdfwSyncTime": {
+        "type": "string",
+        "format": "date-time"
+      },
       "Rules": {
         "type": "object",
         "additionalProperties": false,
@@ -372,6 +405,74 @@
       "Date": {
         "type": "string",
         "format": "date"
+      },
+      "SnapshotRule": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "areaId",
+          "speciesId",
+          "status",
+          "season",
+          "detail",
+          "sourceUrl"
+        ],
+        "properties": {
+          "areaId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "speciesId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "season": {
+            "type": "string",
+            "minLength": 1
+          },
+          "detail": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sourceUrl": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https://[^/?#\\s]+"
+          },
+          "limit": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "RegulationsSnapshot": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "date",
+          "areas",
+          "species",
+          "rules"
+        ],
+        "properties": {
+          "date": {
+            "$ref": "#/components/schemas/Date",
+            "description": "Pacific calendar date represented by this published snapshot."
+          },
+          "areas": {
+            "$ref": "#/components/schemas/Areas"
+          },
+          "species": {
+            "$ref": "#/components/schemas/SpeciesList"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SnapshotRule"
+            }
+          }
+        }
       }
     },
     "headers": {

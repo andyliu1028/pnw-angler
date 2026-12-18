@@ -1,5 +1,5 @@
 import {
-  validate, validateDate, validateError, validateId,
+  parseWdfwSyncTime, validate, validateDate, validateError, validateId,
   type Alert, type Payloads, type Rules, type Status,
 } from '../contracts/index';
 
@@ -17,7 +17,7 @@ export function createClient(
     throw new Error('Invalid API origin');
   }
 
-  async function get<K extends keyof Payloads>(key: K, path: string): Promise<Payloads[K]> {
+  async function get<K extends keyof Payloads>(key: K, path: string) {
     const response = await fetcher(origin.origin + '/api/v1/' + path);
     if (response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json') {
       throw new Error('Expected a JSON API response');
@@ -28,31 +28,44 @@ export function createClient(
       // Do not pass arbitrary server-supplied text to HTML or logs.
       throw new Error(`API request failed (HTTP ${response.status})`);
     }
-    if (channel === 'production' && response.headers.get('X-PNW-Data') !== 'live') {
+    const live = response.headers.get('X-PNW-Data') === 'live';
+    if (channel === 'production' && !live) {
       throw new Error('Production requires a live API response');
     }
-    return validate(key, body);
+    return { body: validate(key, body), live, headers: response.headers };
+  }
+
+  async function regulationsSnapshot(areaId: string, date: string) {
+    const id = encodeURIComponent(validateId(areaId));
+    const { body: rules, live, headers } = await get('regulations', `areas/${id}/regulations?date=${validateDate(date)}`);
+    if (rules.areaId !== areaId || rules.queryDate !== date) {
+      throw new Error('Mismatched regulation area or date');
+    }
+    const sample = /^(mock|demo|reference)(?:[-_]|$)/i.test(rules.datasetVersion);
+    if (channel === 'production' && sample) {
+      throw new Error('Production requires a live dataset');
+    }
+    const syncedAt = live && !sample ? parseWdfwSyncTime(headers.get('X-PNW-WDFW-Synced-At')) : null;
+    return { rules, syncedAt };
   }
 
   return {
-    areas: () => get('areas', 'areas'),
-    species: () => get('species', 'species'),
+    async areas() {
+      return (await get('areas', 'areas')).body;
+    },
+    async species() {
+      return (await get('species', 'species')).body;
+    },
     async alerts(date: string) {
-      return get('alerts', 'alerts?date=' + validateDate(date));
+      return (await get('alerts', 'alerts?date=' + validateDate(date))).body;
     },
     async regulations(areaId: string, date: string) {
-      const id = encodeURIComponent(validateId(areaId));
-      const rules = await get('regulations', `areas/${id}/regulations?date=${validateDate(date)}`);
-      if (rules.areaId !== areaId || rules.queryDate !== date) {
-        throw new Error('Mismatched regulation area or date');
-      }
-      if (channel === 'production' && /^(mock|demo|reference)(?:[-_]|$)/i.test(rules.datasetVersion)) {
-        throw new Error('Production requires a live dataset');
-      }
-      return rules;
+      return (await regulationsSnapshot(areaId, date)).rules;
     },
+    regulationsSnapshot,
   };
 }
+
 
 // Lower ranks are stricter. A client cannot safely infer a reopening from a
 // summary alert. The provider must reconcile it with the underlying rules.

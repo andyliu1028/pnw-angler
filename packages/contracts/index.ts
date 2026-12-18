@@ -16,7 +16,7 @@ export type Payloads = {
 };
 
 const ajv = new Ajv2020({ strict: true, ownProperties: true });
-addFormats(ajv, ['date', 'uri']);
+addFormats(ajv, ['date', 'date-time', 'uri']);
 
 // Only move the schema namespace. OpenAPI operation objects are not JSON Schema
 // keywords, so compiling the entire document as a schema would defeat strict mode.
@@ -52,6 +52,13 @@ export function validateError(data: unknown): ApiError {
 
 const checkId = ajv.compile<string>(spec.components.schemas.Id);
 const checkDate = ajv.compile<string>(spec.components.schemas.Date);
+const checkWdfwSyncTime = ajv.compile<string>(spec.components.schemas.WdfwSyncTime);
+
+export function parseWdfwSyncTime(value: unknown): number | null {
+  if (!checkWdfwSyncTime(value)) return null;
+  const time = Date.parse(value);
+  return Number.isFinite(time) ? time : null;
+}
 
 export function validateId(value: unknown): string {
   if (!checkId(value)) throw new Error('Invalid identifier');

@@ -23,6 +23,12 @@ flowchart TD
 2. Tap an area label or polygon. In the area sheet, choose a species and read the result for the displayed date. Check the area definition graphic and source action where available.
 3. Tap outside the sheet. Confirm the prior viewport remains. Try [Search](../area-search/UX.md) if touch selection is difficult.
 
+## Web Preview
+
+Tap an area label or polygon on the map to switch marine areas. The area sheet stays focused on the selected area. Select a species card to expand its rule details in place. Select it again to collapse the details. Search filters species.
+
+The page shows **WDFW snapshot** and its date above the map when Preview uses the bundled rules. The snapshot covers Marine Areas 7, 8-1, 8-2, 9, 10, 11, 12 and 13. Expanded species cards show supplied season details, limits and pier or subarea exceptions. When the provider reports a WDFW sync time for all displayed areas, the page shows **Synced on** with that time in Pacific time. The map legend lists only rule statuses. Species without a result have no status badge. The rule sheet and detail omit coverage summaries and timestamps.
+
 ## States to review
 
 Keep the selected code visible over busy tiles. Treat a missing tile as a map problem, never as an area without rules. The target design should offer a text lookup and a warning when tiles fail. Test failed tiles and pinch gestures on devices before accepting native support.

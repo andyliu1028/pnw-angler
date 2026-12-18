@@ -13,17 +13,15 @@ function build(origin) {
   });
 }
 try {
-  for (const origin of ['', 'http://example.invalid']) {
-    const result = build(origin);
-    assert.notEqual(result.status, 0, 'Stable accepted an absent or insecure API');
-    assert.match(result.stderr, /Stable requires|Expected an API origin/);
-  }
-  const result = build('https://api.example.invalid');
+  const insecure = build('http://example.invalid');
+  assert.notEqual(insecure.status, 0, 'Stable accepted an insecure API override');
+  assert.match(insecure.stderr, /Expected an API origin/);
+  const result = build('');
   assert.equal(result.status, 0, result.stderr);
   assert.ok(readFileSync(join(out, 'index.html'), 'utf8').includes('/assets/'));
   for (const file of readdirSync(out, { recursive: true, withFileTypes: true })) {
-    assert.notEqual(file.name, 'fixtures');
-    if (file.isFile()) assert.doesNotMatch(readFileSync(join(file.parentPath, file.name), 'utf8'), /demo-preview-v1/);
+    assert.doesNotMatch(file.name, /^(fixtures|puget-sound|snapshot)(?:[-.]|$)/);
+    if (file.isFile()) assert.doesNotMatch(readFileSync(join(file.parentPath, file.name), 'utf8'), /demo-preview-v1|The north and south winter crab fisheries/);
   }
 } finally {
   rmSync(out, {recursive:true, force:true});
