@@ -40,7 +40,7 @@ export function forgetFishIdAccess() {
 
 export function clearFishIdAccess() {
   inviteToken = undefined
-  if (dialog.open) closeInviteDialog()
+  if (pending || dialog.open) closeInviteDialog()
 }
 
 function closeInviteDialog() {
@@ -50,11 +50,11 @@ function closeInviteDialog() {
   input.readOnly = false
   submit.disabled = false
   status.textContent = ''
-  dialog.close()
+  if (dialog.open) dialog.close()
 }
 
 export function requestFishIdAccess(enter, { revoked = false } = {}) {
-  if (dialog.open) return
+  if (pending || dialog.open) return
   let saved = rememberedInvite()
   if (saved && !/^[a-f0-9]{64}$/.test(saved)) {
     forgetFishIdAccess()
@@ -107,6 +107,7 @@ export function requestFishIdAccess(enter, { revoked = false } = {}) {
       } else {
         status.textContent = 'Fish ID is unavailable. Please try again later.'
       }
+      if (!dialog.open) dialog.showModal()
     } finally {
       if (pending === controller) {
         pending = undefined
@@ -124,11 +125,8 @@ export function requestFishIdAccess(enter, { revoked = false } = {}) {
   }
   renderMode()
   if (revoked) status.textContent = 'Your saved Fish ID invite is no longer valid. Enter the current code.'
-  dialog.showModal()
-  if (saved) {
-    cancel.focus()
-    void verify()
-  }
+  if (saved) void verify()
+  else dialog.showModal()
 }
 
 cancel.onclick = closeInviteDialog
