@@ -1,3 +1,6 @@
+import { getBaseMapLayer } from '../../packages/shared/src/mapProjection'
+import { getMarineAreaMarkers } from './marine-area-markers.js'
+
 (()=>{
 // Label anchors are approximate. The filled shapes use the simplified WDFW layer.
 const labelAnchors={
@@ -17,6 +20,25 @@ const labelAnchors={
  '11':[47.37,-122.49],
  '12':[47.65,-122.895],
  '13':[47.195,-122.83],
+}
+// Area fills distinguish the geography independently of fishing status.
+const areaFillColors={
+ '1':'#8ab7de',
+ '2':'#9dd2bd',
+ '2-1':'#81caca',
+ '2-2':'#c8b4db',
+ '3':'#a9addc',
+ '4':'#80bde8',
+ '5':'#c3d6a2',
+ '6':'#b2d4cc',
+ '7':'#8bd4ab',
+ '8-1':'#8fdae6',
+ '8-2':'#a6b9d4',
+ '9':'#5cc3ac',
+ '10':'#66c6ef',
+ '11':'#b4d5a5',
+ '12':'#a7b6e7',
+ '13':'#c3a9cc',
 }
 const merc=(lat,lng)=>[(lng+180)/360,(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2]
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v))
@@ -47,6 +69,7 @@ const maxLocationAccuracy=10000 // Meters at the city-scale default zoom.
 let center,zoom,observer,timer,frame,fitBounds=true
 let locationRequested=false,allowLocation=true,initialLocation,redrawVisibleMap,previousArea
 const cache=new Map()
+const seaMarkTileUrl=getBaseMapLayer('nautical').urlForTile
 
 function cancelInitialLocation() {
  allowLocation=false
@@ -120,8 +143,9 @@ window.renderGeo=({areas,a,s,states,table,visible,marineBoundaries,boundariesUna
  }
  useBoundaries(marineBoundaries)
  const controls=[document.getElementById('mapBtns'),document.getElementById('mapCredit')]
- el.innerHTML='<svg aria-hidden="true"></svg><div id="tiles"></div><svg aria-label="Marine areas"></svg>'
- const [coast,tiles,overlay]=el.children
+ el.innerHTML='<svg aria-hidden="true"></svg><div id="tiles"></div><div id="sea-marks" aria-hidden="true"></div><svg aria-label="Marine areas"></svg>'
+ const [coast,tiles,seaMarks,overlay]=el.children
+ const markers=getMarineAreaMarkers(areas[a])
  let w,h,cx,cy
  const scale=()=>256*2**zoom
  const projectWorld=([x,y])=>[(x-center[0])*scale()+cx,(y-center[1])*scale()+cy]
@@ -139,9 +163,11 @@ window.renderGeo=({areas,a,s,states,table,visible,marineBoundaries,boundariesUna
    center=[(left+right)/2,(top+bottom)/2-(topPadding-bottomPadding)/2/scale()]
    draw()
  }
- const position=([img,x,y,z])=>{
+ const position=([img,x,y,z,seaMark])=>{
    const side=scale()/2**z
-   img.style.cssText='width:'+Math.ceil(side+0.1)+'px;height:'+Math.ceil(side+0.1)+'px;left:'+Math.round(cx+x*side-center[0]*scale())+'px;top:'+Math.round(cy+y*side-center[1]*scale())+'px'
+   const style='width:'+Math.ceil(side+0.1)+'px;height:'+Math.ceil(side+0.1)+'px;left:'+Math.round(cx+x*side-center[0]*scale())+'px;top:'+Math.round(cy+y*side-center[1]*scale())+'px'
+   img.style.cssText=style
+   seaMark.style.cssText=style
  }
  function loadTiles(){
    const z=Math.round(zoom),n=2**z,side=scale()/n
@@ -155,12 +181,22 @@ window.renderGeo=({areas,a,s,states,table,visible,marineBoundaries,boundariesUna
        const img=new Image();img.alt='';img.draggable=false
        img.onerror=()=>{img.hidden=true;if(img.isConnected)document.getElementById('failed').textContent='Tiles unavailable · ' }
        img.src='https://tile.openstreetmap.org/'+key+'.png'
-       cache.set(key,[img,x,y,z])
+       const seaMark=new Image()
+       seaMark.alt=''
+       seaMark.draggable=false
+       seaMark.onerror=()=>{seaMark.hidden=true}
+       seaMark.src=seaMarkTileUrl(z,x,y)
+       cache.set(key,[img,x,y,z,seaMark])
      }
      const item=cache.get(key)
      position(item);tiles.append(item[0])
+     seaMarks.append(item[4])
    }
-   for(const [key,[img]] of cache)if(!used.has(key)){img.remove();if(cache.size>45)cache.delete(key)}
+   for(const [key,[img,,,,seaMark]] of cache)if(!used.has(key)){
+     img.remove()
+     seaMark.remove()
+     if(cache.size>45)cache.delete(key)
+   }
    warn.textContent=tiles.querySelector('[hidden]')?'Tiles unavailable · ':''
  }
  function positionLabels(halfWidth,halfHeight,compact) {
@@ -217,24 +253,61 @@ window.renderGeo=({areas,a,s,states,table,visible,marineBoundaries,boundariesUna
    const halfWidth=compact?17:33,halfHeight=compact?12:16
    const labels=positionLabels(halfWidth,halfHeight,compact)
    overlay.innerHTML=indices.map(i=>{
-     const path=worldRings[areas[i]].map(ring=>
+     const area=areas[i]
+     const selected=i===a
+     const path=worldRings[area].map(ring=>
        'M'+ring.map(point=>projectWorld(point).map(value=>value.toFixed(1)).join(',')).join('L')+'Z'
      ).join('')
-     const color=colors[table[i][s]]
-     return `<path data-zone="${i}" d="${path}" fill="${color}" fill-rule="evenodd" fill-opacity="${i===a?.37:.22}" stroke="${i===a?'#102d42':color}" stroke-width="${i===a?2.7:1.6}"/>`
-   }).join('')+indices.map(i=>{
+     const fill=areaFillColors[area]??'#55bedb'
+     return `<path data-zone="${i}" ${selected?'data-selected':''} d="${path}" fill="${fill}" fill-rule="evenodd" fill-opacity="${selected?.82:.72}" stroke="none"/>`
+   }).join('')+(markers.length?'<g class="wdfw-map-markers" aria-hidden="true"></g>':'')+indices.map(i=>{
      const {x,y,anchorX,anchorY}=labels[i]
      return Math.abs(x-anchorX)>halfWidth||Math.abs(y-anchorY)>halfHeight
        ? `<path d="M${anchorX},${anchorY}L${x},${y}" stroke="${colors[table[i][s]]}" stroke-width="1.5" pointer-events="none"/>`
        : ''
    }).join('')+indices.map(i=>{
      const {x,y}=labels[i],k=table[i][s],active=i===a
-     const status=compact?'':states[k]
-     return `<g role="button" aria-label="Marine Area ${areas[i]}" aria-pressed="${active}" tabindex="0" data-zone="${i}" transform="translate(${x} ${y})">
+     const status=states[k]
+     const statusText=!compact&&status
+     const statusDot=compact&&status
+     const statusColor=(active?['#72ebcc','#ffd278','#dee9f8','#e5c9ff','#bfdbfe']:['#04634e','#8a5003','#344960','#783db0','#1d4ed8'])[k]
+     return `<g role="button" aria-label="Marine Area ${areas[i]}" ${status?`aria-description="${status}"`:''} aria-pressed="${active}" tabindex="0" data-zone="${i}" transform="translate(${x} ${y})">
       <rect x="-${halfWidth}" y="-${halfHeight}" width="${halfWidth*2}" height="${halfHeight*2}" rx="10" fill="${active?'#0f2237':'#ffffff'}" stroke="${active?'#fff':colors[k]}" stroke-width="1.5"/>
-      <text text-anchor="middle" fill="${active?'white':'#122639'}" font-size="11" font-weight="700" y="${status?-2:4}">${compact?'':'Area '}${areas[i]}</text>
-      ${status ? `<text text-anchor="middle" fill="${(active?['#72ebcc','#ffd278','#dee9f8','#e5c9ff','#bfdbfe']:['#04634e','#8a5003','#344960','#783db0','#1d4ed8'])[k]}" font-size="${k===4?7:8.5}" font-weight="700" y="10">${status.toUpperCase()}</text>` : ''}</g>`
+      ${statusDot?`<circle class="area-status-dot" cx="-11" cy="0" r="3" fill="${statusColor}"/>`:''}
+      <text text-anchor="middle" fill="${active?'white':'#122639'}" font-size="11" font-weight="700" x="${statusDot?4:0}" y="${statusText?-2:4}">${compact?'':'Area '}${areas[i]}</text>
+      ${statusText?`<text text-anchor="middle" fill="${statusColor}" font-size="${k===4?7:8.5}" font-weight="700" y="10">${statusText.toUpperCase()}</text>`:''}</g>`
    }).join('')
+   if(markers.length){
+     const group=overlay.querySelector('.wdfw-map-markers')
+     const candidates=[]
+     const occupied=labels.map(({x,y})=>[x-halfWidth,y-halfHeight,x+halfWidth,y+halfHeight])
+     for(const {name,latitude,longitude} of markers){
+       const [x,y]=project(latitude,longitude)
+       const pin=document.createElementNS(overlay.namespaceURI,'circle')
+       pin.setAttribute('cx',x)
+       pin.setAttribute('cy',y)
+       pin.setAttribute('r',4)
+       group.append(pin)
+       occupied.push([x-5,y-5,x+5,y+5])
+       if(zoom>=9&&x>=0&&x<w&&y>=0&&y<h){
+         const label=document.createElementNS(overlay.namespaceURI,'text')
+         label.setAttribute('x',x+8)
+         label.setAttribute('y',y+4)
+         label.textContent=name
+         group.append(label)
+         candidates.push(label)
+       }
+     }
+     const boxes=candidates.map(label=>label.getBBox())
+     candidates.forEach((label,index)=>{
+       const {x,y,width,height}=boxes[index]
+       const box=[x-2,y-2,x+width+2,y+height+2]
+       const [left,top,right,bottom]=box
+       if(left<0||top<0||right>w||bottom>h||
+         occupied.some(([l,t,r,b])=>left<r&&right>l&&top<b&&bottom>t))label.remove()
+       else occupied.push(box)
+     })
+   }
    if(focusedZone!==undefined)overlay.querySelector(`g[data-zone="${focusedZone}"]`)?.focus()
  }
  const schedule=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(draw)}

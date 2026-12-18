@@ -30,6 +30,7 @@ async function stubApi(page: Page, syncTimes: Record<string, string> = {}) {
 test.beforeEach(async ({ page }) => {
   // Browser checks must work without access to third-party map tiles.
   await page.route('https://tile.openstreetmap.org/**', route => route.abort());
+  await page.route('https://tiles.openseamap.org/seamark/**', route => route.abort());
 });
 
 test('Preview loads its rules and boundaries from the runtime API', async ({ page }) => {
@@ -40,6 +41,62 @@ test('Preview loads its rules and boundaries from the runtime API', async ({ pag
   expect((await boundaries).ok()).toBe(true);
   await expect(page.getByRole('button', { name: 'Marine Area 9' })).toBeVisible();
   await expect(page.locator('#data-source')).toContainText('WDFW snapshot');
+});
+
+test('Preview aligns sea marks with the base map by default', async ({ page }) => {
+  await page.route('https://tile.openstreetmap.org/**', route => route.fulfill({
+    contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"/>',
+  }));
+  await page.goto(url);
+
+  const baseTile = page.locator('#tiles img').first();
+  const seaMark = page.locator('#sea-marks img').first();
+  await expect(baseTile).toBeVisible();
+  await expect(seaMark).toHaveAttribute('src', await baseTile.getAttribute('src').then(src =>
+    src!.replace('https://tile.openstreetmap.org/', 'https://tiles.openseamap.org/seamark/'),
+  ));
+  await expect(seaMark).toHaveAttribute('style', (await baseTile.getAttribute('style'))!);
+  await expect(seaMark).toHaveJSProperty('hidden', true);
+  await expect(page.locator('#failed')).toBeEmpty();
+  await expect(page.getByRole('link', { name: '© OpenSeaMap' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Marine Area 9' })).toBeVisible();
+});
+
+test('Preview keeps distinct area fills while WDFW markers follow selection', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 850 });
+  await page.goto(url);
+
+  const pins = page.locator('.wdfw-map-markers circle');
+  const details = page.locator('.boundary-markers');
+  const areas = page.locator('#geo path[data-zone]');
+  const fillsByArea = () => areas.evaluateAll(paths => Object.fromEntries(paths.map(path => [
+    path.getAttribute('data-zone'), path.getAttribute('fill'),
+  ])));
+  await expect(areas).toHaveCount(16);
+  await expect(page.locator('#geo path[data-zone][stroke="none"]')).toHaveCount(16);
+  const initialFills = await fillsByArea();
+  expect(new Set(Object.values(initialFills)).size).toBe(16);
+  await expect(pins).toHaveCount(7);
+  const originalX = await pins.first().getAttribute('cx');
+  await page.locator('#geo').press('ArrowRight');
+  await expect(pins.first()).not.toHaveAttribute('cx', originalX!);
+  await page.getByRole('button', { name: 'Reset map' }).click();
+
+  await details.locator('summary').click();
+  await expect(details.getByText('Hood Canal Bridge', { exact: true })).toBeVisible();
+  await expect(details.getByRole('link', { name: 'Official area definitions' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Marine Area 10', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Marine Area 10' })).toBeVisible();
+  await expect(pins).toHaveCount(3);
+  expect(await fillsByArea()).toEqual(initialFills);
+  await details.locator('summary').click();
+  await expect(details.getByText('Apple Cove Point', { exact: true })).toBeVisible();
+  await expect(details.getByText('Vashon Point', { exact: true })).toBeVisible();
+  await expect(details.getByText('Hood Canal Bridge', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Coho', exact: true }).click();
+  expect(await fillsByArea()).toEqual(initialFills);
 });
 
 test('Preview shows unavailable when the runtime datasets fail', async ({ page }) => {
@@ -149,6 +206,9 @@ test('Preview uses runtime WDFW rules and switches areas on the map', async ({ p
   await expect(page.locator('#head h2')).toHaveText('Marine Area 9');
   await expect(selected).toContainText('RESTRICTED');
   await expect(page.locator('#head button')).toHaveCount(1);
+  const selectedAreaLabel = page.getByRole('button', { name: 'Marine Area 9', exact: true });
+  await expect(selectedAreaLabel).toHaveAccessibleDescription('Restricted');
+  await expect(selectedAreaLabel.locator('.area-status-dot')).toBeVisible();
   await expect(page.locator('#cards').getByRole('link')).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Emergency alerts' }).click();

@@ -23,9 +23,13 @@ flowchart TD
 2. Tap an area label or polygon. In the area sheet, choose a species and read the result for the displayed date. Check the area definition graphic and source action where available.
 3. Tap outside the sheet. Confirm the prior viewport remains. Try [Search](../area-search/UX.md) if touch selection is difficult.
 
-## Web Preview
+## Web map
 
 In wide windows, open the hamburger menu to switch views. On the map, use the rules button to slide the side panel in or out. Hiding the panel gives the map more space and keeps the selected area and species. In narrow windows, use the bottom navigation and the resizable rules sheet.
+
+The web map mutes roads and place labels on the OpenStreetMap base. Each marine area has its own fill color. The selected area uses a stronger shade of the same color. Badges show fishing status. OpenSeaMap sea marks appear by default.
+
+The web map marks approximate WDFW landmark locations for the selected marine area and shows their names as you zoom in. Open **WDFW boundary markers** in the area rules panel to read the names at any zoom and open the official boundary definition.
 
 Tap an area label or polygon on the map to switch marine areas. The area sheet stays focused on the selected area. Select a species card to expand its rule details in place. Select it again to collapse the details. Search filters species.
 
