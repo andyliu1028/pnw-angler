@@ -75,8 +75,8 @@ async function openFishId(page: Page) {
 }
 
 async function selectGuideSpecies(page: Page, name: string) {
-  await page.getByRole('button', { name: 'More Species…' }).click();
-  await page.getByRole('dialog', { name: 'Select species' }).getByRole('button', { name }).click();
+  await page.getByRole('button', { name: 'Salmon', exact: true }).click();
+  await page.getByRole('group', { name: 'Salmon species' }).getByRole('button', { name, exact: true }).click();
 }
 
 async function openDesktopView(page: Page, name: string) {
@@ -98,7 +98,7 @@ test('Fish ID previews locally, sends only on request and uses one guide for mat
   const identify = page.getByRole('button', { name: 'Identify fish', exact: true });
   await expect(identify).toBeDisabled();
   await expect(page.getByRole('heading', { name: 'Possible matches' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'More Species…' })).toBeHidden();
+  await expect(page.getByRole('group', { name: 'Species categories' })).toBeHidden();
   await page.getByLabel('Choose photo').setInputFiles(png);
   await expect(page.getByRole('img', { name: 'Selected fish photo' })).toBeVisible();
   await expect(page.getByText(/sends the original photo and any embedded metadata/)).toBeVisible();
@@ -121,21 +121,24 @@ test('Fish ID previews locally, sends only on request and uses one guide for mat
   const panel = page.locator('#fish-id-guide');
   await expect(panel).toHaveJSProperty('open', true);
   await expect(page.getByRole('heading', { name: 'WDFW match guide' })).toHaveCount(0);
-  const guideShortcuts = page.locator('.guide-shortcuts').getByRole('button');
-  await expect(guideShortcuts).toHaveText(['Salmon', 'Rockfish', 'Lingcod', 'More Species…']);
+  const guideShortcuts = page.getByRole('group', { name: 'Species categories' }).getByRole('button');
+  await expect(guideShortcuts).toHaveText(['Salmon', 'Rockfish', 'Trout', 'Other']);
   await guideShortcuts.getByText('Salmon', { exact: true }).click();
-  const salmon = page.getByRole('dialog', { name: 'Salmon', exact: true });
-  await expect(salmon.locator('.item')).toHaveText(['Coho salmon']);
+  const salmon = page.getByRole('group', { name: 'Salmon species' });
+  await expect(salmon.getByRole('button')).toHaveText(['Coho salmon']);
   await salmon.getByRole('button', { name: 'Coho salmon', exact: true }).click();
   await expect(page.locator('#fish-id-guide-profile')).toContainText('Salmon markings from the server');
   await guideShortcuts.getByText('Rockfish', { exact: true }).click();
-  const rockfish = page.getByRole('dialog', { name: 'Rockfish', exact: true });
-  await expect(rockfish.locator('.item')).toHaveText(['Black rockfish']);
+  const rockfish = page.getByRole('group', { name: 'Rockfish species' });
+  await expect(rockfish.getByRole('button')).toHaveText(['Black rockfish']);
   await rockfish.getByRole('button', { name: 'Black rockfish', exact: true }).click();
   const manual = page.locator('#fish-id-guide-profile');
   await expect(manual).toContainText('Rockfish markings from the server');
   await expect(manual.getByRole('img')).toHaveCount(0);
-  await guideShortcuts.getByText('Lingcod', { exact: true }).click();
+  await guideShortcuts.getByText('Other', { exact: true }).click();
+  const other = page.getByRole('group', { name: 'Other species' }).getByRole('button');
+  await expect(other).toHaveText(['Lingcod']);
+  await other.click();
   await expect(manual).toContainText('Lingcod markings from the server');
   const lingcod = manual.getByRole('img', { name: 'Lingcod' });
   await lingcod.scrollIntoViewIfNeeded();
@@ -144,25 +147,48 @@ test('Fish ID previews locally, sends only on request and uses one guide for mat
   await expect(manual.getByRole('link', { name: 'Photo by WDFW' })).toHaveAttribute('href', guide[2].sourceUrl);
   await selectGuideSpecies(page, 'Coho salmon');
   await expect(page.locator('#fish-id-guide-profile')).toContainText('Salmon markings from the server');
-  const moreSpecies = page.getByRole('button', { name: 'More Species…' });
-  await expect(moreSpecies).toBeFocused();
-  await moreSpecies.click();
-  const picker = page.getByRole('dialog', { name: 'Select species' });
-  await expect(picker.locator('.item')).toHaveText(['Black rockfish', 'Coho salmon', 'Lingcod']);
-  await expect(picker.getByRole('button', { name: 'Coho salmon' })).toHaveAttribute('aria-current', 'true');
-  await page.keyboard.press('Escape');
-  await expect(picker).toBeHidden();
-  await expect(moreSpecies).toBeFocused();
+  await expect(salmon.getByRole('button', { name: 'Coho salmon' })).toBeFocused();
+  await expect(salmon.getByRole('button', { name: 'Coho salmon' })).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByRole('dialog')).toBeHidden();
   await expect(top.getByRole('heading', { name: 'Coho salmon' })).toBeVisible();
   const rockfishMatch = results.getByRole('button', { name: /Black rockfish/ });
   await rockfishMatch.click();
+  await expect(top.getByRole('heading', { name: 'Black rockfish' })).toBeVisible();
+  await guideShortcuts.getByText('Other', { exact: true }).click();
   await expect(top.getByRole('heading', { name: 'Black rockfish' })).toBeVisible();
   await panel.locator('summary').click();
   await expect(panel).toHaveJSProperty('open', false);
   await rockfishMatch.click();
   await expect(panel).toHaveJSProperty('open', true);
+  await expect(rockfish.getByRole('button', { name: 'Black rockfish' })).toHaveAttribute('aria-current', 'true');
   await expect(top.getByRole('heading', { name: 'Black rockfish' })).toBeVisible();
   expect(uploads).toBe(1);
+});
+
+test('Fish ID scrolls the species row and selects an offscreen species', async ({ page }) => {
+  await page.route(guideEndpoint, route => route.fulfill({ json: wdfwCatalog }));
+  await openFishId(page);
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.getByText('WDFW species guide', { exact: true }).click();
+  const categories = page.getByRole('group', { name: 'Species categories' });
+  await expect.poll(() => categories.evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0);
+  const category = categories.getByRole('button', { name: 'Salmon', exact: true });
+  await category.click();
+  await expect(category).toHaveAttribute('aria-pressed', 'true');
+  const row = page.getByRole('group', { name: 'Salmon species' });
+  const species = wdfwCatalog.filter(entry => /\bsalmon\b/i.test(entry.commonName));
+  await expect(row.getByRole('button')).toHaveText(species.map(entry => entry.commonName));
+  const lastSpecies = row.getByRole('button').last();
+  expect(await row.evaluate(element => element.scrollWidth)).toBeGreaterThan(await row.evaluate(element => element.clientWidth));
+  await row.evaluate(element => { element.scrollLeft = element.scrollWidth; });
+  await expect.poll(() => row.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
+  await lastSpecies.click();
+  await expect(lastSpecies).toBeFocused();
+  await expect(lastSpecies).toHaveAttribute('aria-current', 'true');
+  await expect(page.locator('#fish-id-guide-profile').getByRole('heading', { name: species.at(-1)!.commonName })).toBeVisible();
+  await expect.poll(() => row.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
+  await row.evaluate(element => { element.scrollLeft = 0; });
+  await expect.poll(() => row.evaluate(element => element.scrollLeft)).toBe(0);
 });
 
 test('Fish ID ranks three matches per fish and follows the selected match in the guide', async ({ page }) => {
@@ -256,7 +282,7 @@ test('WDFW cards show the salmon anatomy views and the primary rockfish chart', 
   await openFishId(page);
   await page.getByText('WDFW species guide', { exact: true }).click();
   await page.getByRole('button', { name: 'Salmon', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Salmon' }).getByRole('button', { name: 'Coho Salmon', exact: true }).click();
+  await page.getByRole('group', { name: 'Salmon species' }).getByRole('button', { name: 'Coho Salmon', exact: true }).click();
   const profile = page.locator('#fish-id-guide-profile');
   await expect(profile.locator('figcaption strong')).toHaveText(labels);
   for (const label of labels) {
@@ -269,7 +295,7 @@ test('WDFW cards show the salmon anatomy views and the primary rockfish chart', 
   await expect(profile.getByRole('link', { name: 'Jaw and tail ID card' })).toHaveAttribute('href', /pacific-salmon-id-card-2024-4\.pdf#page=2$/);
 
   await page.getByRole('button', { name: 'Rockfish', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Rockfish' }).getByRole('button', { name: 'Copper Rockfish', exact: true }).click();
+  await page.getByRole('group', { name: 'Rockfish species' }).getByRole('button', { name: 'Copper Rockfish', exact: true }).click();
   const rockfish = profile.getByRole('img', { name: 'Copper Rockfish', exact: true });
   await rockfish.scrollIntoViewIfNeeded();
   await expect.poll(() => rockfish.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
@@ -283,7 +309,7 @@ test('WDFW cards show the salmon anatomy views and the primary rockfish chart', 
   await expect(notice).toContainText('The accuracy of the reproduction cannot be guaranteed by WDFW.');
 });
 
-test('Rainbow trout match and Trout picker show the WDFW reference', async ({ page }) => {
+test('Rainbow trout match and Trout category show the WDFW reference', async ({ page }) => {
   const rainbow = {
     commonName: 'Rainbow trout',
     scientificName: 'Oncorhynchus mykiss',
@@ -310,7 +336,7 @@ test('Rainbow trout match and Trout picker show the WDFW reference', async ({ pa
 
   await expect(page.locator('#fish-id-guide')).toHaveJSProperty('open', true);
   await page.getByRole('button', { name: 'Trout', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Trout', exact: true }).getByRole('button', { name: 'Rainbow trout' }).click();
+  await page.getByRole('group', { name: 'Trout species' }).getByRole('button', { name: 'Rainbow trout' }).click();
   await expect(page.locator('#fish-id-guide-profile').getByRole('heading', { name: 'Rainbow trout' })).toBeVisible();
 });
 
@@ -334,7 +360,8 @@ test('Fish ID cancels an old guide image and keeps the reference when an image i
     await selectGuideSpecies(page, 'Coho salmon');
     await requested;
     const canceled = page.waitForEvent('requestfailed', { predicate: request => request.url().endsWith('?image=' + previousAsset) });
-    await page.getByRole('button', { name: 'Lingcod', exact: true }).click();
+    await page.getByRole('button', { name: 'Other', exact: true }).click();
+    await page.getByRole('group', { name: 'Other species' }).getByRole('button', { name: 'Lingcod', exact: true }).click();
     await canceled;
     release();
     const profile = page.locator('#fish-id-guide-profile');
