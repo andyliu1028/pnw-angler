@@ -229,7 +229,7 @@ for (const mode of ['automatic', 'requested'] as const) {
       });
     }, seattle);
     await page.goto(url);
-    await expect(page.locator('#data-source')).toContainText('WDFW snapshot');
+    await expect(page.locator('#data-source time')).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-test-location-requests', '1');
     if (mode === 'requested') {
       await page.getByRole('button', { name: 'Show your location' }).click();
