@@ -1,7 +1,7 @@
 import { constants, createPublicKey, publicEncrypt } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 
-function wrapCredentials(encodedKey, clientId, clientSecret) {
+function wrapCredentials(encodedKey, clientId, clientSecret, accessCode) {
   if (!encodedKey || encodedKey.length > 2048) throw new Error('Invalid public key size');
   const der = Buffer.from(encodedKey, 'base64');
   if (der.toString('base64') !== encodedKey) throw new Error('Expected canonical base64');
@@ -14,7 +14,7 @@ function wrapCredentials(encodedKey, clientId, clientSecret) {
   }
   if (!clientId?.trim() || !clientSecret?.trim()) throw new Error('Missing credentials');
 
-  const payload = Buffer.from(JSON.stringify({ clientId, clientSecret }));
+  const payload = Buffer.from(JSON.stringify({ clientId, clientSecret, accessCode }));
   try {
     return publicEncrypt({
       key,
@@ -29,10 +29,16 @@ function wrapCredentials(encodedKey, clientId, clientSecret) {
 try {
   const [output] = process.argv.slice(2);
   if (!output || process.argv.length !== 3) throw new Error('Expected an output path');
+  const accessCode = process.env.FISHIAL_ACCESS_CODE?.trim();
+  if (!accessCode || !/^[A-Za-z0-9_-]{43}$/.test(accessCode)) {
+    console.error('FISHIAL_ACCESS_CODE must be 43 URL-safe characters (32 bytes encoded as unpadded base64url).');
+    process.exit(1);
+  }
   const ciphertext = wrapCredentials(
     process.env.FISH_ID_WRAP_PUBLIC_KEY,
     process.env.FISHIAL_CLIENT_ID,
     process.env.FISHIAL_CLIENT_SECRET,
+    accessCode,
   );
   writeFileSync(output, ciphertext, { flag: 'wx', mode: 0o600 });
 } catch {
