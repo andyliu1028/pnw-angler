@@ -798,7 +798,9 @@ test('Fish ID links to WDFW when the top match has no catalog entry', async ({ p
   await expect(top.getByRole('link', { name: 'Browse WDFW species' })).toBeVisible();
 });
 
-test('hosted Preview disables photo controls until ready and locks them after a service failure', async ({ page }) => {
+test('hosted Preview disables photo controls until ready and rechecks availability before retrying a failed upload', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(crypto, 'randomUUID', { value: undefined }));
+  let attempts = 0;
   let releaseReadiness!: () => void;
   const readiness = new Promise<void>(resolve => { releaseReadiness = resolve; });
   let healthStatus = 503;
@@ -809,7 +811,9 @@ test('hosted Preview disables photo controls until ready and locks them after a 
     return route.fulfill({ status: healthStatus, json: available });
   });
   await page.route(guideEndpoint, route => route.fulfill({ json: guide }));
-  await mockUploads(page, route => route.fulfill({ status: 503 }));
+  await mockUploads(page, route => ++attempts === 1
+    ? route.fulfill({ status: 503 })
+    : route.fulfill({ json: { fish: [] } }));
   await page.goto(hostedPreview, { waitUntil: 'domcontentloaded' });
   await openDesktopView(page, 'Fish ID');
   await enterInvite(page, '01234');
@@ -834,7 +838,11 @@ test('hosted Preview disables photo controls until ready and locks them after a 
   await expect(identify).toBeDisabled();
   await photoInput.setInputFiles(png);
   await identify.click();
-  await expect(status).toContainText('Fish identification is unavailable.');
-  await expect(photoInput).toBeDisabled();
-  await expect(identify).toBeDisabled();
+  await expect(status).toContainText('Fish identification is unavailable. Try again');
+  await expect(photoInput).toBeEnabled();
+  await expect(identify).toBeEnabled();
+  expect(attempts).toBe(1);
+  await identify.click();
+  await expect(status).toContainText('No fish detected');
+  expect(attempts).toBe(2);
 });

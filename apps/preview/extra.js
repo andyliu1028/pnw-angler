@@ -323,6 +323,17 @@ function recognitionPhotoError(file){
   return ''
 }
 
+function identificationId(){
+  if(crypto.randomUUID)return crypto.randomUUID()
+  // Older browsers can still create a UUID for local history.
+  const bytes=crypto.getRandomValues(new Uint8Array(16))
+  bytes[6]=(bytes[6]&15)|64
+  bytes[8]=(bytes[8]&63)|128
+  return Array.from(bytes,(byte,index)=>
+    ([4,6,8,10].includes(index)?'-':'')+byte.toString(16).padStart(2,'0')
+  ).join('')
+}
+
 async function identifyPhoto(){
   if(!canIdentifyPhoto())return
   const invalidPhoto=recognitionPhotoError(photo)
@@ -347,7 +358,7 @@ async function identifyPhoto(){
     selectedMatch=topMatch(matches)
     if(selectedMatch)openMatchProfile()
     photoMessage=matchMessage(matches)
-    const entry={id:crypto.randomUUID(),photo,matches,selectedMatch,date:new Date()}
+    const entry={id:identificationId(),photo,matches,selectedMatch,date:new Date()}
     recentIdentifications=[entry,...recentIdentifications].slice(0,fishIdHistoryLimit)
     activeIdentification=lastViewedIdentification=entry
     identificationExpanded=true
@@ -367,7 +378,13 @@ async function identifyPhoto(){
     else if(status===422)photoMessage='Choose a larger, clear photo of the fish.'
     else {
       if(!__FISH_ID_DEV__)photoRecognitionEnabled=false
-      const nextStep=__FISH_ID_DEV__?'Try again or use the WDFW species guide below.':'Use the WDFW species guide or reopen Fish ID to try again.'
+      if(!__FISH_ID_DEV__&&status!==429){
+        photoMessage='Checking whether photo identification is available…'
+        updateRecognition()
+        await checkHostedRecognition()
+        if(recognition!==controller)return
+      }
+      const nextStep=photoRecognitionEnabled?'Try again or use the WDFW species guide below.':'Use the WDFW species guide or reopen Fish ID to try again.'
       photoMessage=(status===429
         ? 'Fish identification is busy or the service has reached its usage limit.'
         : 'Fish identification is unavailable.')+' '+nextStep
