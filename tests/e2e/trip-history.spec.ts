@@ -9,42 +9,47 @@ test.beforeEach(async ({ page }) => {
   await page.route('https://tiles.openseamap.org/**', route => route.abort());
 });
 
-test('collapsed real rule summary does not mistake closure dates for an opening', async ({ page }) => {
+test('rule summaries show reported dates and keep closure qualifiers for restricted rules', async ({ page }) => {
   await page.goto(url);
   const selected = page.locator('#rule-toggle-0');
-  await expect(selected).toContainText('RESTRICTED');
-  await expect(selected).toContainText('General closure Oct 1–Apr 30');
-  await expect(selected).toContainText('Latest opening dates not supplied');
-  await expect(selected).toContainText('Edmonds Fishing Pier');
-  await expect(page.locator('#rule-detail-0')).toBeHidden();
+  await expect(selected.locator('.rule-summary')).toHaveText(/restricted – General closure Oct 1–Apr 30/i);
+  await expect(selected.locator('.rule-summary + .muted')).toContainText('Show rule details');
+  await expect(selected).not.toContainText(/Latest opening dates not supplied|Edmonds Fishing Pier/);
+  await expect(selected.locator('.rule-limit')).toContainText('2 salmon total per day');
+  await expect(page.locator('#rule-toggle-3 .rule-summary')).toHaveText(/open – Oct 10–Dec 31, 2026/i);
+  await expect(page.locator('#rule-toggle-5 .rule-summary')).toHaveText(/closed – December 2026/i);
+  await expect(page.locator('#rule-toggle-5 .rule-limit')).toHaveCount(0);
+  const details = page.locator('#rule-detail-0');
+  await expect(details).toBeHidden();
   const legend = page.locator('#legend i').first();
   const badgeColor = await selected.locator('.badge').evaluate(el => getComputedStyle(el).backgroundColor);
   const legendColors = await page.locator('#legend i').evaluateAll(els => els.map(el => getComputedStyle(el).backgroundColor));
   expect(legendColors).toContain(badgeColor);
   await selected.click();
-  await expect(page.locator('#rule-detail-0')).toContainText('Edmonds Fishing Pier');
+  await expect(details).toBeVisible();
+  await expect(details).toContainText('General closure Oct 1–Apr 30');
+  await expect(details).not.toContainText(/not supplied|unavailable|archived|out of date/i);
+  await expect(details).toContainText('Edmonds Fishing Pier');
+  await expect(details.locator('.rule-limit')).toContainText('2 salmon total per day');
   await expect(legend).toBeVisible();
 });
 
-test('sample rules are explicit, have matching legend and status, and are opt-in', async ({ page }) => {
-  await page.goto(url);
-  await page.getByRole('link', { name: 'Sample rules', exact: true }).click();
-  await expect(page.locator('#data-source')).toContainText('SAMPLE RULES');
+test('the retired sample URL still loads the published rules', async ({ page }) => {
+  await page.goto(new URL('?sample=1', url).href);
+  await expect(page.locator('#data-source time')).toHaveAttribute('datetime', '2026-12-17');
+  await expect(page.getByRole('link', { name: /sample rules|real rules/i })).toHaveCount(0);
   const selected = page.locator('#rule-toggle-0');
-  await expect(selected).toContainText('CLOSED');
-  await expect(selected).toContainText('July 1 – September 30, 2026');
-  const color = await selected.locator('.badge').evaluate(el => getComputedStyle(el).backgroundColor);
-  const closedLegend = await page.locator('#legend i').evaluateAll(els => els.find(el => el.nextSibling?.textContent === 'Closed')?.getAttribute('style'));
-  expect(closedLegend).toContain('#bac8db');
-  expect(color).toBe('rgb(186, 200, 219)');
-  await page.getByRole('link', { name: 'Real rules', exact: true }).click();
-  await expect(page.locator('#data-source')).not.toContainText('SAMPLE RULES');
+  await expect(selected).toContainText(/restricted – General closure Oct 1–Apr 30/i);
+  await selected.click();
+  await expect(page.locator('#rule-detail-0').getByRole('link', { name: 'Rule source' })).toBeVisible();
 });
 
-test('Fish it records a dated area trip with local photos and persists history', async ({ page }) => {
+test('Catch records a dated area trip with local photos and persists history', async ({ page }) => {
   await page.goto(url);
   await page.getByRole('button', { name: 'Coho', exact: true }).click();
-  await page.getByRole('button', { name: /Fish it/ }).click();
+  await expect(page.getByRole('button', { name: /Fish it/ })).toHaveCount(0);
+  await page.getByRole('navigation').getByRole('button', { name: 'Catch', exact: true }).click();
+  await page.getByRole('button', { name: 'New trip', exact: true }).click();
   await expect(page.locator('#trip-form')).toBeVisible();
   await expect(page.getByLabel('Trip date')).toHaveValue('2026-12-17');
   await expect(page.getByRole('combobox', { name: 'Marine area', exact: true })).toHaveValue('9');
@@ -75,7 +80,8 @@ test('Fish it records a dated area trip with local photos and persists history',
 
 test('failed local trip saves retain form, and zero-catch trips are valid', async ({ page }) => {
   await page.goto(url);
-  await page.getByRole('button', { name: /Fish it/ }).click();
+  await page.getByRole('navigation').getByRole('button', { name: 'Catch', exact: true }).click();
+  await page.getByRole('button', { name: 'New trip', exact: true }).click();
   await page.getByLabel('Notes (optional)').fill('No catch');
   await page.evaluate(() => {
     const save = Storage.prototype.setItem;
@@ -88,33 +94,32 @@ test('failed local trip saves retain form, and zero-catch trips are valid', asyn
   await expect(page.locator('#trip-message')).toContainText('Could not save trip');
   await expect(page.getByLabel('Notes (optional)')).toHaveValue('No catch');
   await page.reload();
-  await page.getByRole('button', { name: /Fish it/ }).click();
+  await page.getByRole('navigation').getByRole('button', { name: 'Catch', exact: true }).click();
+  await page.getByRole('button', { name: 'New trip', exact: true }).click();
   await page.getByRole('button', { name: 'Save trip' }).click();
   await expect(page.locator('#trip-list')).toContainText('0 kept · 0 released');
 });
 
 
-test('Stable does not expose the new Preview journey or sample mode', async ({ page }) => {
+test('Stable retains its catch record view', async ({ page }) => {
   const stableUrl = process.env.STABLE_URL || 'http://127.0.0.1:4176/';
-  await page.goto(new URL('?sample=1', stableUrl).href);
-  await expect(page.getByRole('button', { name: /Fish it/ })).toHaveCount(0);
-  await expect(page.locator('#data-source')).not.toContainText('SAMPLE RULES');
+  await page.goto(stableUrl);
   await page.getByRole('navigation').getByRole('button', { name: 'Catch', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Fishing history' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Catch Record' })).toBeVisible();
 });
 
-test('archived seasons stay historical and API failure does not switch to sample data', async ({ page }) => {
+test('older published seasons retain reported status and failed requests clear it', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-18T18:00:00Z'));
   await page.goto(url);
   const selected=page.locator('#rule-toggle-0');
-  await expect(selected).toContainText('Archived season / closure');
-  await expect(selected).toContainText('General closure Oct 1–Apr 30');
-  await expect(selected).toContainText('Status unavailable');
-  await expect(selected.locator('.badge')).toHaveCount(0);
+  await expect(selected).toContainText('RESTRICTED');
+  await selected.click();
+  await expect(page.locator('#rule-detail-0')).toContainText('General closure Oct 1–Apr 30');
+  await expect(selected).not.toContainText(/archived/i);
+  await expect(selected.locator('.badge')).toHaveCount(1);
   await page.route('**/api/v1/preview-snapshot.json', route => route.fulfill({ status:503 }));
   await page.reload();
-  await expect(page.locator('#data-source')).toHaveText('Regulations unavailable');
-  await expect(selected).toContainText('Not available from current data');
-  await expect(selected).not.toContainText('Fictional sample');
+  await expect(page.locator('#data-source')).toBeHidden();
+  await expect(selected.locator('.rule-summary')).toHaveCount(0);
 });

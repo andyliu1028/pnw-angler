@@ -10,8 +10,10 @@ Open a map area and select a species, or open Detail from Search. Check the date
 
 ## Safety states
 
-A missing date window must show unknown. Keep health advisories separate from fishing permissions. Show a prominent stale or unavailable warning if current emergency information cannot be verified. That warning and live update handling require further acceptance testing. Refer to the current official source before fishing.
+For a date-specific live rules query, show a status only when the date window is verified. Keep health advisories separate from fishing permissions. The top bar shows the publication date of a valid snapshot. Both channels omit the timestamp and rule fields when the snapshot fails validation or cannot be loaded. Refer to the current official source before fishing.
 
-## Preview summary
+## Rule summary
 
-The collapsed species card shows the current supported status, supplied season wording, and a short extract of rule details or the reported limit. When the latest open interval is not explicitly supplied, display its unavailability rather than guess. Expanded details remain available with full exceptions; an archived snapshot is labeled and cannot establish today's status. The optional sample-rules link intentionally switches to a fictional scenario and cannot be mistaken for the live view.
+Open, Closed, and Restricted cards pair the status with its reported season. Restricted cards keep any qualifiers that identify a closure or explain where the dates apply. Open **Show rule details** for supplied conditions, limits, opening dates, and sources. The **WDFW regulation updated** timestamp identifies the dated publication behind the cards. The snapshot retains its reported status, season, and limits after midnight.
+
+Beach-dependent cards show **Status varies by beach – Check details**. **Show rule details** links to the beach season or confirmed razor clam digs and shows harvest limits with their conditions. Cards with an unresolved area-wide status show any reported season and source in the expanded details. Open and Restricted cards highlight any reported limit.

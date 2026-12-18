@@ -40,5 +40,5 @@ Install the reviewed API bundle on the Phoenix VM before publishing the Preview 
 ## Publish the same experience on both channels
 
 - Share the Fish ID screen and the existing hosted invite flow. Both channels use the same server validation and recognition allowance.
-- Apply the Pacific-date archive policy to both dated rules views. Keep official sources accessible in archived cards and withhold current statuses, limits, and emergency alert claims until verified.
-- Run the hosted invite, grouped results, and archived rules checks against both channels. Rehearse restoring the previous Stable pin before promoting the approved manifest. Verify both public bundles and use intercepted responses to check the interface without spending Fishial credits.
+- The dated rules archive policy is superseded by the [snapshot freshness follow-up](snapshot-freshness.md): preserve the single publication timestamp and display the latest validated reported values, without claiming verification of present emergency rules.
+- Run the hosted invite, grouped results, and dated rules checks against both channels. Rehearse restoring the previous Stable pin before promoting the approved manifest. Verify both public bundles and use intercepted responses to check the interface without spending Fishial credits.

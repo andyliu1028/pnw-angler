@@ -11,7 +11,7 @@ Stable reads the published WDFW snapshot over HTTPS. The rules and their date tr
 - **API-001** Define the four v1 reads in one OpenAPI document. Reject schema errors, stale generated types and incompatible changes to an existing contract before release.
 - **API-002** Validate deterministic fixtures and HTTP responses against the same success and error schemas. Malformed responses fail visibly.
 - **API-003** Display map statuses and alerts through one client. Preserve area and species selection. Open directly to the map without a modal, cached badge or preset toolbar. Keep synthetic decisions in tests.
-- **API-004** Require current, consistent evidence. Apply restrictive emergency orders before displaying an opening. Missing, stale, conflicting or unverified evidence and failed requests must never grant permission or select a sample fallback.
+- **API-004** Require current, consistent evidence for live date-specific queries. Apply restrictive emergency orders before displaying an opening. Missing, stale, conflicting or unverified live evidence and failed requests must never grant permission or select a sample fallback. A validated dated publication may display its own reported statuses and limits with the single source timestamp; this does not independently establish current permission.
 - **API-005** Reject a Stable build without HTTPS API configuration. Keep test and Preview fixtures out of the Stable bundle.
 
 ## Limits

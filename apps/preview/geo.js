@@ -146,17 +146,16 @@ function requestLocation(recenter=false) {
  }
 }
 
-window.renderGeo=({areas,a,s,states,table,visible,marineBoundaries,boundariesUnavailable})=>{
+window.renderGeo=({areas,a,s,states,table,visible,marineBoundaries})=>{
  observer?.disconnect();clearTimeout(timer);cancelAnimationFrame(frame)
  redrawVisibleMap=undefined
  if(previousArea!==undefined&&a!==previousArea)cancelPendingCenter()
  previousArea=a
  if(!visible)return
- const el=document.getElementById('geo'), actions=document.getElementById('actions'),warn=document.getElementById('failed')
+ const el=document.getElementById('geo'), actions=document.getElementById('actions')
  document.getElementById('location-status').textContent=locationStatus
  if(!marineBoundaries){
    actions.hidden=true
-   warn.textContent=boundariesUnavailable?'Map boundaries unavailable · ':'Loading map boundaries… · '
    return
  }
  useBoundaries(marineBoundaries)
@@ -197,7 +196,7 @@ window.renderGeo=({areas,a,s,states,table,visible,marineBoundaries,boundariesUna
      used.add(key)
      if(!cache.has(key)){
        const img=new Image();img.alt='';img.draggable=false
-       img.onerror=()=>{img.hidden=true;if(img.isConnected)document.getElementById('failed').textContent='Tiles unavailable · ' }
+       img.onerror=()=>{img.hidden=true}
        img.src='https://tile.openstreetmap.org/'+key+'.png'
        const seaMark=new Image()
        seaMark.alt=''
@@ -215,7 +214,6 @@ window.renderGeo=({areas,a,s,states,table,visible,marineBoundaries,boundariesUna
      seaMark.remove()
      if(cache.size>45)cache.delete(key)
    }
-   warn.textContent=tiles.querySelector('[hidden]')?'Tiles unavailable · ':''
  }
  function positionLabels(halfWidth,halfHeight,compact,focusedZone) {
    const mapBox=el.getBoundingClientRect()

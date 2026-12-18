@@ -92,7 +92,6 @@ function mapResults(locations: Area[], species: Species[], rules: (Rules | null)
 
 function presentSnapshot(snapshot: Payloads['snapshot']) {
   if (snapshot.date > queryDate) throw new Error('Future rules snapshot')
-  const archived = snapshot.date < queryDate
   if (!snapshot.areas.some(({ id }) => areas.includes(id)) ||
       !originalSnapshotSpecies.every(({ id }) => hasUnique(snapshot.species, id))) {
     throw new Error('Incomplete or ambiguous rules snapshot')
@@ -111,13 +110,13 @@ function presentSnapshot(snapshot: Payloads['snapshot']) {
       if (rule.status !== 'unknown' || rule.limit !== undefined) {
         throw new Error('Beach harvest requires beach-specific rules')
       }
-      return archived ? null : rule
+      return rule
     })
   })
   return {
-    table: archived ? unknownTable() : snapshotRules.map(rows => rows.map(rule => statusCodes.indexOf(rule?.status ?? 'unknown'))),
-    limits: archived ? [] : snapshotRules.map(rows => rows.map(rule => rule?.limit ?? null)),
-    snapshotRules, snapshotDate: snapshot.date, archived,
+    table: snapshotRules.map(rows => rows.map(rule => statusCodes.indexOf(rule?.status ?? 'unknown'))),
+    limits: snapshotRules.map(rows => rows.map(rule => rule?.limit ?? null)),
+    snapshotRules, snapshotDate: snapshot.date,
     areaNames: areas.map(id => snapshot.areas.find(area => area.id === id)?.name),
     speciesNames: fish.map(id => snapshot.species.find(species => species.id === id)?.name),
     alerts: null, syncedAt: null,
@@ -129,7 +128,8 @@ export async function loadMap() {
   if (usingSnapshot) {
     const path = __STABLE__ ? '/api/v1/snapshot.json' : '/api/v1/preview-snapshot.json'
     const snapshot = validate('snapshot', await fetchMapJson(path, __API_ORIGIN__ || location.origin))
-    if (queryDate !== pacificDate()) throw new Error('Query date changed')
+    // The publication is date-independent; compare its date to Pacific time at receipt.
+    queryDate = pacificDate()
     return presentSnapshot(snapshot)
   }
 
@@ -145,5 +145,5 @@ export async function loadMap() {
   const first = snapshots[0]?.syncedAt
   const syncedAt = first != null && snapshots.every(snapshot => snapshot?.syncedAt === first)
     ? new Date(first).toISOString() : null
-  return { ...mapResults(locations, species, rules, alerts), syncedAt, snapshotRules: null, snapshotDate: null, archived: false }
+  return { ...mapResults(locations, species, rules, alerts), syncedAt, snapshotRules: null, snapshotDate: null }
 }
