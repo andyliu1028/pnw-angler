@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 import wdfwCatalog from '../fixtures/fish-id-guide.json';
 
 const localPreview = process.env.PREVIEW_API_TEST_URL || 'http://127.0.0.1:4175/preview/';
@@ -511,6 +511,49 @@ test('hosted Preview requires a valid invite before entering Fish ID and submits
   await expect(modal.getByText(/saved Fish ID invite is no longer valid/)).toBeVisible();
   expect(uploads).toBe(2);
   expect(await page.evaluate(token => JSON.stringify([localStorage, sessionStorage]).includes(token), bearerFor(invite).slice(7))).toBe(false);
+});
+
+test('hosted Preview checks a saved invite without opening the dialog and cancels the check on navigation', async ({ page }) => {
+  let holdCheck: ((route: Route) => void) | undefined;
+  function nextInviteCheck() {
+    return new Promise<Route>(resolve => { holdCheck = resolve; });
+  }
+  await page.route('https://tile.openstreetmap.org/**', route => route.abort());
+  await page.route(endpoint + '/availability', route => {
+    if (route.request().method() === 'POST' && holdCheck) {
+      const hold = holdCheck;
+      holdCheck = undefined;
+      hold(route);
+      return;
+    }
+    return route.fulfill({ json: available });
+  });
+  await page.goto(hostedPreview);
+  await openDesktopView(page, 'Fish ID');
+  await enterInvite(page, '01234');
+  await expect(page.locator('#fish-id-input')).toBeAttached();
+
+  await openDesktopView(page, 'Catch');
+  const pending = nextInviteCheck();
+  await openDesktopView(page, 'Fish ID');
+  const check = await pending;
+  await expect(page.locator('#other h2')).toHaveText('Catch Record');
+  await expect(page.locator('#fish-id-entry')).toBeHidden();
+  await check.fulfill({ json: available });
+  await expect(page.locator('#fish-id-input')).toBeAttached();
+  await expect(page.locator('#fish-id-entry')).toBeHidden();
+
+  await openDesktopView(page, 'Catch');
+  const secondPending = nextInviteCheck();
+  await openDesktopView(page, 'Fish ID');
+  const secondCheck = await secondPending;
+  const aborted = page.waitForEvent('requestfailed', { predicate: request => request === secondCheck.request() });
+  await openDesktopView(page, 'Map');
+  await aborted;
+  await expect(page.locator('#fish-id-input')).toHaveCount(0);
+  await expect(page.locator('#fish-id-entry')).toBeHidden();
+  await openDesktopView(page, 'Fish ID');
+  await expect(page.locator('#fish-id-input')).toBeAttached();
 });
 
 test('hosted Preview remembers the invite across reload and replaces it after server rejection', async ({ page }) => {
