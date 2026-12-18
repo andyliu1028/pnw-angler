@@ -1,5 +1,26 @@
 {
   "api/v1/snapshot.json": "9413bc9a1bb39bca244de3cd25e5067931f77d1114f477e2c68d3ae62e282deb",
-  "assets/index-CjlAVf4o.js": "88417da4f252eed8d7f3fa0d1c713ec40cd883b54af62fd949d2b912b44dcf4c",
-  "index.html": "394d5c1315949f1268a80b79fe6b6d10b87ace7fe654a516326a7172571f25fe"
+  "assets/index-C-e7s3FN.js": "6fa58ea04739e41e325bcf2069567aa3a1154471e8768a2b1bf1628ca613675c",
+  "guide/NOTICE.txt": "efad2cb8d72a9630ba0ff6a80dac2e8fb678f0ad7f0ea4acf30f0136d0fa92c3",
+  "guide/rockfish/black.jpg": "50e21c4deac560aa36bd0f995380d861b28435a11377d6be85e351c690f64e97",
+  "guide/rockfish/canary.jpg": "d43a00b5fe07ee9f1b005f96e03b2c0568dc283fd7befc82073471ccfe131ab5",
+  "guide/rockfish/copper.jpg": "be048614ae5a2e6053724e4f4e5c40867650b3eea455785f9e5b1940947a7336",
+  "guide/rockfish/quillback.jpg": "08af62d5580fa0ce645c9329695f08178d1f790e18b308a5d1bc2b5cbda7b9e2",
+  "guide/rockfish/yelloweye.jpg": "ac8d53ac38dd064b8c95b3ee371181aff93204432a60b6a79de8d8852e7cfd33",
+  "guide/salmon/chinook-body.jpg": "de5240f30e7c8b23d36aa5b3d87a8c00bed0f7768538b179e09548d5c13c5f5a",
+  "guide/salmon/chinook-jaw.jpg": "5ea2382e3a5dcc0d6ac7e3ed62ef6ea289d26827ba3e0f8cf177356190e20326",
+  "guide/salmon/chinook-tail.jpg": "a2f3a9108f557be9428378fb1686d18731957dcead5c72b42bc4077a96fb0150",
+  "guide/salmon/chum-body.jpg": "ff8c5125a63cad62d20cb7d0eb218bfdccedaba7b248de1a3caa9fdc7f5954e7",
+  "guide/salmon/chum-jaw.jpg": "70837028ddb8075faa2625dc598b957e21300499c1e36bfb7d9e2a90d94fbb9e",
+  "guide/salmon/chum-tail.jpg": "46153950284da2ef5151ece3987db47fc0a47f402bc720b22bf9ada2dc9009e1",
+  "guide/salmon/coho-body.jpg": "3aadc04352568c358768f8494c87879ff5fd84b3cc3f19abadb4b720dce08bb9",
+  "guide/salmon/coho-jaw.jpg": "7ef3d08945a286fdb82754e1438f8b81a7882cf12ff3f83b478ce3c54b2dba72",
+  "guide/salmon/coho-tail.jpg": "48f15af7dfb2c7d141eb8ae0d9e44e5bde0b02923d00a9ea5ac3275c14f48053",
+  "guide/salmon/pink-body.jpg": "b0b0594bbab08b79c29da961fa4a3aa638c52e4b297e060710a5938bc4f2af0f",
+  "guide/salmon/pink-jaw.jpg": "0b1be7c96162bddcb52f72a21d185cf900a431757e6e2ac3733d8e3a5efc5612",
+  "guide/salmon/pink-tail.jpg": "68d1407e4d549fd2699a7cde4a3e9113164d7099eb409b67ea6350351116a4c1",
+  "guide/salmon/sockeye-body.jpg": "8e73073baf1a16c8ffa1f3d9b744ba012d3f964a5737520daa24b9fa1f30dfdb",
+  "guide/salmon/sockeye-jaw.jpg": "2618f9f1dbcefc81d855b1133a533dcc3fadd942e0b8de193419bdf501e10737",
+  "guide/salmon/sockeye-tail.jpg": "09e24dead35ce76980a35bf96f0772ce190f67239425ddce2e7e56f95fe8888e",
+  "index.html": "dfb60586bad36c56c1223af0baa25ec75dadea39a3c15abc35fa5b11d411195e"
 }
