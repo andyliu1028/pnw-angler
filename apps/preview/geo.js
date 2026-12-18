@@ -1,5 +1,3 @@
-import stableBoundaries from './marine-boundaries.json'
-
 (()=>{
 // Label anchors are approximate. The filled shapes use the simplified WDFW layer.
 const labelAnchors={
@@ -115,13 +113,12 @@ window.renderGeo=({areas,a,s,states,table,visible,marineBoundaries,boundariesUna
  previousArea=a
  if(!visible)return
  const el=document.getElementById('geo'), actions=document.getElementById('actions'),warn=document.getElementById('failed')
- const boundaries=__STABLE__?stableBoundaries:marineBoundaries
- if(!boundaries){
+ if(!marineBoundaries){
    actions.hidden=true
    warn.textContent=boundariesUnavailable?'Map boundaries unavailable · ':'Loading map boundaries… · '
    return
  }
- useBoundaries(boundaries)
+ useBoundaries(marineBoundaries)
  const controls=[document.getElementById('mapBtns'),document.getElementById('mapCredit')]
  el.innerHTML='<svg aria-hidden="true"></svg><div id="tiles"></div><svg aria-label="Marine areas"></svg>'
  const [coast,tiles,overlay]=el.children

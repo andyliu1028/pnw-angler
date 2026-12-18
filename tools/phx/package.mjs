@@ -1,7 +1,7 @@
 // The locked publisher runs npm run build in apps/web-demo with SOURCE_SHA.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { digest, readManifest, stable } from './smoke.mjs';
@@ -64,10 +64,19 @@ if (mode !== undefined) {
     createEmpty(out);
     const root = join(out, 'stable');
     workspaceBuild('stable', root);
-    execFileSync(process.execPath, ['--import', 'tsx', 'apps/api/export-snapshot.ts', join(root, 'api/v1/snapshot.json')], {
-      cwd: repo,
-      stdio: 'inherit',
-    });
+    const reference = process.env.PNW_REFERENCE_DATA_DIR;
+    const api = join(root, 'api/v1');
+    mkdirSync(api, { recursive: true });
+    if (reference) {
+      copyFileSync(join(resolve(reference), 'stable-snapshot.json'), join(api, 'snapshot.json'));
+      copyFileSync(join(resolve(reference), 'marine-boundaries.json'), join(api, 'marine-boundaries.json'));
+    } else {
+      execFileSync(process.execPath, ['--import', 'tsx', 'apps/api/export-snapshot.ts', join(api, 'snapshot.json')], {
+        cwd: repo,
+        stdio: 'inherit',
+      });
+      copyFileSync(join(repo, 'apps/preview/marine-boundaries.json'), join(api, 'marine-boundaries.json'));
+    }
     writeFileSync(join(out, 'stable.json'), JSON.stringify(readRoot(root), null, 2) + '\n');
     assemble(root, join(out, 'site'));
   } else if (mode === '--assemble' && first && second) {

@@ -232,7 +232,7 @@ function showDataSource(syncedAt, snapshotDate, { archived=false, unavailable=fa
 }
 
 async function reloadBoundaries() {
-  if(__STABLE__||marineBoundaries||boundariesLoading)return
+  if(marineBoundaries||boundariesLoading)return
   boundariesLoading=true
   boundariesUnavailable=false
   try {

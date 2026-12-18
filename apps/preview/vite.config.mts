@@ -1,13 +1,14 @@
 import { readFileSync } from 'node:fs'
 import { defineConfig, type Connect, type Plugin } from 'vite'
 
-function previewFixtures(): Plugin {
+function mapFixtures(stable: boolean): Plugin {
   const serveFixtures: Connect.NextHandleFunction = (request, response, next) => {
     const path = request.url?.split('?')[0]
-    if (request.method !== 'GET' || (path !== '/api/v1/preview-snapshot.json' && path !== '/api/v1/marine-boundaries.json')) {
+    const previewSnapshot = !stable && path === '/api/v1/preview-snapshot.json'
+    if (request.method !== 'GET' || (!previewSnapshot && path !== '/api/v1/marine-boundaries.json')) {
       return next()
     }
-    const data = path === '/api/v1/preview-snapshot.json'
+    const data = previewSnapshot
       ? import('../api/snapshot').then(({ createSnapshot }) => JSON.stringify(createSnapshot()))
       : Promise.resolve().then(() => readFileSync(new URL('./marine-boundaries.json', import.meta.url), 'utf8'))
     data.then(body => {
@@ -17,7 +18,7 @@ function previewFixtures(): Plugin {
     }).catch(next)
   }
   return {
-    name: 'pnw-preview-data-fixtures',
+    name: 'pnw-map-data-fixtures',
     configureServer(server) {
       server.middlewares.use(serveFixtures)
     },
@@ -42,7 +43,7 @@ export default defineConfig(({ command, isPreview }) => {
   }
   return {
     base: stable ? '/' : '/preview/',
-    plugins: stable ? [] : [previewFixtures()],
+    plugins: [mapFixtures(stable)],
     define: {
       __API_ORIGIN__: JSON.stringify(origin),
       __STABLE__: JSON.stringify(stable),

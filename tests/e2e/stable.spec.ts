@@ -3,18 +3,21 @@ import { createSnapshot } from '../../apps/api/snapshot';
 
 const url = process.env.STABLE_TEST_URL || 'http://127.0.0.1:4176/';
 const api = '**/api/v1/snapshot.json';
+const boundaries = '**/api/v1/marine-boundaries.json';
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-17T20:00:00Z'));
   await page.route('https://tile.openstreetmap.org/**', route => route.abort());
 });
 
-test('Stable gets dated rules from the snapshot API', async ({ page }) => {
+test('Stable gets dated rules and marine boundaries at runtime', async ({ page }) => {
   const data = createSnapshot();
   await page.route(api, route => route.fulfill({ json: data }));
   const snapshot = page.waitForResponse(api);
+  const geometry = page.waitForResponse(boundaries);
   await page.goto(url);
   expect((await snapshot).ok()).toBe(true);
+  expect((await geometry).ok()).toBe(true);
 
   await expect(page).toHaveTitle('PNW Angler • Stable');
   await expect(page.locator('#data-source time')).toHaveAttribute('datetime', data.date);
@@ -30,6 +33,15 @@ test('Stable clears rule statuses when the API fails', async ({ page }) => {
   await expect(page.locator('#data-source')).toHaveText('Regulations unavailable');
   await expect(page.locator('#cards .badge')).toHaveCount(0);
   await expect(page.locator('#geo')).toBeVisible();
+});
+
+test('Stable keeps verified rules available when marine boundaries fail', async ({ page }) => {
+  await page.route(api, route => route.fulfill({ json: createSnapshot() }));
+  await page.route(boundaries, route => route.fulfill({ json: { bounds: [], areas: {} } }));
+  await page.goto(url);
+  await expect(page.locator('#failed')).toContainText('Map boundaries unavailable');
+  await expect(page.locator('#geo [data-zone]')).toHaveCount(0);
+  await expect(page.locator('#cards .active')).toContainText('RESTRICTED');
 });
 
 test('Stable shows rules from the earlier eight-area, six-species snapshot where available', async ({ page }) => {
