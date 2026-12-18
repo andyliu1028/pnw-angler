@@ -29,6 +29,8 @@ In wide windows, open the hamburger menu to switch views. On the map, use the ru
 
 Tap an area label or polygon on the map to switch marine areas. The area sheet stays focused on the selected area. Select a species card to expand its rule details in place. Select it again to collapse the details. Search filters species.
 
+When the browser shares a location near the map's coverage, the map starts zoomed in around it. Otherwise the map starts with all supported marine areas in view. Use **Reset map** to return to that overview. Select a marine area on the map to see its rules.
+
 Find shellfish in species search or **More Species**. Crab and spot shrimp rules follow the selected marine area. Clam, oyster and mussel details show general public-beach limits and link to the beach lookup and the state's shellfish safety map. Razor clam details link to the confirmed dig schedule.
 
 The page shows **WDFW snapshot** and its date above the map when Preview uses the bundled rules. The statewide snapshot covers all 16 WDFW marine areas, including 2-1, 2-2, 8-1 and 8-2. Use Reset map to fit the coast and inland waters, or zoom in when neighboring labels are close. Expanded species cards show supplied season details, limits and pier or subarea exceptions. When the provider reports a WDFW sync time for all displayed areas, the page shows **Synced on** with that time in Pacific time. The map legend lists only rule statuses. Species without a result have no status badge. The rule sheet and detail omit coverage summaries and timestamps.

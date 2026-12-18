@@ -23,6 +23,9 @@ const labelAnchors={
 const merc=(lat,lng)=>[(lng+180)/360,(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2]
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v))
 const [west,south,east,north]=marineBoundaries.bounds
+const mapBounds={west:west-.6,south:south-.6,east:east+.6,north:north+.6}
+const minCenter=merc(mapBounds.north,mapBounds.west)
+const maxCenter=merc(mapBounds.south,mapBounds.east)
 const worldRings=Object.fromEntries(Object.entries(marineBoundaries.areas).map(([id,polygons])=>[
  id,polygons.flatMap(polygon=>polygon.map(ring=>ring.map(([lng,lat])=>merc(lat,lng)))),
 ]))
@@ -33,10 +36,75 @@ const worldBounds=Object.fromEntries(Object.entries(worldRings).map(([id,rings])
 }))
 const labelGap=4
 const minZoom=5,maxZoom=15
+const initialLocationZoom=11
+const maxLocationAccuracy=10000 // Meters at the city-scale default zoom.
 let center,zoom,observer,timer,frame,fitBounds=true
+let locationRequested=false,allowLocation=true,initialLocation,redrawVisibleMap,previousArea
 const cache=new Map()
+
+function cancelInitialLocation() {
+ allowLocation=false
+ initialLocation=undefined
+}
+
+// Match the map's even-odd fill so being inside a hole does not count as coverage.
+function insideArea([x,y],rings) {
+ let inside=false
+ for(const ring of rings){
+   for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+     const [xi,yi]=ring[i],[xj,yj]=ring[j]
+     if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)inside=!inside
+   }
+ }
+ return inside
+}
+
+function applyInitialLocation(areas,width,height) {
+ if(!initialLocation||width<=0||height<=0)return
+ const location=initialLocation
+ cancelInitialLocation()
+
+ const scale=256*2**initialLocationZoom
+ const [x,y]=location,halfWidth=width/2/scale,halfHeight=height/2/scale
+ const left=x-halfWidth,right=x+halfWidth,top=y-halfHeight,bottom=y+halfHeight
+ const inView=([px,py])=>px>=left&&px<=right&&py>=top&&py<=bottom
+ const showsArea=areas.some(id=>{
+   if(inView(merc(...labelAnchors[id])))return true
+   const [areaLeft,areaTop,areaRight,areaBottom]=worldBounds[id]
+   if(areaRight<left||areaLeft>right||areaBottom<top||areaTop>bottom)return false
+   const rings=worldRings[id]
+   return rings.some(ring=>ring.some(inView))||insideArea(location,rings)
+ })
+ if(!showsArea)return
+ fitBounds=false
+ center=location
+ zoom=initialLocationZoom
+}
+
+function requestInitialLocation() {
+ if(locationRequested)return
+ locationRequested=true
+ try {
+   navigator.geolocation?.getCurrentPosition(({coords})=>{
+     const {latitude,longitude,accuracy}=coords
+     if(!allowLocation||
+       !Number.isFinite(accuracy)||accuracy<0||accuracy>maxLocationAccuracy||
+       !(latitude>=mapBounds.south&&latitude<=mapBounds.north&&
+         longitude>=mapBounds.west&&longitude<=mapBounds.east))return
+     initialLocation=merc(latitude,longitude)
+     redrawVisibleMap?.()
+   },cancelInitialLocation,{timeout:5000})
+ } catch {
+   // The map already shows its statewide fit if location is unavailable.
+   cancelInitialLocation()
+ }
+}
+
 window.renderGeo=({areas,a,s,states,table,visible})=>{
  observer?.disconnect();clearTimeout(timer);cancelAnimationFrame(frame)
+ redrawVisibleMap=undefined
+ if(previousArea!==undefined&&a!==previousArea)cancelInitialLocation()
+ previousArea=a
  if(!visible)return
  const el=document.getElementById('geo'), actions=document.getElementById('actions'),warn=document.getElementById('failed')
  const controls=[document.getElementById('mapBtns'),document.getElementById('mapCredit')]
@@ -126,8 +194,7 @@ window.renderGeo=({areas,a,s,states,table,visible})=>{
    })
  }
  function draw(){
-   const low=merc(north+.6,west-.6),high=merc(south-.6,east+.6)
-   center=center.map((v,i)=>clamp(v,low[i],high[i]))
+   center=center.map((v,i)=>clamp(v,minCenter[i],maxCenter[i]))
    coast.innerHTML=window.drawCoast?.(project,w,h)||''
    for(const item of cache.values())if(item[0].parentNode===tiles)position(item)
    clearTimeout(timer);timer=setTimeout(loadTiles,100)
@@ -160,6 +227,7 @@ window.renderGeo=({areas,a,s,states,table,visible})=>{
  }
  const schedule=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(draw)}
  function change(x,y,toX,toY,dz){
+   cancelInitialLocation()
    fitBounds=false
    const before=scale();zoom=clamp(zoom+dz,minZoom,maxZoom)
    center[0]+=(x-cx)/before-(toX-cx)/scale()
@@ -169,6 +237,7 @@ window.renderGeo=({areas,a,s,states,table,visible})=>{
  function size(){
    w=el.clientWidth;h=el.clientHeight;cx=w/2;cy=h/2
    actions.hidden=h<228
+   applyInitialLocation(areas,w,h)
    if(fitBounds)return reset()
    draw()
  }
@@ -177,13 +246,14 @@ window.renderGeo=({areas,a,s,states,table,visible})=>{
  const buttons=actions.querySelectorAll('button')
  buttons[0].onclick=()=>change(cx,cy,cx,cy,1)
  buttons[1].onclick=()=>change(cx,cy,cx,cy,-1)
- buttons[2].onclick=reset
+ buttons[2].onclick=()=>{cancelInitialLocation();reset()}
  const local=e=>{const b=el.getBoundingClientRect();return [e.clientX-b.left,e.clientY-b.top]}
  el.onwheel=e=>{e.preventDefault();const p=local(e);change(...p,...p,clamp(-e.deltaY*(e.deltaMode?.04:.003),-1,1))}
  el.onkeydown=e=>{
    const target=e.target.closest('g[data-zone]')
    if(target && ['Enter',' '].includes(e.key)){
      e.preventDefault()
+     cancelInitialLocation()
      window.choose(Number(target.dataset.zone),s)
      document.querySelector(`#geo g[data-zone="${target.dataset.zone}"]`)?.focus()
      return
@@ -202,6 +272,7 @@ window.renderGeo=({areas,a,s,states,table,visible})=>{
  }
  el.onpointerdown=e=>{
    if(e.button!==0)return
+   cancelInitialLocation()
    el.setPointerCapture(e.pointerId)
    start=local(e);touches.set(e.pointerId,start)
    zone=touches.size===1?e.target.closest('[data-zone]')?.dataset.zone:undefined
@@ -220,5 +291,7 @@ window.renderGeo=({areas,a,s,states,table,visible})=>{
    if(e.type==='pointerup'&&zone!==undefined)window.choose(Number(zone),s)
    zone=undefined
  }
+ redrawVisibleMap=()=>{if(el.isConnected)size()}
+ requestInitialLocation()
 }
 })()
