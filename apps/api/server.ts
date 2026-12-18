@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage } from 'node:http';
-import { validate, validateDate, validateError } from '../../packages/contracts';
+import { fishIdGuideV2MediaType, validate, validateDate, validateError } from '../../packages/contracts';
 import {
   areas, emergencyRules, resolveMapSelection, sourceDocuments, species,
 } from '../../packages/regulations/src';
@@ -78,13 +78,13 @@ function queryDate(url: URL) {
 }
 
 async function loadFishIdGuide(path: string | undefined) {
-  if (!path) return validate('fishIdGuide', bundledFishIdGuide);
+  if (!path) return validate('fishIdGuideV2', bundledFishIdGuide);
   const contents = await readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => {
     if (error.code !== 'ENOENT') throw error;
     return null;
   });
   const guide: unknown = contents === null ? bundledFishIdGuide : JSON.parse(contents);
-  return validate('fishIdGuide', guide);
+  return validate('fishIdGuideV2', guide);
 }
 
 // Local HTTP contract target. The bundled publication is historical and has
@@ -122,9 +122,9 @@ export function createApi({
       response.setHeader('Access-Control-Expose-Headers', 'X-PNW-Data');
       response.setHeader('Vary', 'Origin');
     }
-    const send = (status: number, data: unknown) => {
+    const send = (status: number, data: unknown, mediaType = 'application/json') => {
       const json = JSON.stringify(data);
-      response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-PNW-Data': 'reference' });
+      response.writeHead(status, { 'Content-Type': mediaType, 'Cache-Control': 'no-store', 'X-PNW-Data': 'reference' });
       response.end(json);
     };
     const fail = (status: number, error: string) => send(status, validateError({ error }));
@@ -183,7 +183,11 @@ export function createApi({
             if (!verifyInvite()) return;
           }
           try {
-            return send(200, await loadFishIdGuide(hostedFishId?.speciesGuidePath));
+            const guide = await loadFishIdGuide(hostedFishId?.speciesGuidePath);
+            if (url.searchParams.get('guide') === '2') return send(200, guide, fishIdGuideV2MediaType);
+            return send(200, guide.map(({ commonName, scientificName, traits, sourceUrl }) => (
+              { commonName, scientificName, traits, sourceUrl }
+            )));
           } catch {
             return failFishRequest(503, 'Fish ID guide is unavailable');
           }

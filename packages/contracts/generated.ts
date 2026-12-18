@@ -192,6 +192,20 @@ export interface components {
             /** Format: uri */
             sourceUrl: string;
         }[];
+        FishIdGuideV2: {
+            commonName: string;
+            scientificName: string;
+            traits: string;
+            /** Format: uri */
+            sourceUrl: string;
+            image?: {
+                /** Format: uri */
+                url: string;
+                /** Format: uri */
+                sourceUrl: string;
+                credit: string;
+            };
+        }[];
         FishIdentification: {
             fish: {
                 matches: components["schemas"]["FishMatch"][];
@@ -438,20 +452,24 @@ export interface operations {
     };
     fishIdGuide: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Set to 2 to include optional image metadata. */
+                guide?: "2";
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Fish species and identification traits */
+            /** @description Fish species and identification traits. The version 2 media type is returned when guide=2. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["FishIdGuide"];
+                    "application/vnd.pnw-angler.fish-id-guide.v2+json": components["schemas"]["FishIdGuideV2"];
                 };
             };
             /** @description Fish ID is paused because of repeated incorrect invites */

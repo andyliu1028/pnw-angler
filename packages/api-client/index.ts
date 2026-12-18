@@ -1,5 +1,5 @@
 import {
-  parseWdfwSyncTime, validate, validateDate, validateError, validateId,
+  fishIdGuideV2MediaType, parseWdfwSyncTime, validate, validateDate, validateError, validateId,
   type Alert, type Payloads, type Rules, type Status,
 } from '../contracts/index';
 
@@ -75,12 +75,13 @@ export class FishIdentificationError extends Error {
 
 const fishIdentificationPath = '/api/v1/fish-identification';
 
-async function fishIdentificationResponse<K extends 'fishIdentification' | 'fishIdentificationAvailability' | 'verifyFishIdInvite' | 'fishIdGuide'>(
+async function fishIdentificationResponse<K extends 'fishIdentification' | 'fishIdentificationAvailability' | 'verifyFishIdInvite' | 'fishIdGuideV2'>(
   key: K,
   response: Response,
 ) {
   if (response.status !== 200) throw new FishIdentificationError(response.status);
-  if (response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json') {
+  const mediaType = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
+  if (mediaType !== 'application/json' && !(key === 'fishIdGuideV2' && mediaType === fishIdGuideV2MediaType)) {
     throw new Error('Expected a JSON Fish ID response');
   }
   return validate(key, await response.json());
@@ -120,7 +121,7 @@ export async function verifyFishIdInvite(code: string, signal: AbortSignal) {
 }
 
 export async function fetchFishIdGuide(signal: AbortSignal, inviteToken?: string) {
-  const response = await fetch(fishIdentificationPath, {
+  const response = await fetch(fishIdentificationPath + '?guide=2', {
     method: 'GET',
     headers: inviteToken ? { Authorization: 'Bearer ' + inviteToken } : undefined,
     cache: 'no-store',
@@ -128,7 +129,7 @@ export async function fetchFishIdGuide(signal: AbortSignal, inviteToken?: string
     redirect: 'error',
     signal,
   });
-  return fishIdentificationResponse('fishIdGuide', response);
+  return fishIdentificationResponse('fishIdGuideV2', response);
 }
 
 export async function identifyFish(photo: Blob, signal: AbortSignal, invite?: string | { inviteToken: string }) {

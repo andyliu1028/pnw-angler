@@ -23,11 +23,17 @@ const candidates = {
   ],
 };
 
+const rockfishImage = {
+  url: 'https://upload.wikimedia.org/wikipedia/commons/a/ab/Example.jpg',
+  sourceUrl: 'https://commons.wikimedia.org/wiki/File:Example.jpg',
+  credit: 'Test author · Public domain',
+};
 const guide = [
   {
     commonName: 'Black rockfish',
     scientificName: 'sebastes melanops',
     traits: 'Rockfish markings from the server',
+    image: rockfishImage,
     sourceUrl: 'https://wdfw.wa.gov/species-habitats/species/sebastes-melanops',
   },
   {
@@ -36,10 +42,17 @@ const guide = [
     traits: 'Salmon markings from the server',
     sourceUrl: 'https://wdfw.wa.gov/species-habitats/species/oncorhynchus-kisutch',
   },
+  {
+    commonName: 'Lingcod',
+    scientificName: 'Ophiodon elongatus',
+    traits: 'Lingcod markings from the server',
+    sourceUrl: 'https://wdfw.wa.gov/species-habitats/species/ophiodon-elongatus',
+  },
 ];
 
 async function mockUploads(page: Page, upload: Parameters<Page['route']>[1]) {
-  await page.route(endpoint, (route, request) => request.method() === 'GET'
+  await page.route(rockfishImage.url, route => route.fulfill({ contentType: png.mimeType, body: png.buffer }));
+  await page.route(/\/api\/v1\/fish-identification(?:\?guide=2)?$/, (route, request) => request.method() === 'GET'
     ? route.fulfill({ json: guide })
     : upload(route, request));
 }
@@ -92,14 +105,36 @@ test('Fish ID previews locally, sends only on request and keeps matches separate
   const top = page.locator('#fish-id-top-guide');
   await expect(top.getByRole('heading', { name: 'Black rockfish' })).toBeVisible();
   await expect(top).toContainText('Rockfish markings from the server');
+  const image = top.getByRole('img', { name: 'Black rockfish' });
+  await image.scrollIntoViewIfNeeded();
+  await expect(image).toHaveJSProperty('naturalWidth', 1);
+  await expect(top.getByRole('link', { name: rockfishImage.credit })).toHaveAttribute('href', rockfishImage.sourceUrl);
   await expect(top.getByRole('link', { name: 'WDFW identification reference' })).toHaveAttribute('href', guide[0].sourceUrl);
   await page.getByText('WDFW species guide', { exact: true }).click();
+  const guideShortcuts = page.locator('.guide-shortcuts').getByRole('button');
+  await expect(guideShortcuts).toHaveText(['Salmon', 'Rockfish', 'Lingcod', 'More Species…']);
+  await guideShortcuts.getByText('Salmon', { exact: true }).click();
+  const salmon = page.getByRole('dialog', { name: 'Salmon', exact: true });
+  await expect(salmon.locator('.item')).toHaveText(['Coho salmon']);
+  await salmon.getByRole('button', { name: 'Coho salmon', exact: true }).click();
+  await expect(page.locator('#fish-id-manual-entry')).toContainText('Salmon markings from the server');
+  await guideShortcuts.getByText('Rockfish', { exact: true }).click();
+  const rockfish = page.getByRole('dialog', { name: 'Rockfish', exact: true });
+  await expect(rockfish.locator('.item')).toHaveText(['Black rockfish']);
+  await rockfish.getByRole('button', { name: 'Black rockfish', exact: true }).click();
+  const manual = page.locator('#fish-id-manual-entry');
+  await expect(manual).toContainText('Rockfish markings from the server');
+  await expect(manual.getByRole('img', { name: 'Black rockfish' })).toBeVisible();
+  await guideShortcuts.getByText('Lingcod', { exact: true }).click();
+  await expect(manual).toContainText('Lingcod markings from the server');
+  await expect(manual.getByRole('img')).toHaveCount(0);
   await selectGuideSpecies(page, 'Coho salmon');
   await expect(page.locator('#fish-id-manual-entry')).toContainText('Salmon markings from the server');
   const moreSpecies = page.getByRole('button', { name: 'More Species…' });
   await expect(moreSpecies).toBeFocused();
   await moreSpecies.click();
   const picker = page.getByRole('dialog', { name: 'Select species' });
+  await expect(picker.locator('.item')).toHaveText(['Black rockfish', 'Coho salmon', 'Lingcod']);
   await expect(picker.getByRole('button', { name: 'Coho salmon' })).toHaveAttribute('aria-current', 'true');
   await page.keyboard.press('Escape');
   await expect(picker).toBeHidden();

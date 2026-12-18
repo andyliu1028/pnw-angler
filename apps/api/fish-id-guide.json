@@ -3,78 +3,143 @@
     "commonName": "Chinook Salmon",
     "scientificName": "Oncorhynchus tshawytscha",
     "traits": "In the ocean, look for black gums and dark spotting across both halves of the tail.",
-    "sourceUrl": "https://wdfw.wa.gov/sites/default/files/2024-08/pacific-salmon-id-card-2024-4.pdf#page=1"
+    "sourceUrl": "https://wdfw.wa.gov/sites/default/files/2024-08/pacific-salmon-id-card-2024-4.pdf#page=1",
+    "image": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/e/ee/Chinook_salmon.png",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Chinook_salmon.png",
+      "credit": "Michael Humling / U.S. Fish and Wildlife Service · Public domain"
+    }
   },
   {
     "commonName": "Coho Salmon",
     "scientificName": "Oncorhynchus kisutch",
     "traits": "In the ocean, look for a pale gum line and tail spots usually limited to the upper half.",
-    "sourceUrl": "https://wdfw.wa.gov/sites/default/files/2024-08/pacific-salmon-id-card-2024-4.pdf#page=1"
+    "sourceUrl": "https://wdfw.wa.gov/sites/default/files/2024-08/pacific-salmon-id-card-2024-4.pdf#page=1",
+    "image": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/4/40/Salmon_coho_fish_oncorhynchus_kisutch.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Salmon_coho_fish_oncorhynchus_kisutch.jpg",
+      "credit": "Timothy Knepp / U.S. Fish and Wildlife Service · Public domain"
+    }
   },
   {
     "commonName": "Pink Salmon",
     "scientificName": "Oncorhynchus gorbuscha",
     "traits": "In the ocean, look for tiny scales and large oval markings across both halves of the tail.",
-    "sourceUrl": "https://wdfw.wa.gov/sites/default/files/2024-08/pacific-salmon-id-card-2024-4.pdf#page=1"
+    "sourceUrl": "https://wdfw.wa.gov/sites/default/files/2024-08/pacific-salmon-id-card-2024-4.pdf#page=1",
+    "image": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/1/1e/Pink_salmon_FWS.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Pink_salmon_FWS.jpg",
+      "credit": "Timothy Knepp / U.S. Fish and Wildlife Service · Public domain"
+    }
   },
   {
     "commonName": "Chum Salmon",
     "scientificName": "Oncorhynchus keta",
     "traits": "In the ocean, look for pale gums and an unspotted back and tail. Upright bars on the sides can be faint.",
-    "sourceUrl": "https://wdfw.wa.gov/sites/default/files/2024-08/pacific-salmon-id-card-2024-4.pdf#page=1"
+    "sourceUrl": "https://wdfw.wa.gov/sites/default/files/2024-08/pacific-salmon-id-card-2024-4.pdf#page=1",
+    "image": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/7/7f/Salmon_chum_fish_oncorhynchus_keta.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Salmon_chum_fish_oncorhynchus_keta.jpg",
+      "credit": "Timothy Knepp / U.S. Fish and Wildlife Service · Public domain"
+    }
   },
   {
     "commonName": "Sockeye Salmon",
     "scientificName": "Oncorhynchus nerka",
     "traits": "In the ocean, look for a conspicuous golden eye, pale gums, and an unspotted back and tail.",
-    "sourceUrl": "https://wdfw.wa.gov/sites/default/files/2024-08/pacific-salmon-id-card-2024-4.pdf#page=1"
+    "sourceUrl": "https://wdfw.wa.gov/sites/default/files/2024-08/pacific-salmon-id-card-2024-4.pdf#page=1",
+    "image": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/b/b4/Lake_Washington_Ship_Canal_Fish_Ladder_pamphlet_-_ocean_phase_Sockeye.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Lake_Washington_Ship_Canal_Fish_Ladder_pamphlet_-_ocean_phase_Sockeye.jpg",
+      "credit": "U.S. Government Printing Office · Public domain"
+    }
   },
   {
     "commonName": "Black Rockfish",
     "scientificName": "Sebastes melanops",
     "traits": "Look for gray and black mottling and a dark spot near the rear of the spiny dorsal fin.",
-    "sourceUrl": "https://wdfw.wa.gov/species-habitats/species/sebastes-melanops"
+    "sourceUrl": "https://wdfw.wa.gov/species-habitats/species/sebastes-melanops",
+    "image": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/6/6c/Sebastes_melanops.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Sebastes_melanops.jpg",
+      "credit": "Chad King / NOAA SIMoN · Public domain"
+    }
   },
   {
     "commonName": "Canary Rockfish",
     "scientificName": "Sebastes pinniger",
     "traits": "Look for three slanted orange bands on the head, bright fins, and a smooth underside of the lower jaw.",
-    "sourceUrl": "https://wdfw.wa.gov/species-habitats/species/sebastes-pinniger"
+    "sourceUrl": "https://wdfw.wa.gov/species-habitats/species/sebastes-pinniger",
+    "image": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/a1/Sebastes_pinniger.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Sebastes_pinniger.jpg",
+      "credit": "David Csepp / NOAA Fisheries · Public domain"
+    }
   },
   {
     "commonName": "Yelloweye Rockfish",
     "scientificName": "Sebastes ruberrimus",
     "traits": "Adults pair an orange-red body with a golden eye. Young fish often show two white stripes running along their sides.",
-    "sourceUrl": "https://wdfw.wa.gov/species-habitats/species/sebastes-ruberrimus"
+    "sourceUrl": "https://wdfw.wa.gov/species-habitats/species/sebastes-ruberrimus",
+    "image": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/5/57/Sebastes_ruberrimus_1.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Sebastes_ruberrimus_1.jpg",
+      "credit": "V. O’Connell / Alaska Department of Fish and Game · Public domain"
+    }
   },
   {
     "commonName": "Copper Rockfish",
     "scientificName": "Sebastes caurinus",
     "traits": "Body color varies. Look for bands fanning back from the eye and a pale stripe along the rear part of the lateral line.",
-    "sourceUrl": "https://wdfw.wa.gov/species-habitats/species/sebastes-caurinus"
+    "sourceUrl": "https://wdfw.wa.gov/species-habitats/species/sebastes-caurinus",
+    "image": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/1/1a/Sebastes_caurinus_2.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Sebastes_caurinus_2.jpg",
+      "credit": "Steve Lonhart / NOAA Monterey Bay National Marine Sanctuary · Public domain"
+    }
   },
   {
     "commonName": "Quillback Rockfish",
     "scientificName": "Sebastes maliger",
     "traits": "Look for pale blotches on a dark body and deep gaps between the spines of the front dorsal fin.",
-    "sourceUrl": "https://wdfw.wa.gov/species-habitats/species/sebastes-maliger"
+    "sourceUrl": "https://wdfw.wa.gov/species-habitats/species/sebastes-maliger",
+    "image": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/7/7b/Sanc1759_-_Flickr_-_NOAA_Photo_Library_%28cropped%29.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Sanc1759_-_Flickr_-_NOAA_Photo_Library_%28cropped%29.jpg",
+      "credit": "Michael Carver / NOAA Cordell Bank National Marine Sanctuary · Public domain (cropped)"
+    }
   },
   {
     "commonName": "Lingcod",
     "scientificName": "Ophiodon elongatus",
     "traits": "Look for an elongated, mottled body, a pale lateral line, and a wide mouth with prominent teeth.",
-    "sourceUrl": "https://wdfw.wa.gov/species-habitats/species/ophiodon-elongatus"
+    "sourceUrl": "https://wdfw.wa.gov/species-habitats/species/ophiodon-elongatus",
+    "image": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/d/d4/Lingcod_closeup.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Lingcod_closeup.jpg",
+      "credit": "NOAA Fisheries · Public domain"
+    }
   },
   {
     "commonName": "Cabezon",
     "scientificName": "Scorpaenichthys marmoratus",
     "traits": "Look for a scaleless body, a fleshy flap between the nostrils, and a branched tuft above each eye.",
-    "sourceUrl": "https://wdfw.wa.gov/species-habitats/species/scorpaenichthys-marmoratus"
+    "sourceUrl": "https://wdfw.wa.gov/species-habitats/species/scorpaenichthys-marmoratus",
+    "image": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/2/2b/Scorpaenichthys_marmoratus.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Scorpaenichthys_marmoratus.jpg",
+      "credit": "Steve Lonhart / NOAA SIMoN · Public domain"
+    }
   },
   {
     "commonName": "Northern Pike",
     "scientificName": "Esox lucius",
     "traits": "Look for a long body, a broad duckbill-shaped mouth, and a dorsal fin near the tail.",
-    "sourceUrl": "https://wdfw.wa.gov/species-habitats/invasive/esox-lucius"
+    "sourceUrl": "https://wdfw.wa.gov/species-habitats/invasive/esox-lucius",
+    "image": {
+      "url": "https://upload.wikimedia.org/wikipedia/commons/c/c5/Esox_lucius1.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Esox_lucius1.jpg",
+      "credit": "Timothy Knepp / U.S. Fish and Wildlife Service · Public domain"
+    }
   }
 ]

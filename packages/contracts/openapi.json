@@ -248,16 +248,27 @@
         "operationId": "fishIdGuide",
         "summary": "Get the fish species guide",
         "description": "Reads the server's guide without calling Fishial or spending recognition allowance. Hosted Preview requires a valid invite. Local development can read the bundled guide.",
+        "parameters": [
+          {
+            "name": "guide",
+            "in": "query",
+            "description": "Set to 2 to include optional image metadata.",
+            "schema": { "type": "string", "enum": ["2"] }
+          }
+        ],
         "security": [
           { "FishIdInvite": [] },
           {}
         ],
         "responses": {
           "200": {
-            "description": "Fish species and identification traits",
+            "description": "Fish species and identification traits. The version 2 media type is returned when guide=2.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/FishIdGuide" }
+              },
+              "application/vnd.pnw-angler.fish-id-guide.v2+json": {
+                "schema": { "$ref": "#/components/schemas/FishIdGuideV2" }
               }
             }
           },
@@ -584,6 +595,42 @@
               "type": "string",
               "format": "uri",
               "pattern": "^https://(?:[a-z0-9-]+\\.)*wdfw\\.wa\\.gov(?:[/?#][^\\s]*)?$"
+            }
+          }
+        }
+      },
+      "FishIdGuideV2": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["commonName", "scientificName", "traits", "sourceUrl"],
+          "properties": {
+            "commonName": { "type": "string", "pattern": "\\S" },
+            "scientificName": { "type": "string", "pattern": "\\S" },
+            "traits": { "type": "string", "pattern": "\\S" },
+            "sourceUrl": {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https://(?:[a-z0-9-]+\\.)*wdfw\\.wa\\.gov(?:[/?#][^\\s]*)?$"
+            },
+            "image": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["url", "sourceUrl", "credit"],
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "format": "uri",
+                  "pattern": "^https://upload\\.wikimedia\\.org/wikipedia/commons/(?:[^/?#\\s]+/)*[^/?#\\s]+$"
+                },
+                "sourceUrl": {
+                  "type": "string",
+                  "format": "uri",
+                  "pattern": "^https://commons\\.wikimedia\\.org/wiki/File:[^/?#\\s]+$"
+                },
+                "credit": { "type": "string", "pattern": "\\S" }
+              }
             }
           }
         }
