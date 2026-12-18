@@ -28,7 +28,7 @@ const guideGroups=[
 ]
 const imageTypes=['image/jpeg','image/png','image/webp']
 const maxPhotoBytes=20_000_000
-let photo=null,photoUrl='',recognition=null,matches=null,topMatch=null,selectedMatch=null,photoMessage=''
+let photo=null,photoUrl='',recognition=null,matches=null,selectedMatch=null,photoMessage=''
 const escapeText=value=>{
   const element=document.createElement('span')
   element.textContent=value
@@ -144,7 +144,6 @@ function clearPhoto(){
 
 function clearMatches(){
   matches=null
-  topMatch=null
   selectedMatch=null
 }
 
@@ -222,9 +221,8 @@ async function identifyPhoto(){
     if(recognition!==controller)return
     matches=fish.map(({matches:candidates})=>[...candidates].sort((a,b)=>b.confidence-a.confidence).slice(0,3))
     for(const [first] of matches){
-      if(!topMatch||first.confidence>topMatch.confidence)topMatch=first
+      if(!selectedMatch||first.confidence>selectedMatch.confidence)selectedMatch=first
     }
-    selectedMatch=topMatch
     photoMessage=matches.length
       ? `${matches.length} fish detected.`
       : 'No fish detected. Try a clearer photo with the whole fish visible.'
@@ -448,12 +446,12 @@ function photoResults(){
 <p>Select a match to compare its markings before checking fishing rules.</p>
 ${matches.map((candidates,fishIndex)=>`<div class="box fish-match" role="group" aria-labelledby="fish-id-fish-${fishIndex}">
 <h4 id="fish-id-fish-${fishIndex}">Fish ${fishIndex+1}</h4>
-<ol>${candidates.map((match,matchIndex)=>`<li><button class="fish-match-choice" id="fish-id-match-${fishIndex}-${matchIndex}"
+<ol>${candidates.map((match,matchIndex)=>`<li><button class="fish-match-choice${matchIndex===0?' fish-match-best':''}" id="fish-id-match-${fishIndex}-${matchIndex}"
 type="button" aria-controls="fish-id-top-guide" aria-pressed="${match===selectedMatch}" onclick="ang.selectMatch(${fishIndex},${matchIndex})">
 <strong>${escapeText(match.commonName)}</strong>
 <em>${escapeText(match.scientificName)}</em>
 <span class="fish-match-detail">${Math.round(match.confidence*100)}% confidence
-${match===topMatch?'<span class="fish-match-top">Top match</span>':''}</span></button></li>`).join('')}</ol></div>`).join('')}`:''
+${matchIndex===0?'<span class="fish-match-top">Top match</span>':''}</span></button></li>`).join('')}</ol></div>`).join('')}`:''
 }
 
 function reopenInvite(){
@@ -714,6 +712,7 @@ return `<style>
 .extra .fish-match h4{margin:0}.extra .fish-match ol{margin:8px 0 0;padding-inline-start:20px}.extra .fish-match li+li{margin-top:6px}
 .extra .guide-image img[hidden]{display:none}
 .extra .fish-match-choice{display:grid;gap:3px;width:100%;min-height:44px;margin:0;background:white;color:#101c31;text-align:start;overflow-wrap:anywhere}
+.extra .fish-match-best{border-color:#bb873f;background:#fffaf0}
 .extra .fish-match-choice:hover{border-color:#087872}
 .extra .fish-match-choice[aria-pressed="true"]{border-color:#087872;background:#e8f9f6}
 .extra .fish-match-choice:focus-visible{outline:2px solid #087872;outline-offset:2px}

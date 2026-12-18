@@ -173,7 +173,10 @@ test('Fish ID ranks three matches per fish and follows the selected match in the
         { commonName: 'Coho salmon', scientificName: 'Oncorhynchus kisutch', confidence: 0.84 },
         { commonName: 'Black rockfish', scientificName: 'Sebastes melanops', confidence: 0.94 },
       ] },
-      { matches: [{ commonName: 'Lingcod', scientificName: 'Ophiodon elongatus', confidence: 0.9 }] },
+      { matches: [
+        { commonName: 'Pacific cod', scientificName: 'Gadus macrocephalus', confidence: 0.46 },
+        { commonName: 'Lingcod', scientificName: 'Ophiodon elongatus', confidence: 0.9 },
+      ] },
     ] } });
   });
 
@@ -184,12 +187,14 @@ test('Fish ID ranks three matches per fish and follows the selected match in the
     const results = page.locator('#fish-id-results');
     const profile = page.locator('#fish-id-top-guide');
     const choices = results.getByRole('button');
-    await expect(choices).toHaveCount(4);
-    await expect(choices).toHaveText([/Black rockfish/, /Northern pike/, /Coho salmon/, /Lingcod/]);
+    await expect(choices).toHaveCount(5);
+    await expect(choices).toHaveText([/Black rockfish/, /Northern pike/, /Coho salmon/, /Lingcod/, /Pacific cod/]);
     await expect(results.getByText('Chain pickerel')).toHaveCount(0);
-    const best = choices.getByText('Top match', { exact: true });
-    await expect(best).toBeVisible();
+    const best = results.locator('.fish-match-best');
+    await expect(best).toHaveText([/Black rockfish.*Top match/s, /Lingcod.*Top match/s]);
+    await expect(results.getByText('Top match', { exact: true })).toHaveCount(2);
     await expect(choices.nth(0)).toHaveAttribute('aria-pressed', 'true');
+    await expect(choices.nth(3)).toHaveAttribute('aria-pressed', 'false');
     await expect(results.getByText('Selected', { exact: true })).toHaveCount(0);
     await expect(profile).toContainText('Loading species guide');
 
@@ -200,7 +205,7 @@ test('Fish ID ranks three matches per fish and follows the selected match in the
     await expect(coho).toHaveAttribute('aria-pressed', 'true');
     await expect(choices.nth(0)).toHaveAttribute('aria-pressed', 'false');
     await expect(results.getByText('Selected', { exact: true })).toHaveCount(0);
-    await expect(best).toBeVisible();
+    await expect(best).toHaveText([/Black rockfish.*Top match/s, /Lingcod.*Top match/s]);
     releaseGuide();
     await expect(profile.getByRole('heading', { name: 'Coho salmon' })).toBeVisible();
     await expect(profile).toContainText('Salmon markings from the server');

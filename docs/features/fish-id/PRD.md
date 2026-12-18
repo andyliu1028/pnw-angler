@@ -5,7 +5,7 @@ Anglers can ask Fishial for likely species from a photo in the existing Fish ID 
 ## Acceptance criteria
 
 - **FISHID-001** Selecting a photo displays it locally. An explicit Identify fish action sends a supported photo to Fishial for analysis.
-- **FISHID-002** Each detected fish shows up to three matches, ordered by confidence, with common name, scientific name and confidence. Fish ID highlights and selects the highest-confidence result across all detections. A photo with no matches has a clear empty state.
+- **FISHID-002** Each detected fish shows up to three matches, ordered by confidence, with common name, scientific name and confidence. Fish ID highlights the highest-confidence match for each fish. The highest-confidence match across all detections opens in the guide by default. A photo with no matches has a clear empty state.
 - **FISHID-003** An invalid upload or unavailable provider produces a helpful message. Changing the photo or leaving Fish ID clears pending results. Suggestions never change the selected species for rules or catch notes.
 
 - **FISHID-004** Hosted Preview opens Fish ID only after the server accepts an invite code entered in a dialog. Canceling or entering an incorrect code leaves the current view open. The service checks authorization on every photo upload and rejects requests after the configured Fishial allowance is spent. The browser remembers verified access until site data is cleared or the server rejects it. Stable keeps the manual salmon guide.
