@@ -71,8 +71,8 @@ async function selectGuideSpecies(page: Page, name: string) {
 }
 
 async function openDesktopView(page: Page, name: string) {
-  await page.getByRole('button', { name: 'Views', exact: true }).click();
-  await page.getByRole('navigation', { name: 'Views', exact: true })
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Menu', exact: true })
     .getByRole('button', { name, exact: true }).click();
 }
 
@@ -277,7 +277,7 @@ test('hosted Preview keeps Fish ID closed when unavailable or canceled', async (
   await expect(page.locator('#fish-id-input')).toHaveCount(0);
   await modal.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(modal).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Views', exact: true })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeFocused();
   await openDesktopView(page, 'Fish ID');
   await expect(page.locator('#fish-id-entry-code')).toHaveValue('');
   await page.keyboard.press('Escape');

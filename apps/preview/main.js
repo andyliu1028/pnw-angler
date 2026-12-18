@@ -47,8 +47,33 @@ window.navigate=(p,ar,sp,accessOptions)=>{
   $('pop').close()
   refresh()
 }
-window.choose=(i,j)=>{a=i;s=j;expandedRule=null;if(snap!==50)snap=50;navigate('Map')}
+window.choose=(i,j)=>{
+  const scrollTop=$('cards')?.scrollTop??0
+  a=i
+  s=j
+  expandedRule=null
+  snap=50
+  navigate('Map')
+  return revealRule(j,scrollTop)
+}
 window.resizeSheet=n=>{snap=n;refresh()}
+
+window.chooseSpecies=i=>{
+  const header=window.choose(a,i)
+  if(header&&!header.closest('[inert]'))header.focus({preventScroll:true})
+}
+
+function revealRule(i,scrollTop){
+  const cards=$('cards'),header=$('rule-toggle-'+i)
+  if(!cards||!header)return
+  cards.scrollTop=scrollTop
+  const {top,bottom}=header.getBoundingClientRect()
+  const viewTop=cards.getBoundingClientRect().top+cards.clientTop
+  const viewBottom=viewTop+cards.clientHeight
+  if(top<viewTop)cards.scrollTop+=top-viewTop
+  else if(bottom>viewBottom)cards.scrollTop+=bottom-viewBottom
+  return header
+}
 
 function setViewsOpen(open) {
   viewsButton.setAttribute('aria-expanded',open)
@@ -85,7 +110,7 @@ function updateNavigation() {
   const host=wide?viewMenu:$('app')
   if(nav.parentElement!==host){
     host.append(nav)
-    nav.setAttribute('aria-label',wide?'Views':'Bottom navigation')
+    nav.setAttribute('aria-label',wide?'Menu':'Bottom navigation')
     setViewsOpen(false)
   }
   viewButtons.forEach((button,i)=>{
@@ -95,17 +120,21 @@ function updateNavigation() {
     else button.removeAttribute('aria-current')
   })
 }
-window.moreFish=()=>dialog('Select species',speciesIndices.map(i=>`<button class="item" onclick="choose(${a},${i})">${full[i]}</button>`).join(''))
+window.moreFish=()=>dialog('Select species',speciesIndices.map(i=>`<button class="item" onclick="chooseSpecies(${i})">${full[i]}</button>`).join(''))
 window.showAlerts=()=>{
   const rows=alerts?.map(alert=>'<p>Area '+escape(alert.areaId)+' · '+escape(alert.title)+'</p>').join('')
   const empty=alerts===null ? 'Alerts are unavailable.' : 'No alerts to display.'
   dialog('Emergency alerts', rows||'<p>'+empty+'</p>')
 }
 window.rule=i=>{
+  const id='rule-toggle-'+i
+  const top=$(id).getBoundingClientRect().top
   expandedRule=expandedRule===i ? null : i
   s=i
   refresh()
-  $('rule-toggle-'+i).focus()
+  const header=$(id)
+  $('cards').scrollTop+=header.getBoundingClientRect().top-top
+  header.focus({preventScroll:true})
 }
 function ruleCard(i){
   const expanded=expandedRule===i
@@ -138,11 +167,11 @@ return `<div id="map"><div id="viewport" style="bottom:${wide?0:snap}%">
 <div id="mapCredit"><span id="failed"></span>Approx. areas · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></div></div>
 <div id="tools"><div class="line"><input id="q" type="search" aria-label="Search species" placeholder="Search species…"><button style="background:#f59e0b;padding:10px" aria-label="Emergency alerts" onclick="showAlerts()">${alerts?.length ? "Alerts · "+alerts.length : "Alerts"}</button>
 ${wide?`<button id="rules-toggle" aria-label="Area rules" aria-controls="rules" aria-expanded="${rulesOpen}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16"/></svg>Rules</button>`:''}</div>
-<div class="strip">${fish.slice(0,4).map((x,i)=>`<button class="${i===s?'picked':''}" onclick="choose(${a},${i})">${x}</button>`).join('')}<button class="dark" onclick="moreFish()">More Species…</button></div>
-${legend ? `<div id="legend">${legend}</div>` : ''}<div id="results"></div></div></div>
+<div class="strip">${fish.slice(0,4).map((x,i)=>`<button class="${i===s?'picked':''}" onclick="chooseSpecies(${i})">${x}</button>`).join('')}<button class="dark" onclick="moreFish()">More Species…</button></div>
+${legend ? `<div id="legend">${legend}</div>` : ''}<div id="results" class="dropdown-options"></div></div></div>
 <section id="rules" aria-label="Area rules" style="height:${wide?100:snap}%" ${wide&&!rulesOpen?'inert':''}>
 <div id="head">${wide?'':`<button class="handle" aria-label="Resize area rules" onclick="resizeSheet(${snap===88?18:snap===18?50:88})"></button>`}<h2>Marine Area ${areas[a]}</h2><small>${places[a]}</small></div>
-<div id="cards">${[s,...speciesIndices.filter(i=>i!==s)].map(ruleCard).join('')}</div></section>`
+<div id="cards">${speciesIndices.map(ruleCard).join('')}</div></section>`
 }
 window.refresh=()=>{
 $('app').classList.toggle('wide',wide)
@@ -154,7 +183,7 @@ const q=$('q'),r=$('results')
 q.oninput=q.onfocus=()=>{
   const term=q.value.toLowerCase().trim()
   r.innerHTML=term ? speciesIndices.map(i=>full[i].toLowerCase().includes(term)
-    ? `<button onclick="choose(${a},${i})">${full[i]}</button>` : '').join('') || '<p>No species found.</p>' : ''
+    ? `<button onclick="chooseSpecies(${i})">${full[i]}</button>` : '').join('') || '<p>No species found.</p>' : ''
 }
 q.onkeydown=e=>{if(e.key==='Escape')r.innerHTML='';if(e.key==='Enter')r.querySelector('button')?.click()}
 $('main').onclick=e=>{if(e.target!==q&&!e.target.closest('#rules-toggle'))r.innerHTML=''}

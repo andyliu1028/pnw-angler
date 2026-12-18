@@ -140,18 +140,29 @@ test('Preview uses bundled WDFW rules and switches areas on the map', async ({ p
   await page.getByRole('button', { name: 'Marine Area 10', exact: true }).click();
   await expect(page.locator('#head h2')).toHaveText('Marine Area 10');
   await expect(selected).toContainText('RESTRICTED');
+  const cards = page.locator('#cards .rule-card > button');
+  const cardOrder = () => cards.evaluateAll(buttons => buttons.map(button => button.id));
+  const initialOrder = await cardOrder();
   await page.getByRole('button', { name: 'Pink', exact: true }).click();
   await expect(selected).toContainText('RESTRICTED');
+  expect(await cardOrder()).toEqual(initialOrder);
+  await selected.scrollIntoViewIfNeeded();
+  const cardTop = () => selected.evaluate(button =>
+    button.getBoundingClientRect().top - button.closest('#cards')!.getBoundingClientRect().top);
+  const topBeforeOpening = await cardTop();
   await selected.click();
   const details = page.locator('#rule-detail-2');
   await expect(selected).toHaveAttribute('aria-expanded', 'true');
   await expect(selected).toBeFocused();
+  expect(await cardOrder()).toEqual(initialOrder);
+  expect(Math.abs(await cardTop() - topBeforeOpening)).toBeLessThanOrEqual(1);
   await expect(details).toContainText(/Marine Area 10 · Seattle/);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.locator('#geo')).toBeVisible();
   await selected.press('Enter');
   await expect(selected).toHaveAttribute('aria-expanded', 'false');
   await expect(details).toBeHidden();
+  expect(await cardOrder()).toEqual(initialOrder);
   await selected.click();
 
   await page.getByRole('button', { name: 'Marine Area 11', exact: true }).press('Enter');
@@ -173,11 +184,11 @@ test('Preview uses bundled WDFW rules and switches areas on the map', async ({ p
   await expect(page.locator('#head h2')).toHaveText('Marine Area 11');
 });
 
-test('desktop views and rules open from separate controls', async ({ page }) => {
+test('desktop menu and rules open from separate controls', async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 850 });
   await page.goto(url);
 
-  const views = page.getByRole('button', { name: 'Views', exact: true });
+  const views = page.getByRole('button', { name: 'Menu', exact: true });
   const settings = page.getByRole('navigation').getByRole('button', { name: 'Settings', exact: true });
   const panel = page.getByRole('button', { name: 'Area rules', exact: true });
   await expect(settings).toBeHidden();
@@ -284,9 +295,14 @@ test('Preview shows shellfish limits and beach-specific checks in place', async 
 
   const search = page.getByRole('searchbox', { name: 'Search species' });
   await search.fill('oysters');
-  await page.getByRole('button', { name: 'Oysters', exact: true }).click();
+  const result = page.getByRole('button', { name: 'Oysters', exact: true });
+  await expect(result).toHaveCSS('border-radius', '8px');
+  await expect(result).toHaveCSS('box-shadow', 'none');
+  await result.click();
   const oysters = page.locator('#cards .active');
   await expect(oysters).toContainText('Oysters');
+  await expect(oysters).toBeInViewport({ ratio: 0.95 });
+  await expect(oysters).toBeFocused();
   await expect(oysters.locator('.badge')).toHaveCount(0);
   await oysters.click();
   const details = page.locator('.rule-card.selected .rule-detail');
@@ -302,6 +318,8 @@ test('Preview shows shellfish limits and beach-specific checks in place', async 
   await page.getByRole('dialog').getByRole('button', { name: 'Tanner Crab', exact: true }).click();
   const tanner = page.locator('#cards .active');
   await expect(tanner).toContainText('OPEN');
+  await expect(tanner).toBeInViewport({ ratio: 0.95 });
+  await expect(tanner).toBeFocused();
   await tanner.click();
   await expect(details).toContainText(/6 .*crab/i);
   await expect(details).toContainText('4½ inches');
@@ -310,6 +328,15 @@ test('Preview shows shellfish limits and beach-specific checks in place', async 
   await page.getByRole('button', { name: /Razor Clams.*Show rule details/ }).click();
   await expect(details.getByRole('link', { name: 'Confirmed razor clam digs' }))
     .toHaveAttribute('href', 'https://wdfw.wa.gov/razorclams');
+
+  const area = page.getByRole('button', { name: 'Marine Area 10', exact: true });
+  await area.press('Enter');
+  await expect(area).toBeFocused();
+  await expect(page.locator('#head h2')).toHaveText('Marine Area 10');
+  const razorClams = page.locator('#cards .active');
+  await expect(razorClams).toContainText('Razor Clams');
+  await expect(razorClams).toBeInViewport({ ratio: 0.95 });
+  await expect(razorClams).toHaveAttribute('aria-expanded', 'false');
 });
 
 test('expanded rules show applicable limits without reusing limits under an alert', async ({ page }) => {
@@ -379,7 +406,7 @@ test('map stays resizable without the snap toolbar or cached indicator', async (
   await expect(page.locator('#rules')).toHaveAttribute('style', /88%/);
 });
 
-test('no provider shows no rule statuses or fabricated personal records', async ({ page }) => {
+test('no provider shows no rule statuses or fabricated personal records', async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.route('**/api/v1/**', route => route.abort());
   await page.goto(apiUrl);
@@ -388,9 +415,17 @@ test('no provider shows no rule statuses or fabricated personal records', async 
     await page.getByRole('navigation').getByRole('button', { name, exact: true }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.locator('body')).not.toContainText(/\b(demo|mock|prototype|cached)\b|Jordan Taylor|92%/i);
-    if (name === 'License') await expect(page.locator('#other')).toContainText('No license connected');
     if (name === 'Catch') await expect(page.getByText('Delete', { exact: true })).toHaveCount(0);
   }
+  await page.getByRole('navigation').getByRole('button', { name: 'License', exact: true }).click();
+  const wdfw = 'https://fishhunt.dfw.wa.gov/login';
+  await context.route(wdfw, route => route.fulfill({ contentType: 'text/plain', body: 'WDFW portal' }));
+  const [portal] = await Promise.all([
+    page.waitForEvent('popup'),
+    page.getByRole('link', { name: 'Sign in to WDFW' }).click(),
+  ]);
+  await expect(portal).toHaveURL(wdfw);
+  await expect(page).toHaveURL(apiUrl);
 });
 
 test('Pacific midnight clears earlier API results and alerts', async ({ page }) => {
