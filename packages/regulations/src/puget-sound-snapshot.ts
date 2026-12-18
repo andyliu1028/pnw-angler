@@ -25,6 +25,7 @@ export const pugetSoundSpecies = [
 const salmonSource = 'https://app.leg.wa.gov/wac/default.aspx?cite=220-313-060';
 const salmonSizeSource = 'https://app.leg.wa.gov/wac/default.aspx?cite=220-313-010';
 const crabLimitSource = 'https://app.leg.wa.gov/wac/default.aspx?cite=220-330-010';
+const winterCrabOrder = 'https://lawfilesext.leg.wa.gov/law/wsr/2026/21/26-21-018.htm';
 const crabSource = 'https://wdfw.wa.gov/fishing/shellfishing-regulations/crab';
 const shrimpSource = 'https://wdfw.wa.gov/fishing/shellfishing-regulations/shrimp/areas';
 
@@ -80,15 +81,15 @@ const chum13 = salmon('restricted', southSoundSeason, 'Release chum salmon if ca
 
 function crab(status: Status, season: string, detail: string): SnapshotRule {
   const limit = status === 'closed' ? undefined : '5 male hard-shell Dungeness crab per day, at least 6¼ inches wide.';
-  const additionalSourceUrls = limit ? [crabLimitSource] : undefined;
+  const additionalSourceUrls = limit ? [winterCrabOrder, crabLimitSource] : [winterCrabOrder];
   return { status, season, detail, limit, sourceUrl: crabSource, additionalSourceUrls };
 }
 
-const crab7 = crab('open', 'Oct 1–Dec 31, 2026', 'The north and south winter crab fisheries run daily. Record retained Dungeness on a winter catch card.');
+const crab7 = crab('open', 'Oct 10–Dec 31, 2026', 'The north and south winter crab fisheries run daily. Record retained Dungeness on a winter catch card.');
 const crab8 = crab('open', 'Oct 10–Dec 31, 2026', 'The winter crab fishery runs daily. Record retained Dungeness on a winter catch card.');
-const crab9 = crab('open', 'Oct 1–Dec 31, 2026', 'Both Admiralty Inlet and the Port Gamble/Port Ludlow portion run daily. Record retained Dungeness on a winter catch card.');
+const crab9 = crab('open', 'Oct 10–Dec 31, 2026', 'Both Admiralty Inlet and the Port Gamble/Port Ludlow portion run daily. Record retained Dungeness on a winter catch card.');
 const crabClosed = crab('closed', 'Winter 2026', 'The winter recreational crab fishery is closed.');
-const crab12 = crab('restricted', 'Oct 1–Dec 31, 2026', 'Daily north of the eastward line from Ayock Point. The southern portion remains closed.');
+const crab12 = crab('restricted', 'Oct 10–Dec 31, 2026', 'Daily north of the eastward line from Ayock Point. The southern portion remains closed.');
 
 function spotShrimp(detail: string): SnapshotRule {
   return { status: 'closed', season: 'December 2026', detail, sourceUrl: shrimpSource };

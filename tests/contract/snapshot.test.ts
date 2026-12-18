@@ -10,6 +10,11 @@ describe('published WDFW snapshot', () => {
     expect(snapshot.species).toHaveLength(6);
     const chinook = snapshot.rules.find(rule => rule.areaId === '13' && rule.speciesId === 'Chinook');
     expect(chinook?.additionalSourceUrls).toContain('https://app.leg.wa.gov/wac/default.aspx?cite=220-313-010');
+    const crab = snapshot.rules.find(rule => rule.areaId === '9' && rule.speciesId === 'Crab');
+    expect(crab).toMatchObject({
+      season: 'Oct 10–Dec 31, 2026',
+      additionalSourceUrls: expect.arrayContaining(['https://lawfilesext.leg.wa.gov/law/wsr/2026/21/26-21-018.htm']),
+    });
     const pairs = snapshot.areas.flatMap(area => snapshot.species.map(species => [area.id, species.id]));
     expect(snapshot.rules.map(rule => [rule.areaId, rule.speciesId])).toEqual(pairs);
     const payload = JSON.parse(JSON.stringify(snapshot));
