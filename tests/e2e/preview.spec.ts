@@ -31,6 +31,91 @@ test.beforeEach(async ({ page }) => {
   await page.route('https://tile.openstreetmap.org/**', route => route.abort());
 });
 
+const seattle = { latitude: 47.6062, longitude: -122.3321 };
+
+async function mapZoom(page: Page) {
+  const src = await page.locator('#tiles img').first().getAttribute('src');
+  return Number(new URL(src!).pathname.split('/')[1]);
+}
+
+test('the map starts near the browser location and Reset map fits all areas', async ({ page, context }) => {
+  await page.setViewportSize({ width: 1100, height: 850 });
+  await context.grantPermissions(['geolocation'], { origin: new URL(url).origin });
+  await context.setGeolocation(seattle);
+  await page.goto(url);
+
+  await expect.poll(() => mapZoom(page)).toBeGreaterThanOrEqual(9);
+  const centeredTile = page.locator('#tiles img').first();
+  const offset = await centeredTile.evaluate((image, { latitude, longitude }) => {
+    const tile = image as HTMLImageElement;
+    const [zoom, column, row] = new URL(tile.src).pathname.split('/').slice(1).map(value => parseInt(value, 10));
+    const cells = 2 ** zoom;
+    const x = (longitude + 180) / 360 * cells;
+    const y = (1 - Math.asinh(Math.tan(latitude * Math.PI / 180)) / Math.PI) / 2 * cells;
+    const map = image.closest('#geo')!.getBoundingClientRect();
+    return Math.max(
+      Math.abs(parseFloat(tile.style.left) + (x - column) * parseFloat(tile.style.width) - map.width / 2),
+      Math.abs(parseFloat(tile.style.top) + (y - row) * parseFloat(tile.style.height) - map.height / 2),
+    );
+  }, seattle);
+  expect(offset).toBeLessThan(16);
+  await expect(page.locator('#head h2')).toHaveText('Marine Area 9');
+  await page.getByRole('button', { name: 'Reset map' }).click();
+  await expect.poll(() => mapZoom(page)).toBeLessThan(9);
+});
+
+for (const [place, coords] of [
+  ['outside Washington', { latitude: 37.7749, longitude: -122.4194 }],
+  ['inland in Enumclaw', { latitude: 47.204, longitude: -121.991 }],
+] as const) {
+  test(`the map keeps statewide coverage for a location ${place}`, async ({ page, context }) => {
+    await page.setViewportSize({ width: 1100, height: 850 });
+    await context.grantPermissions(['geolocation'], { origin: new URL(url).origin });
+    await context.setGeolocation(coords);
+    await page.addInitScript(() => {
+      const getPosition = navigator.geolocation.getCurrentPosition.bind(navigator.geolocation);
+      navigator.geolocation.getCurrentPosition = (success, error, options) =>
+        getPosition(position => {
+          success(position);
+          document.documentElement.dataset.testLocationDelivered = 'true';
+        }, error, options);
+    });
+    await page.goto(url);
+    await expect(page.locator('html')).toHaveAttribute('data-test-location-delivered', 'true');
+    await expect.poll(() => mapZoom(page)).toBeLessThan(9);
+    await expect(page.getByRole('button', { name: 'Marine Area 1', exact: true })).toBeInViewport();
+  });
+}
+
+test('a delayed location fix cannot undo an explicit map reset', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 850 });
+  await page.addInitScript(coords => {
+    let requests = 0;
+    Object.defineProperty(navigator, 'geolocation', {
+      value: {
+        getCurrentPosition(success: PositionCallback) {
+          document.documentElement.dataset.testLocationRequests = String(++requests);
+          window.addEventListener('deliver-test-location', () => {
+            success({ coords: { ...coords, accuracy: 10 }, timestamp: Date.now() } as GeolocationPosition);
+            document.documentElement.dataset.testLocationDelivered = 'true';
+          }, { once: true });
+        },
+      },
+    });
+  }, seattle);
+  await page.goto(url);
+  await expect(page.locator('#data-source')).toContainText('WDFW snapshot');
+  await expect(page.locator('html')).toHaveAttribute('data-test-location-requests', '1');
+  await page.getByRole('button', { name: 'Reset map' }).click();
+  await page.evaluate(() => new Promise<void>(resolve => {
+    window.dispatchEvent(new Event('deliver-test-location'));
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  }));
+  await expect(page.locator('html')).toHaveAttribute('data-test-location-delivered', 'true');
+  await expect(page.getByRole('button', { name: 'Marine Area 1', exact: true })).toBeInViewport();
+  await expect.poll(() => mapZoom(page)).toBeLessThan(9);
+});
+
 test('Preview uses bundled WDFW rules and switches areas on the map', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.setFixedTime(new Date('2026-12-17T18:00:00Z'));
