@@ -29,7 +29,7 @@ function inspect({ snapshotDate, snapshotPath }) {
       overlay: Boolean(map?.offsetWidth && map.offsetHeight && map.querySelector('svg [data-zone]')),
       tiles: tiles.length > 0 && tiles.every(t => t.complete && t.naturalWidth === 256 && t.naturalHeight === 256),
       api: resources.some(r => r.name === new URL(snapshotPath, location.href).href && r.decodedBodySize > 0) &&
-        source?.querySelector('time')?.dateTime === snapshotDate && source.textContent.startsWith('WDFW snapshot'),
+        source?.querySelector('time')?.dateTime === snapshotDate && /^WDFW (regulation updated |snapshot · )/.test(source.textContent),
     };
   }
   const map = document.querySelector('[aria-label="Interactive marine area map"]');
