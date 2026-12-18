@@ -67,6 +67,49 @@ export function createClient(
 }
 
 
+export class FishIdentificationError extends Error {
+  constructor(readonly status: number) {
+    super(`Fish identification failed (HTTP ${status})`);
+  }
+}
+
+const fishIdentificationPath = '/api/v1/fish-identification';
+
+async function fishIdentificationResponse<K extends 'fishIdentification' | 'fishIdentificationAvailability'>(
+  key: K,
+  response: Response,
+) {
+  if (response.status !== 200) throw new FishIdentificationError(response.status);
+  if (response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json') {
+    throw new Error('Expected a JSON Fish ID response');
+  }
+  return validate(key, await response.json());
+}
+
+export async function fishIdentificationAvailability(signal: AbortSignal) {
+  const response = await fetch(fishIdentificationPath + '/availability', {
+    cache: 'no-store',
+    credentials: 'omit',
+    redirect: 'error',
+    signal,
+  });
+  return fishIdentificationResponse('fishIdentificationAvailability', response);
+}
+
+export async function identifyFish(photo: Blob, signal: AbortSignal, accessCode?: string) {
+  const headers = new Headers({ 'Content-Type': photo.type });
+  if (accessCode) headers.set('Authorization', 'Bearer ' + accessCode);
+  const response = await fetch(fishIdentificationPath, {
+    method: 'POST',
+    headers,
+    body: photo,
+    credentials: 'omit',
+    redirect: 'error',
+    signal,
+  });
+  return fishIdentificationResponse('fishIdentification', response);
+}
+
 // Lower ranks are stricter. A client cannot safely infer a reopening from a
 // summary alert. The provider must reconcile it with the underlying rules.
 const rank = { closed: 0, catch_and_release: 1, restricted: 2, open: 3 };

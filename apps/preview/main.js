@@ -21,7 +21,7 @@ let page='Map',a=areas.indexOf('9'),s=0,snap=50,wide=false,fold=false,expandedRu
 const badge=v=>states[v] ? '<span class="badge S'+v+'">'+states[v].toUpperCase()+'</span>' : ''
 const dialog=(title,body,label='Done')=>{$('pop').innerHTML='<div class="line"><b class="eyebrow">PNW ANGLER</b><button aria-label="Close" onclick="this.closest(\'dialog\').close()">×</button></div><h2>'+title+'</h2>'+body+'<button class="primary" onclick="this.closest(\'dialog\').close()">'+label+'</button>';if(!$('pop').open)$('pop').showModal()}
 window.mode=w=>{wide=w&&!matchMedia('(max-width:740px)').matches;fold=false;refresh()}
-window.navigate=(p,ar,sp)=>{page=names.includes(p)?p:'Map';if(areas.includes(String(ar)))a=areas.indexOf(String(ar));if(fish.includes(sp))s=fish.indexOf(sp);if(full.includes(sp))s=full.indexOf(sp);fold=false;$('pop').close();refresh()}
+window.navigate=(p,ar,sp)=>{page=names.includes(p)?p:'Map';if(page==='Map')window.ang.leaveFishId();if(areas.includes(String(ar)))a=areas.indexOf(String(ar));if(fish.includes(sp))s=fish.indexOf(sp);if(full.includes(sp))s=full.indexOf(sp);fold=false;$('pop').close();refresh()}
 window.choose=(i,j)=>{a=i;s=j;expandedRule=null;if(snap!==50)snap=50;navigate('Map')}
 window.resizeSheet=n=>{if(wide)fold=!fold;else snap=n;refresh()}
 window.moreFish=()=>dialog('Select species',full.map((x,i)=>`<button class="item" onclick="choose(${a},${i})">${x}</button>`).join(''))

@@ -68,6 +68,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/fish-identification/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Check whether hosted Fish ID accepts invited testers */
+        get: operations["fishIdentificationAvailability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fish-identification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Identify fish in a photo using Fishial */
+        post: operations["fishIdentification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/snapshot.json": {
         parameters: {
             query?: never;
@@ -131,6 +165,22 @@ export interface components {
             /** @description False means emergency changes have not been verified for this date. Treat permissions as unknown. */
             emergencyVerified: boolean;
             rows: components["schemas"]["Rule"][];
+        };
+        FishIdentificationAvailability: {
+            /** @constant */
+            enabled: true;
+            /** @constant */
+            accessCodeRequired: true;
+        };
+        FishIdentification: {
+            fish: {
+                matches: components["schemas"]["FishMatch"][];
+            }[];
+        };
+        FishMatch: {
+            commonName: string;
+            scientificName: string;
+            confidence: number;
         };
         Error: {
             error: string;
@@ -288,6 +338,71 @@ export interface operations {
                 };
             };
             /** @description Request failed or data unavailable */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    fishIdentificationAvailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fish ID is configured and has a request allowance */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FishIdentificationAvailability"];
+                };
+            };
+            /** @description Fish ID is unavailable */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    fishIdentification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Raw image bytes, up to 20 MB. Choose an image at least 32 by 32 pixels. */
+        requestBody: {
+            content: {
+                "image/jpeg": string;
+                "image/png": string;
+                "image/webp": string;
+            };
+        };
+        responses: {
+            /** @description Possible species by detected fish. An empty array means there were no matches. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FishIdentification"];
+                };
+            };
+            /** @description Upload rejected or Fishial unavailable */
             default: {
                 headers: {
                     [name: string]: unknown;

@@ -14,7 +14,8 @@
     "lint": "corepack pnpm -r lint",
     "api:generate": "node packages/contracts/generate.mjs",
     "api:check": "node packages/contracts/generate.mjs --check && tsc -p tsconfig.api.json && vitest run tests/contract",
-    "api:serve": "node --import tsx apps/api/start.ts",
+    "fish-id:build": "vite build --config tools/phx/fish-id/vite.config.mts",
+    "api:serve": "node --env-file-if-exists=.env.fishial.local --import tsx apps/api/start.ts",
     "preview:build": "vite build apps/preview --config apps/preview/vite.config.mts",
     "preview:dev": "vite apps/preview --config apps/preview/vite.config.mts --port 4174",
     "preview:e2e": "playwright test --config playwright.config.ts"

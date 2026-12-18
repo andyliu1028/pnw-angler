@@ -1,0 +1,13 @@
+# Fish ID integration
+
+The Preview client sends JPEG, PNG or WebP bytes to the same-origin `POST /api/v1/fish-identification` endpoint and validates its response with the [shared contract](../../../packages/contracts/openapi.json). The service limits the request to 20 MB of actual upload data. It sets deadlines for the upload and each provider call, exchanges credentials for a bearer token, and sends the original bytes to Fishial Recognition V2. Reuse the short-lived token and share in-flight token requests. The upload disclosure covers embedded metadata, including location. The API returns candidate names and numerical confidence grouped by detection. [Fishial V2 API reference](https://docs.fishial.ai/api/api_reference)
+
+The backend reads `FISHIAL_CLIENT_ID` and `FISHIAL_CLIENT_SECRET` from its environment. The application does not persist photos or include them in logs. Provider tokens, feedback identifiers, and image URLs stay outside the response. Malformed provider responses and rejected or timed-out requests produce an application error. A successful response with zero detections produces the empty state. The manual guide remains usable.
+
+The client discards responses for a replaced photo or a previous visit to the tab. It displays provider strings as text. Local development needs an exact-route Vite proxy to the loopback API. Hosting needs an exact-route reverse proxy, server credentials, concurrency limits and access or rate controls for the shared Fishial quota. The endpoint reports unavailability when credentials are absent.
+
+## Hosted credential configuration
+
+The [oci-pnw-angler GitHub Environment](https://github.com/andyliu1028/pnw-angler/settings/environments/30501674857/edit) stores `FISHIAL_CLIENT_ID` and `FISHIAL_CLIENT_SECRET` for Fishial authentication. The current release workflow publishes static files. It does not read the Fishial secrets or deliver them to the VM. A hosted Fish ID service needs a separate credential delivery step. If deployment uses a GitHub Actions job to deliver credentials to the VM, use [systemd service credentials](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html) and have the service read them at startup. OCI Secret Management can instead supply them to the running service through its instance principal.
+
+The [Phoenix runbook](../../../tools/phx/fish-id/README.md) installs the API as a separate loopback service and publishes only its two exact paths. The Preview app makes a readiness request before showing hosted recognition. The server verifies the invite before buffering the photo and persists a reservation before each outbound recognition attempt. The allowance expires when spent and only an operator can replenish it.

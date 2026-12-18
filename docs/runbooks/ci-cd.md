@@ -27,7 +27,7 @@ Check changed screens at phone width. Exercise map selection, zoom, assets and t
 
 1. On the deployed main revision, `.github/workflows/release-phx.yml` dispatches when `PHX_RELEASE_ENABLED=true`. The locked `phx-publisher` branch verifies the requested SHA equals current main. A successful dispatch alone does not mean the app is live.
 2. The locked publisher assembles the approved Stable directory and a separate Preview build. It verifies hashes for the entire Stable directory, including the API response. A Stable promotion requires explicit approval of the candidate manifest, independent review and a tested rollback. For a local candidate, run `SOURCE_SHA=$(git rev-parse HEAD) node tools/phx/package.mjs --candidate <empty-directory>` after the frozen root install. Check the candidate root, API response and Preview, then update the protected publisher with the approved files and manifest. The public root and Preview revision files identify the archive. The date in the snapshot response identifies the reviewed rule data.
-3. Only the restricted publish job uses `oci-pnw-angler`. Preserve its exact branch restriction and admin-enforced lock. Keep OCI signing and SSH keys in environment secrets. Never run application scripts with deployment credentials. Do not activate the old OIDC trust, restore administrator keys or loosen the environment for retries.
+3. The restricted publish job uses `oci-pnw-angler`. The separate, owner-only Fish ID credential handoff also uses that environment when provisioned. Preserve its exact branch restriction and admin-enforced lock. Keep OCI signing and SSH keys in environment secrets. Never run application scripts with deployment credentials. Do not activate the old OIDC trust, restore administrator keys or loosen the environment for retries.
 4. The publisher opens temporary Bastion access, checks the pinned host key, rejects anonymous SSH and verifies the release through VM loopback. The public HTTPS edge is separate. No personal login or per-release approval is needed.
 
 Inspect both runs and compare the public release with the intended full SHA. For a manual retry, use `gh workflow run release-phx.yml --ref main` once the cause is fixed.
@@ -43,6 +43,10 @@ if ($served -ne $expected) { throw "Expected $expected but saw $served" }
 ```
 
 Open the site without cookies. Confirm HTTPS, both channels, the rules API and its content type, the visible snapshot date, map boundaries and area selection. The site is intentionally public. Keep personal data, credentials and private fixtures out of all assets. SSH must remain restricted to Bastion.
+
+## Fish ID runtime
+
+The static release can discover hosted Fish ID once the Phoenix operator follows the [Fish ID runbook](../../tools/phx/fish-id/README.md). After the service is enabled, verify invite rejection, one live match in Preview, and the unchanged Stable release using that runbook.
 
 ## Operations and recovery
 
