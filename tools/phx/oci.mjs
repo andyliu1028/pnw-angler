@@ -1,7 +1,7 @@
 import {createPrivateKey,createPublicKey,createHash,sign} from 'node:crypto';
 const {PEM,FP,TEN,USER_ID}=process.env;
 export const compartment='ocid1.compartment.oc1..aaaaaaaanav54zjgjg5iogolnofvfavoxwpbngdbji6zqp6xq2gybbpbpcbq';
-export const vm='ocid1.instance.oc1.phx.anyhqljtphviovacphmcbvwn5suea2krsj2ycp263fobyh7jyyq5ha6wns7a';
+export const vm='ocid1.instance.oc1.phx.anyhqljtphviovacaxitlfcasev7plvo4bwcyq4kg3icnslhvldxxsbutsha';
 export const bastion='ocid1.bastion.oc1.phx.amaaaaaaphviovaam57eaprwbngbw3dm4ulbhreyzlbplqotqwdzi3t6xqja';
 function check(ok,label){if(!ok){console.error(label);process.exit(1)}}
 let key;

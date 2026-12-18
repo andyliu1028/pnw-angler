@@ -191,7 +191,7 @@ jobs:
             sleep "$delay"
             if ssh -i phx -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 \
             -o StrictHostKeyChecking="$policy" -o UserKnownHostsFile="$PWD/known-phx" \
-            -o ExitOnForwardFailure=yes -fN -L 127.0.0.1:41222:10.84.1.58:22 "$(cat phx-session)@$relay"; then break; fi
+            -o ExitOnForwardFailure=yes -fN -L 127.0.0.1:41222:10.84.3.10:22 "$(cat phx-session)@$relay"; then break; fi
             if [[ "$delay" == 24 ]]; then exit 1; fi
           done
           ssh-keyscan -t ed25519 -T 12 -p 41222 127.0.0.1 >phx-scan
@@ -200,8 +200,8 @@ jobs:
       - name: Authenticate the VM against the pinned host key
         run: |
           cd "$RUNNER_TEMP"
-          grep -q '^10\.84\.1\.58 ' known-phx
-          cut -d' ' -f2,3 phx-scan | grep -Fxf - <(grep '^10\.84\.1\.58 ' known-phx | cut -d' ' -f2,3) >/dev/null
+          grep -q '^10\.84\.3\.10 ' known-phx
+          cut -d' ' -f2,3 phx-scan | grep -Fxf - <(grep '^10\.84\.3\.10 ' known-phx | cut -d' ' -f2,3) >/dev/null
           echo 'Verified VM host identity'
       - name: Install release over restricted SSH and verify the VM endpoint
         env:
@@ -217,7 +217,7 @@ jobs:
           printf '%s\n' "$DEPLOY_KEY" >"$key"
           unset DEPLOY_KEY
           trap 'rm -f "$key"' EXIT
-          options=(-p 41222 -o HostKeyAlias=10.84.1.58 -o StrictHostKeyChecking=yes
+          options=(-p 41222 -o HostKeyAlias=10.84.3.10 -o HostKeyAlgorithms=ssh-ed25519 -o StrictHostKeyChecking=yes
             -o UserKnownHostsFile="$RUNNER_TEMP/known-phx" -o ConnectTimeout=15 -o BatchMode=yes)
           if ssh "${options[@]}" -o PreferredAuthentications=none -T pnwdeploy@127.0.0.1 true 2>"$RUNNER_TEMP/deny"; then exit 1; fi
           grep -q 'Permission denied' "$RUNNER_TEMP/deny"
