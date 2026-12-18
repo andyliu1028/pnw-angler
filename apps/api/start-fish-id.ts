@@ -24,7 +24,7 @@ createApi({
     clientSecret: credential(credentialsDirectory, 'FISHIAL_CLIENT_SECRET'),
   },
   hostedFishId: {
-    accessCode: credential(credentialsDirectory, 'FISHIAL_ACCESS_CODE'),
+    accessCodeVerifier: credential(credentialsDirectory, 'FISHIAL_ACCESS_CODE_VERIFIER'),
     budget: createFishIdBudget(stateDirectory),
   },
 }).listen(8787, '127.0.0.1', () => {
