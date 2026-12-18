@@ -148,6 +148,7 @@ export interface components {
             detail: string;
             /** Format: uri */
             sourceUrl: string;
+            additionalSourceUrls?: string[];
             limit?: string;
         };
         RegulationsSnapshot: {

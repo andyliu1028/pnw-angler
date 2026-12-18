@@ -23,6 +23,8 @@ export const pugetSoundSpecies = [
 ] as const;
 
 const salmonSource = 'https://app.leg.wa.gov/wac/default.aspx?cite=220-313-060';
+const salmonSizeSource = 'https://app.leg.wa.gov/wac/default.aspx?cite=220-313-010';
+const crabLimitSource = 'https://app.leg.wa.gov/wac/default.aspx?cite=220-330-010';
 const crabSource = 'https://wdfw.wa.gov/fishing/shellfishing-regulations/crab';
 const shrimpSource = 'https://wdfw.wa.gov/fishing/shellfishing-regulations/shrimp/areas';
 
@@ -31,13 +33,15 @@ type SnapshotRule = {
   season: string;
   detail: string;
   sourceUrl: string;
+  additionalSourceUrls?: string[];
   limit?: string;
 };
 
 function salmon(
   status: Status, season: string, detail: string, limit?: string,
 ): SnapshotRule {
-  return { status, season, detail, sourceUrl: salmonSource, limit };
+  const additionalSourceUrls = status === 'closed' ? undefined : [salmonSizeSource];
+  return { status, season, detail, sourceUrl: salmonSource, additionalSourceUrls, limit };
 }
 
 const closedSalmon = (season: string, detail: string) => salmon('closed', season, detail);
@@ -76,7 +80,8 @@ const chum13 = salmon('restricted', southSoundSeason, 'Release chum salmon if ca
 
 function crab(status: Status, season: string, detail: string): SnapshotRule {
   const limit = status === 'closed' ? undefined : '5 male hard-shell Dungeness crab per day, at least 6¼ inches wide.';
-  return { status, season, detail, limit, sourceUrl: crabSource };
+  const additionalSourceUrls = limit ? [crabLimitSource] : undefined;
+  return { status, season, detail, limit, sourceUrl: crabSource, additionalSourceUrls };
 }
 
 const crab7 = crab('open', 'Oct 1–Dec 31, 2026', 'The north and south winter crab fisheries run daily. Record retained Dungeness on a winter catch card.');

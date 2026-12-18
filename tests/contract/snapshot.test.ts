@@ -8,6 +8,8 @@ describe('published WDFW snapshot', () => {
     expect(snapshot.date).toBe('2026-12-17');
     expect(snapshot.areas.map(area => area.id)).toEqual(['7', '8-1', '8-2', '9', '10', '11', '12', '13']);
     expect(snapshot.species).toHaveLength(6);
+    const chinook = snapshot.rules.find(rule => rule.areaId === '13' && rule.speciesId === 'Chinook');
+    expect(chinook?.additionalSourceUrls).toContain('https://app.leg.wa.gov/wac/default.aspx?cite=220-313-010');
     const pairs = snapshot.areas.flatMap(area => snapshot.species.map(species => [area.id, species.id]));
     expect(snapshot.rules.map(rule => [rule.areaId, rule.speciesId])).toEqual(pairs);
     const payload = JSON.parse(JSON.stringify(snapshot));
