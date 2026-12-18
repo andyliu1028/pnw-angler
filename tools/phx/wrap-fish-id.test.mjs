@@ -32,7 +32,7 @@ function withWrapper(t, overrides = {}) {
       FISH_ID_WRAP_PUBLIC_KEY: encode(publicKey),
       FISHIAL_CLIENT_ID: fakeId,
       FISHIAL_CLIENT_SECRET: fakeSecret,
-      FISHIAL_ACCESS_CODE: fakeInvite,
+      FISH_ID_INVITE_CODE: fakeInvite,
       ...overrides,
     },
   });
@@ -112,7 +112,7 @@ test('hashes the exact invite text without imposing the envelope size on the inv
   ];
   for (const [label, invite, accessCodeVerifier] of cases) {
     await t.test(label, subtest => {
-      const { output, run } = withWrapper(subtest, { FISHIAL_ACCESS_CODE: invite });
+      const { output, run } = withWrapper(subtest, { FISH_ID_INVITE_CODE: invite });
       const result = run();
       assert.equal(result.status, 0, result.stderr);
       assert.equal(result.stdout + result.stderr, '');
@@ -127,7 +127,7 @@ test('rejects malformed and undersized keys or missing credentials without creat
     ['malformed key', { FISH_ID_WRAP_PUBLIC_KEY: 'not a key' }],
     ['undersized key', { FISH_ID_WRAP_PUBLIC_KEY: encode(weakKey) }],
     ['missing secret', { FISHIAL_CLIENT_SECRET: '' }],
-    ['missing invite', { FISHIAL_ACCESS_CODE: '' }],
+    ['missing new invite with legacy value present', { FISH_ID_INVITE_CODE: '', FISHIAL_ACCESS_CODE: 'legacy-test-code' }],
     ['account two is missing its secret', { ...additionalAccounts, FISHIAL_CLIENT_SECRET_2: '' }],
     ['account three is missing its ID', { ...additionalAccounts, FISHIAL_CLIENT_ID_3: '' }],
     ['whitespace pair is invalid', { FISHIAL_CLIENT_ID_2: '  ', FISHIAL_CLIENT_SECRET_2: ' ' }],

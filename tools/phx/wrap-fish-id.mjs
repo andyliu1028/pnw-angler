@@ -67,9 +67,9 @@ function writeEnvelopes(envelopes) {
 try {
   const [output] = process.argv.slice(2);
   if (!output || process.argv.length !== 3) throw new Error('Expected an output path');
-  const accessCode = process.env.FISHIAL_ACCESS_CODE;
+  const accessCode = process.env.FISH_ID_INVITE_CODE;
   if (!accessCode) {
-    console.error('FISHIAL_ACCESS_CODE must be nonempty.');
+    console.error('FISH_ID_INVITE_CODE must be nonempty.');
     process.exit(1);
   }
   const clientId = process.env.FISHIAL_CLIENT_ID;

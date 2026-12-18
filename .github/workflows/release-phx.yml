@@ -71,7 +71,7 @@ jobs:
           FISH_ID_WRAP_PUBLIC_KEY: ${{ inputs.fish_id_wrap_public_key }}
           FISHIAL_CLIENT_ID: ${{ secrets.FISHIAL_CLIENT_ID }}
           FISHIAL_CLIENT_SECRET: ${{ secrets.FISHIAL_CLIENT_SECRET }}
-          FISHIAL_ACCESS_CODE: ${{ secrets.FISHIAL_ACCESS_CODE }}
+          FISH_ID_INVITE_CODE: ${{ secrets.FISH_ID_INVITE_CODE }}
           FISHIAL_CLIENT_ID_2: ${{ secrets.FISHIAL_CLIENT_ID_2 }}
           FISHIAL_CLIENT_SECRET_2: ${{ secrets.FISHIAL_CLIENT_SECRET_2 }}
           FISHIAL_CLIENT_ID_3: ${{ secrets.FISHIAL_CLIENT_ID_3 }}
