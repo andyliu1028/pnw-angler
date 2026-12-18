@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { createFishIdBudget } from '../../apps/api/fish-id-budget';
+import { createFishial, parseFishialExtraAccounts, type FishialOptions } from '../../apps/api/fishial';
 import { createApi } from '../../apps/api/server';
 import { fetchFishIdGuide } from '../../packages/api-client';
 import { fishIdGuideV2MediaType, fishIdGuideV3MediaType, validate, validateError } from '../../packages/contracts';
@@ -46,9 +47,10 @@ async function withApi(
   exercise: (url: string) => Promise<void>,
   configured = true,
   hostedFishId?: NonNullable<Parameters<typeof createApi>[0]>['hostedFishId'],
+  extraAccounts?: FishialOptions['extraAccounts'],
 ) {
   const server = createApi({
-    fishial: configured ? { clientId: 'test-id', clientSecret: 'test-secret', fetcher } : { fetcher },
+    fishial: { ...(configured && { clientId: 'test-id', clientSecret: 'test-secret' }), fetcher, extraAccounts },
     hostedFishId,
   });
   server.listen(0, '127.0.0.1');
@@ -548,4 +550,223 @@ it('never sends an expired-token recognition retry after the last hosted attempt
   }, true, { accessCodeVerifier: inviteVerifier(invite), budget: { hasAttempts: () => true, reserve } });
   expect(reserve).toHaveBeenCalledTimes(2);
   expect(upstream.mock.calls.filter(([url]) => url === providerOrigin + '/v2/recognize')).toHaveLength(1);
+});
+
+const extraCredentials = [
+  { slot: 2, clientId: 'test-id-2', clientSecret: 'test-secret-2' },
+  { slot: 3, clientId: 'test-id-3', clientSecret: 'test-secret-3' },
+] as const;
+
+function pooledProvider(
+  recognize: (clientId: string) => Response | Promise<Response>,
+  authenticate: (clientId: string) => Response = clientId => Response.json({ access_token: clientId }),
+) {
+  const authenticated: string[] = [];
+  const attempted: string[] = [];
+  const fetcher = vi.fn<typeof fetch>(async (input, init) => {
+    if (input === providerOrigin + '/v2/auth') {
+      const { client_id: clientId } = JSON.parse(String(init?.body));
+      authenticated.push(clientId);
+      return authenticate(clientId);
+    }
+    expect(input).toBe(providerOrigin + '/v2/recognize');
+    const clientId = new Headers(init?.headers).get('authorization')?.slice('Bearer '.length) ?? '';
+    attempted.push(clientId);
+    return recognize(clientId);
+  });
+  return { fetcher, authenticated, attempted };
+}
+
+it('keeps three independent capped balances and uses funded accounts in slot order', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'pnw-fish-id-pool-'));
+  const balances = ['remaining-attempts', 'remaining-attempts-2', 'remaining-attempts-3'];
+  const slots = [1, 2, 3] as const;
+  const budgets = slots.map(slot => createFishIdBudget(directory, slot));
+  const upstream = pooledProvider(() => Response.json(recognized));
+  try {
+    for (const [index, budget] of budgets.entries()) {
+      const path = join(directory, balances[index]);
+      expect(budget.reserve()).toBe(false);
+      expect(budget.exhaust()).toBe(true);
+      await expect(readFile(path, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+      await writeFile(path, '101\n');
+      expect(budget.reserve()).toBe(false);
+      await writeFile(path, '100\n');
+      expect(budget.reserve()).toBe(true);
+      expect(await readFile(path, 'utf8')).toBe('99\n');
+      await writeFile(path, '1\n');
+    }
+
+    const extraAccounts = extraCredentials.map(account => ({ ...account, budget: budgets[account.slot - 1] })).reverse();
+    const hosted = { accessCodeVerifier: inviteVerifier(invite), budget: budgets[0] };
+    await withApi(upstream.fetcher, async url => {
+      for (const slot of slots) {
+        expect((await fetch(url + '/availability')).status).toBe(200);
+        expect((await hostedUpload(url, invite)).status).toBe(200);
+        expect(await readFile(join(directory, balances[slot - 1]), 'utf8')).toBe('0\n');
+      }
+      expect((await fetch(url + '/availability')).status).toBe(503);
+      expect((await hostedUpload(url, invite)).status).toBe(429);
+    }, true, hosted, extraAccounts);
+    expect(upstream.authenticated).toEqual(['test-id', 'test-id-2', 'test-id-3']);
+    expect(upstream.attempted).toEqual(upstream.authenticated);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+it.each([200, 429])('persists exact Fishial credit exhaustion and moves to the next account on HTTP %i', async status => {
+  const directory = await mkdtemp(join(tmpdir(), 'pnw-fish-id-pool-'));
+  const primary = createFishIdBudget(directory);
+  const secondary = createFishIdBudget(directory, 2);
+  const upstream = pooledProvider(id => id === 'test-id'
+    ? Response.json({ ok: false, error: 'credits_insufficient', message: 'Private quota detail' }, { status })
+    : Response.json(recognized));
+  try {
+    await writeFile(join(directory, 'remaining-attempts'), '5\n');
+    await writeFile(join(directory, 'remaining-attempts-2'), '2\n');
+    const hosted = { accessCodeVerifier: inviteVerifier(invite), budget: primary };
+    await withApi(upstream.fetcher, async url => {
+      expect((await hostedUpload(url, invite)).status).toBe(200);
+      expect(await readFile(join(directory, 'remaining-attempts'), 'utf8')).toBe('0\n');
+      expect(createFishIdBudget(directory).hasAttempts()).toBe(false);
+      expect(await readFile(join(directory, 'remaining-attempts-2'), 'utf8')).toBe('1\n');
+      expect((await hostedUpload(url, invite)).status).toBe(200);
+    }, true, hosted, [{ ...extraCredentials[0], budget: secondary }]);
+    expect(upstream.authenticated).toEqual(['test-id', 'test-id-2']);
+    expect(upstream.attempted).toEqual(['test-id', 'test-id-2', 'test-id-2']);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+it.each([
+  ['plain rate limit', () => new Response('credits_insufficient', { status: 429 }), 429],
+  ['partial error body', () => Response.json({ error: 'credits_insufficient' }, { status: 429 }), 429],
+  ['server failure', () => Response.json({ ok: false, error: 'credits_insufficient' }, { status: 503 }), 502],
+  ['invalid token', () => Response.json({ ok: false, error: 'auth_token_invalid' }, { status: 401 }), 502],
+  ['network failure', () => { throw new TypeError('private transport detail'); }, 502],
+] as const)('does not replay the photo on a %s', async (_reason, response, expectedStatus) => {
+  const upstream = pooledProvider(response);
+  const primary = { hasAttempts: () => true, reserve: vi.fn(() => true), exhaust: vi.fn(() => true) };
+  const secondary = { hasAttempts: () => true, reserve: vi.fn(() => true) };
+  await withApi(upstream.fetcher, async url => {
+    expect((await hostedUpload(url, invite)).status).toBe(expectedStatus);
+  }, true, { accessCodeVerifier: inviteVerifier(invite), budget: primary }, [{ ...extraCredentials[0], budget: secondary }]);
+  expect(upstream.authenticated).toEqual(['test-id']);
+  expect(upstream.attempted).toEqual(['test-id']);
+  expect(primary.reserve).toHaveBeenCalledTimes(1);
+  expect(primary.exhaust).not.toHaveBeenCalled();
+  expect(secondary.reserve).not.toHaveBeenCalled();
+});
+
+it('does not use a backup when primary authentication fails', async () => {
+  const upstream = pooledProvider(
+    () => Response.json(recognized),
+    () => Response.json({ ok: false, error: 'invalid_client' }, { status: 401 }),
+  );
+  const reserve = vi.fn(() => true);
+  const budget = { hasAttempts: () => true, reserve };
+  await withApi(upstream.fetcher, async url => {
+    expect((await hostedUpload(url, invite)).status).toBe(502);
+  }, true, { accessCodeVerifier: inviteVerifier(invite), budget }, [{ ...extraCredentials[0], budget }]);
+  expect(upstream.authenticated).toEqual(['test-id']);
+  expect(upstream.attempted).toEqual([]);
+  expect(reserve).not.toHaveBeenCalled();
+});
+
+it('does not replay a photo when the exhausted account cannot be durably disabled', async () => {
+  const upstream = pooledProvider(() => Response.json({ ok: false, error: 'credits_insufficient' }, { status: 429 }));
+  const budget = { hasAttempts: () => true, reserve: () => true, exhaust: vi.fn(() => false) };
+  const secondary = { hasAttempts: () => true, reserve: vi.fn(() => true) };
+  await withApi(upstream.fetcher, async url => {
+    expect((await hostedUpload(url, invite)).status).toBe(502);
+  }, true, { accessCodeVerifier: inviteVerifier(invite), budget }, [{ ...extraCredentials[0], budget: secondary }]);
+  expect(budget.exhaust).toHaveBeenCalledTimes(1);
+  expect(upstream.attempted).toEqual(['test-id']);
+  expect(secondary.reserve).not.toHaveBeenCalled();
+});
+
+it('honors the original recognition deadline while a backup account is authenticating', async () => {
+  const deadline = new AbortController();
+  const nativeTimeout = AbortSignal.timeout.bind(AbortSignal);
+  const timer = vi.spyOn(AbortSignal, 'timeout').mockImplementation(
+    milliseconds => milliseconds === 20_000 ? deadline.signal : nativeTimeout(milliseconds),
+  );
+  let startBackupAuth!: () => void;
+  let finishBackupAuth!: (response: Response) => void;
+  const backupStarted = new Promise<void>(resolve => { startBackupAuth = resolve; });
+  const backupAuth = new Promise<Response>(resolve => { finishBackupAuth = resolve; });
+  const fetcher = vi.fn<typeof fetch>(async (input, init) => {
+    if (input === providerOrigin + '/v2/auth') {
+      const { client_id: id } = JSON.parse(String(init?.body));
+      if (id === 'test-id') return Response.json({ access_token: 'primary' });
+      startBackupAuth();
+      return backupAuth;
+    }
+    return Response.json({ ok: false, error: 'credits_insufficient' }, { status: 429 });
+  });
+  const budget = { hasAttempts: () => true, reserve: () => true, exhaust: () => true };
+  const fishial = createFishial({
+    clientId: 'test-id', clientSecret: 'test-secret', fetcher, budget,
+    extraAccounts: [{ ...extraCredentials[0], budget }],
+  });
+  try {
+    const result = fishial.recognize(photo, 'image/png', new AbortController().signal);
+    const aborted = expect(result).rejects.toMatchObject({ name: 'TimeoutError' });
+    await backupStarted;
+    deadline.abort(new DOMException('Recognition deadline', 'TimeoutError'));
+    await aborted;
+    expect(timer.mock.calls.filter(([milliseconds]) => milliseconds === 20_000)).toHaveLength(1);
+    expect(fetcher.mock.calls.filter(([input]) => input === providerOrigin + '/v2/recognize')).toHaveLength(1);
+  } finally {
+    finishBackupAuth(Response.json({ access_token: 'unused' }));
+    timer.mockRestore();
+  }
+});
+
+it('does not retry an expired token on another account when the first slot spends its last attempt', async () => {
+  const upstream = pooledProvider(id => id === 'test-id'
+    ? Response.json({ error: 'auth_token_expired' }, { status: 401 })
+    : Response.json(recognized));
+  let funded = true;
+  const budget = { hasAttempts: () => funded, reserve() { funded = false; return true; } };
+  const extraBudget = { hasAttempts: () => true, reserve: () => true };
+  await withApi(upstream.fetcher, async url => {
+    expect((await hostedUpload(url, invite)).status).toBe(429);
+    expect(upstream.attempted).toEqual(['test-id']);
+    expect((await hostedUpload(url, invite)).status).toBe(200);
+  }, true, { accessCodeVerifier: inviteVerifier(invite), budget }, [{ ...extraCredentials[0], budget: extraBudget }]);
+  expect(upstream.authenticated).toEqual(['test-id', 'test-id-2']);
+  expect(upstream.attempted).toEqual(upstream.authenticated);
+});
+
+it('ignores malformed extra credentials and rejects duplicated IDs or slots without disabling the primary', async () => {
+  for (const contents of [
+    '{',
+    JSON.stringify({ accounts: [{ ...extraCredentials[0], clientSecret: '' }, extraCredentials[1]] }),
+    JSON.stringify({ accounts: [{ ...extraCredentials[0], slot: 1 }] }),
+  ]) {
+    expect(parseFishialExtraAccounts(contents)).toEqual([]);
+  }
+  expect(parseFishialExtraAccounts(JSON.stringify({ accounts: extraCredentials }))).toEqual(extraCredentials);
+
+  const budget = { hasAttempts: vi.fn(() => true), reserve: vi.fn(() => true) };
+  const backup = { ...extraCredentials[1], budget };
+  for (const accounts of [
+    [{ ...extraCredentials[0], budget, clientId: ' test-id ' }, backup],
+    [{ ...extraCredentials[0], budget, clientId: backup.clientId }, backup],
+    [{ ...extraCredentials[0], budget, slot: backup.slot }, backup],
+  ]) {
+    const upstream = pooledProvider(() => Response.json(recognized));
+    const primary = { clientId: 'test-id', clientSecret: 'test-secret', fetcher: upstream.fetcher };
+    const fishial = createFishial({ ...primary, extraAccounts: accounts });
+    expect(fishial.configured).toBe(true);
+    await fishial.recognize(photo, 'image/png', new AbortController().signal);
+    expect(upstream.attempted).toEqual(['test-id']);
+    expect(createFishial({ ...primary, budget: { ...budget, hasAttempts: () => false }, extraAccounts: accounts }).hasAttempts())
+      .toBe(false);
+  }
+  expect(budget.hasAttempts).not.toHaveBeenCalled();
+  expect(budget.reserve).not.toHaveBeenCalled();
 });

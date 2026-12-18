@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { createFishIdBudget } from './fish-id-budget';
+import { parseFishialExtraAccounts } from './fishial';
 import { createApi } from './server';
 
 const credentialsDirectory = process.env.CREDENTIALS_DIRECTORY;
@@ -18,10 +19,14 @@ function credential(directory: string, file: string) {
   }
 }
 
+const extraAccounts = parseFishialExtraAccounts(credential(credentialsDirectory, 'FISHIAL_EXTRA_ACCOUNTS.json'))
+  .map(account => ({ ...account, budget: createFishIdBudget(stateDirectory, account.slot) }));
+
 createApi({
   fishial: {
     clientId: credential(credentialsDirectory, 'FISHIAL_CLIENT_ID'),
     clientSecret: credential(credentialsDirectory, 'FISHIAL_CLIENT_SECRET'),
+    extraAccounts,
   },
   hostedFishId: {
     accessCodeVerifier: credential(credentialsDirectory, 'FISHIAL_ACCESS_CODE_VERIFIER'),
