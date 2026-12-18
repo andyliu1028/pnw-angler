@@ -8,7 +8,8 @@ import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { createFishIdBudget } from '../../apps/api/fish-id-budget';
 import { createApi } from '../../apps/api/server';
-import { validate, validateError } from '../../packages/contracts';
+import { fetchFishIdGuide } from '../../packages/api-client';
+import { fishIdGuideV2MediaType, validate, validateError } from '../../packages/contracts';
 
 const providerOrigin = 'https://api-recognition.fishial.ai';
 const photo = Buffer.from(
@@ -221,6 +222,25 @@ it('serves the bundled guide locally without provider credentials', async () => 
   expect(upstream).not.toHaveBeenCalled();
 });
 
+it('requests the image-capable guide and accepts an older server response', async () => {
+  const species = {
+    commonName: 'Northern Pike',
+    scientificName: 'Esox lucius',
+    traits: 'A long snout and fins set far back.',
+    sourceUrl: 'https://wdfw.wa.gov/species-habitats/invasive/esox-lucius',
+  };
+  const token = inviteToken(invite).toString('hex');
+  const transport = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json([species]));
+  try {
+    await expect(fetchFishIdGuide(new AbortController().signal, token)).resolves.toEqual([species]);
+    expect(transport).toHaveBeenCalledExactlyOnceWith('/api/v1/fish-identification?guide=2', expect.objectContaining({
+      headers: { Authorization: 'Bearer ' + token },
+    }));
+  } finally {
+    transport.mockRestore();
+  }
+});
+
 it('protects the hosted guide and reloads a validated server override without spending credits', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'pnw-fish-id-guide-'));
   const speciesGuidePath = join(directory, 'species-guide.json');
@@ -231,6 +251,15 @@ it('protects the hosted guide and reloads a validated server override without sp
     scientificName: 'Esox lucius',
     traits: 'A long snout and fins set far back.',
     sourceUrl: 'https://wdfw.wa.gov/species-habitats/invasive/esox-lucius',
+  };
+  const speciesWithImage = {
+    ...species,
+    traits: 'Pale body markings.',
+    image: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Northern_pike.jpg/400px-Northern_pike.jpg',
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Northern_pike.jpg',
+      credit: 'Guide test fixture, CC BY-SA 4.0',
+    },
   };
   try {
     await withApi(upstream, async url => {
@@ -248,10 +277,33 @@ it('protects the hosted guide and reloads a validated server override without sp
       expect(guide.status).toBe(200);
       expect(await guide.json()).toEqual([species]);
 
-      await writeFile(speciesGuidePath, JSON.stringify([{ ...species, traits: 'Pale body markings.' }]));
+      await writeFile(speciesGuidePath, JSON.stringify([speciesWithImage]));
       const updated = await hostedGuide(url, invite);
       expect(updated.status).toBe(200);
-      expect(await updated.json()).toEqual([{ ...species, traits: 'Pale body markings.' }]);
+      expect(updated.headers.get('content-type')).toBe('application/json');
+      expect(validate('fishIdGuide', await updated.json())).toEqual([{ ...species, traits: 'Pale body markings.' }]);
+
+      const updatedV2 = await hostedGuide(url + '?guide=2', invite);
+      expect(updatedV2.status).toBe(200);
+      expect(updatedV2.headers.get('content-type')).toBe(fishIdGuideV2MediaType);
+      expect(validate('fishIdGuideV2', await updatedV2.json())).toEqual([speciesWithImage]);
+
+      const invalidImages = [
+        { url: speciesWithImage.image.url.replace('https:', 'http:') },
+        { url: speciesWithImage.image.url.replace('wikimedia.org', 'wikimedia.org.example.com') },
+        { url: speciesWithImage.image.url + '?tracking=1' },
+        { sourceUrl: 'https://commons.wikimedia.org/wiki/Category:Pike' },
+        { sourceUrl: speciesWithImage.image.sourceUrl.replace('wikimedia.org', 'wikimedia.org.example.com') },
+        { credit: '   ' },
+      ];
+      for (const invalidFields of invalidImages) {
+        await writeFile(speciesGuidePath, JSON.stringify([
+          { ...speciesWithImage, image: { ...speciesWithImage.image, ...invalidFields } },
+        ]));
+        const invalidImage = await hostedGuide(url, invite);
+        expect(invalidImage.status).toBe(503);
+        expect(validateError(await invalidImage.json())).toEqual({ error: 'Fish ID guide is unavailable' });
+      }
 
       await writeFile(speciesGuidePath, JSON.stringify([{ ...species, sourceUrl: 'https://wdfw.wa.gov.example.com/pike' }]));
       const invalid = await hostedGuide(url, invite);
