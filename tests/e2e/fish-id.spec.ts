@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 
 const localPreview = process.env.PREVIEW_API_TEST_URL || 'http://127.0.0.1:4175/preview/';
@@ -137,7 +138,9 @@ test('default preview leaves photo recognition disabled and the guide usable', a
 });
 
 test('hosted Preview asks for an invite code and only sends photos after pressing Identify fish', async ({ page }) => {
-  const invite = 'test-only-' + 'x'.repeat(33);
+  const invite = '01234';
+  const wrongInvite = 'Pêche +1';
+  const bearerFor = (code: string) => 'Bearer ' + createHash('sha256').update(code).digest('hex');
   let uploads = 0;
   await page.route('https://tile.openstreetmap.org/**', route => route.abort());
   await page.route(endpoint + '/availability', route => route.fulfill({
@@ -147,10 +150,10 @@ test('hosted Preview asks for an invite code and only sends photos after pressin
     uploads++;
     const bearer = route.request().headers().authorization;
     if (uploads === 1) {
-      expect(bearer).toBe('Bearer ' + 'z'.repeat(43));
+      expect(bearer).toBe(bearerFor(wrongInvite));
       return route.fulfill({ status: 403 });
     }
-    expect(bearer).toBe('Bearer ' + invite);
+    expect(bearer).toBe(bearerFor(invite));
     return route.fulfill({ json: candidates });
   });
   await page.goto(hostedPreview);
@@ -164,7 +167,7 @@ test('hosted Preview asks for an invite code and only sends photos after pressin
   await expect(page.getByText('Enter your Fish ID invite code.')).toBeVisible();
   expect(uploads).toBe(0);
 
-  await code.fill('z'.repeat(43));
+  await code.fill(wrongInvite);
   await identify.click();
   await expect(page.getByText('That Fish ID invite code was not accepted.')).toBeVisible();
   await expect(code).toBeFocused();

@@ -9,8 +9,7 @@ import { createFishial, FishIdentificationError, type FishialOptions } from './f
 const areaCode = (id: string) => id.replace(/^ma/, '');
 const maxPhotoBytes = 20_000_000;
 const fishIdentificationPath = '/api/v1/fish-identification';
-const invitePattern = /^[A-Za-z0-9_-]{43}$/;
-const hashInvite = (code: string) => createHash('sha256').update(code).digest();
+const inviteDigestPattern = /^[a-f0-9]{64}$/;
 const jpegSignature = Buffer.from([0xff, 0xd8, 0xff]);
 const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const riffSignature = Buffer.from('RIFF');
@@ -81,7 +80,7 @@ export function createApi({
   hostedFishId,
 }: {
   fishial?: FishialOptions;
-  hostedFishId?: { accessCode: string; budget: { hasAttempts: () => boolean; reserve: () => boolean } };
+  hostedFishId?: { accessCodeVerifier: string; budget: { hasAttempts: () => boolean; reserve: () => boolean } };
 } = {}) {
   const configuredOptions = fishialOptions ?? {
     clientId: process.env.FISHIAL_CLIENT_ID,
@@ -91,9 +90,9 @@ export function createApi({
     ...configuredOptions,
     reserveAttempt: hostedFishId?.budget.reserve ?? configuredOptions.reserveAttempt,
   });
-  const inviteDigest = hostedFishId && invitePattern.test(hostedFishId.accessCode)
-    ? hashInvite(hostedFishId.accessCode) : null;
-  const fishIdAvailable = fishial.configured && (!hostedFishId || inviteDigest !== null);
+  const inviteVerifier = hostedFishId && inviteDigestPattern.test(hostedFishId.accessCodeVerifier)
+    ? Buffer.from(hostedFishId.accessCodeVerifier, 'hex') : null;
+  const fishIdAvailable = fishial.configured && (!hostedFishId || inviteVerifier !== null);
   const maxPhotoRequests = hostedFishId ? 1 : 4;
   let activePhotos = 0;
   return createServer(async (request, response) => {
@@ -132,8 +131,9 @@ export function createApi({
         }
         if (!fishIdAvailable) return failPhoto(503, 'Fish identification is unavailable');
         if (hostedFishId) {
-          const supplied = request.headers.authorization?.match(/^Bearer ([A-Za-z0-9_-]{43})$/i)?.[1];
-          if (!supplied || !inviteDigest || !timingSafeEqual(hashInvite(supplied), inviteDigest)) {
+          const token = request.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/i)?.[1];
+          const suppliedVerifier = token ? createHash('sha256').update(Buffer.from(token, 'hex')).digest() : null;
+          if (!suppliedVerifier || !inviteVerifier || !timingSafeEqual(suppliedVerifier, inviteVerifier)) {
             return failPhoto(403, 'A valid Fish ID invite code is required');
           }
           if (!hostedFishId.budget.hasAttempts()) {

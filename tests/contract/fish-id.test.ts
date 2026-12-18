@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
@@ -184,13 +185,15 @@ it('limits concurrent recognition requests and releases the slots when they fini
   expect(upstreamCount).toBe(5);
 });
 
-const invite = 'test-only-' + 'x'.repeat(33);
+const invite = '01234';
+const inviteToken = (code: string) => createHash('sha256').update(code).digest();
+const inviteVerifier = (code: string) => createHash('sha256').update(inviteToken(code)).digest('hex');
 
 function hostedUpload(url: string, code: string) {
   return fetch(url, {
     method: 'POST',
     body: photo,
-    headers: { Authorization: 'Bearer ' + code, 'Content-Type': 'image/png' },
+    headers: { Authorization: 'Bearer ' + inviteToken(code).toString('hex'), 'Content-Type': 'image/png' },
   });
 }
 
@@ -206,7 +209,7 @@ it('checks hosted availability without Fishial calls and rejects missing and inc
       accessCodeRequired: true,
     });
     expect((await upload(url)).status).toBe(403);
-    expect((await hostedUpload(url, 'z'.repeat(43))).status).toBe(403);
+    expect((await hostedUpload(url, '1234')).status).toBe(403);
     expect((await fetch(url.replace('fish-identification','areas'))).status).toBe(404);
     expect(reserve).not.toHaveBeenCalled();
     expect(upstream).not.toHaveBeenCalled();
@@ -215,7 +218,19 @@ it('checks hosted availability without Fishial calls and rejects missing and inc
     expect(response.status).toBe(200);
     validate('fishIdentification', await response.json());
     expect(reserve).toHaveBeenCalledTimes(1);
-  }, true, { accessCode: invite, budget: { hasAttempts: () => true, reserve } });
+  }, true, { accessCodeVerifier: inviteVerifier(invite), budget: { hasAttempts: () => true, reserve } });
+});
+
+it('matches the exact saved invite including spaces and Unicode', async () => {
+  const code = ' Pêche #1 ';
+  const upstream = provider(() => Response.json(recognized));
+  const reserve = vi.fn(() => true);
+  await withApi(upstream, async url => {
+    expect((await hostedUpload(url, code.trim())).status).toBe(403);
+    expect((await hostedUpload(url, code.normalize('NFD'))).status).toBe(403);
+    expect(upstream).not.toHaveBeenCalled();
+    expect((await hostedUpload(url, code)).status).toBe(200);
+  }, true, { accessCodeVerifier: inviteVerifier(code), budget: { hasAttempts: () => true, reserve } });
 });
 
 it('disables hosted recognition when configuration or the attempt allowance is absent', async () => {
@@ -224,11 +239,11 @@ it('disables hosted recognition when configuration or the attempt allowance is a
   await withApi(upstream, async url => {
     expect((await fetch(url + '/availability')).status).toBe(503);
     expect((await hostedUpload(url, invite)).status).toBe(429);
-  }, true, { accessCode: invite, budget: { hasAttempts: () => false, reserve } });
+  }, true, { accessCodeVerifier: inviteVerifier(invite), budget: { hasAttempts: () => false, reserve } });
   await withApi(upstream, async url => {
     expect((await fetch(url + '/availability')).status).toBe(503);
     expect((await hostedUpload(url, invite)).status).toBe(503);
-  }, true, { accessCode: '', budget: { hasAttempts: () => true, reserve } });
+  }, true, { accessCodeVerifier: '', budget: { hasAttempts: () => true, reserve } });
   expect(reserve).not.toHaveBeenCalled();
   expect(upstream).not.toHaveBeenCalled();
 });
@@ -251,7 +266,7 @@ it('durably reserves each recognition attempt, including the retry after an expi
     await withApi(upstream, async url => {
       expect((await hostedUpload(url, invite)).status).toBe(200);
       expect((await fetch(url + '/availability')).status).toBe(503);
-    }, true, { accessCode: invite, budget });
+    }, true, { accessCodeVerifier: inviteVerifier(invite), budget });
 
     expect(attempts).toBe(2);
     expect(await readFile(balance, 'utf8')).toBe('0\n');
@@ -266,7 +281,7 @@ it('never sends an expired-token recognition retry after the last hosted attempt
   const reserve = vi.fn().mockReturnValueOnce(true).mockReturnValue(false);
   await withApi(upstream, async url => {
     expect((await hostedUpload(url, invite)).status).toBe(429);
-  }, true, { accessCode: invite, budget: { hasAttempts: () => true, reserve } });
+  }, true, { accessCodeVerifier: inviteVerifier(invite), budget: { hasAttempts: () => true, reserve } });
   expect(reserve).toHaveBeenCalledTimes(2);
   expect(upstream.mock.calls.filter(([url]) => url === providerOrigin + '/v2/recognize')).toHaveLength(1);
 });

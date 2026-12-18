@@ -287,7 +287,7 @@
       "FishIdInvite": {
         "type": "http",
         "scheme": "bearer",
-        "description": "Invite code required by hosted Preview. Local developer opt-in does not require a code."
+        "description": "Hosted Preview requires the lowercase hexadecimal SHA-256 digest of the UTF-8 invite code. Local developer opt-in does not require a code."
       }
     },
     "schemas": {

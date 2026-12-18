@@ -98,7 +98,11 @@ export async function fishIdentificationAvailability(signal: AbortSignal) {
 
 export async function identifyFish(photo: Blob, signal: AbortSignal, accessCode?: string) {
   const headers = new Headers({ 'Content-Type': photo.type });
-  if (accessCode) headers.set('Authorization', 'Bearer ' + accessCode);
+  if (accessCode) {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(accessCode));
+    const token = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+    headers.set('Authorization', 'Bearer ' + token);
+  }
   const response = await fetch(fishIdentificationPath, {
     method: 'POST',
     headers,

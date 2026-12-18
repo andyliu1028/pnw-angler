@@ -71,8 +71,8 @@ async function identifyPhoto(){
     updateRecognition('fish-id-input')
     return
   }
-  const accessCode=__FISH_ID_DEV__?undefined:document.getElementById('fish-id-invite')?.value.trim()
-  if(!__FISH_ID_DEV__&&!/^[A-Za-z0-9_-]{43}$/.test(accessCode??'')){
+  const accessCode=__FISH_ID_DEV__?undefined:document.getElementById('fish-id-invite')?.value
+  if(!__FISH_ID_DEV__&&!accessCode){
     photoMessage='Enter your Fish ID invite code.'
     updateRecognition('fish-id-invite')
     return
@@ -147,7 +147,7 @@ function photoControls(){
   return `<label class="upload">${photo?'Change photo':'Choose photo'}<input id="fish-id-input" type="file" accept="${photoRecognitionEnabled?imageTypes.join(','):'image/*'}" onchange="ang.upload(this.files[0])"></label>
 ${photo?`<div class="photo-preview"><img alt="Selected fish photo" src="${photoUrl}"></div>`:''}
 ${photo&&photoRecognitionEnabled?`
-${__FISH_ID_DEV__?'':'<label class="fish-invite">Fish ID invite code<input id="fish-id-invite" type="password" maxlength="43" autocomplete="off" autocapitalize="none" spellcheck="false"></label>'}
+${__FISH_ID_DEV__?'':'<label class="fish-invite">Fish ID invite code<input id="fish-id-invite" type="password" autocomplete="off" autocapitalize="none" spellcheck="false"></label>'}
 <p id="fish-id-disclosure">Identify fish sends the original photo and any embedded metadata, such as location, to Fishial.AI.</p>
 <button id="fish-id-submit" class="on identify" type="button" aria-describedby="fish-id-disclosure" onclick="ang.identifyPhoto()" ${recognition?'disabled':''}>Identify fish</button>`:''}`
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install Fishial credentials and the tester invite from a trusted pipe on the VM."""
+"""Install Fishial credentials and the tester invite verifier from a trusted pipe on the VM."""
 
 import grp
 import json
@@ -36,7 +36,7 @@ def install():
         formats = {
             "clientId": r"[A-Za-z0-9_-]{1,128}",
             "clientSecret": r"[A-Za-z0-9_-]{1,128}",
-            "accessCode": r"[A-Za-z0-9_-]{43}",
+            "accessCodeVerifier": r"[a-f0-9]{64}",
         }
         if not isinstance(credentials, dict) or set(credentials) != set(formats) or not all(
             isinstance(credentials[name], str) and re.fullmatch(pattern, credentials[name])
@@ -58,7 +58,7 @@ def install():
 
     write_credential(directory, "FISHIAL_CLIENT_ID", credentials["clientId"], group)
     write_credential(directory, "FISHIAL_CLIENT_SECRET", credentials["clientSecret"], group)
-    write_credential(directory, "FISHIAL_ACCESS_CODE", credentials["accessCode"], group)
+    write_credential(directory, "FISHIAL_ACCESS_CODE_VERIFIER", credentials["accessCodeVerifier"], group)
     print("Fishial runtime credential files installed")
 
 
