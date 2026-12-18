@@ -2,15 +2,23 @@
 
 The release job serves Stable and Preview through a private SSH tunnel. The OCI API signer can request a Bastion session. It has no Linux login. The VM has no public IP. No gateway or internet route is required. The inactive OIDC draft is separate.
 
+## Credentials
+
+Store the credentials used by the release workflow as secrets in the `oci-pnw-angler` GitHub Environment. `OCI_PRIVATE_KEY` signs OCI requests for temporary Bastion access. `PHX_DEPLOY_KEY` authenticates `pnwdeploy` to publish and roll back static releases. The release job runs from the locked `phx-publisher` branch. For GitHub setup and CLI syntax, see [environment secrets](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets#creating-secrets-for-an-environment).
+
+The `opc` maintenance key grants VM administration through `sudo`. Its working copy is `~/.ssh/pnw-angler-phx-admin-20261217` in OCI Cloud Shell. GitHub Actions stores a copy as `PHX_OPC_SSH_KEY` in the separate [`oci-pnw-angler-maintenance` environment](https://github.com/andyliu1028/pnw-angler/settings/environments/31234286899/edit). The environment admits only the `phx-maintenance` branch. Before enabling a maintenance workflow that uses this secret, restrict creation and updates of that branch to authorized maintainers. Use the Cloud Shell copy for manual SSH. GitHub makes the saved value available to eligible jobs through the `secrets` context.
+
+If the VM rejects the available key, use the [OCI serial console recovery process](https://docs.oracle.com/en-us/iaas/Content/Compute/References/serialconsole.htm) to add a new public key alongside existing keys. Recovery requires a VM reboot. Verify the new login after normal startup and remove the temporary console connection.
+
 ## Install once or repair an existing installation
 
-The replacement receives bootstrap.sh as first-boot user data with the existing PHX_DEPLOY_PUBLIC_KEY. Do not rotate the matching key for a routine replacement. For manual repair, use a signed-in Cloud Shell session with the original opc SSH key. Attach Cloud Shell to the private subnet and temporarily permit TCP 22 only from its assigned private /32. Preserve the Bastion rule and restore it as the sole rule before disconnecting. Verify the VM SSH host key against the OCI boot record first.
+The replacement receives bootstrap.sh as first-boot user data with the existing PHX_DEPLOY_PUBLIC_KEY. Do not rotate the matching key for a routine replacement. For manual repair, use a signed-in Cloud Shell session with an authorized `opc` SSH key. Attach Cloud Shell to the private subnet and temporarily permit TCP 22 only from its assigned private /32. Remove that temporary rule before disconnecting and preserve the existing Bastion and load balancer rules. Verify the VM SSH host key against the OCI boot record first.
 
 Review bootstrap.sh at the exact merged revision before running it. Generate a dedicated ed25519 key with ssh-keygen on a trusted client and supply its private half only to the GitHub environment oci-pnw-angler secret PHX_DEPLOY_KEY via gh secret set using standard input. Take the first two fields of its public key as PUBLIC_KEY. On the authorized client with the original VM login and verified host key, run
 
-    ssh -T -o StrictHostKeyChecking=yes -i ~/.ssh/pnw-angler-phx opc@10.84.1.58 "sudo bash -s -- '$PUBLIC_KEY'" < tools/phx/bootstrap.sh
+    ssh -T -o StrictHostKeyChecking=yes -i ~/.ssh/pnw-angler-phx-admin-20261217 opc@10.84.1.58 "sudo bash -s -- '$PUBLIC_KEY'" < tools/phx/bootstrap.sh
 
-The installer adds pnwdeploy, a restricted SSH account, and pnw-private.service. The web process runs as a dynamic nonroot user. The deployment identity only publishes static archives, rolls back the current revision and forwards to the local site. The existing opc key stays in Cloud Shell.
+The installer adds pnwdeploy, a restricted SSH account, and pnw-private.service. The web process runs as a dynamic nonroot user. The deployment identity only publishes static archives, rolls back the current revision and forwards to the local site.
 
 ## Activate and validate
 
