@@ -20,7 +20,7 @@ try {
   assert.equal(result.status, 0, result.stderr);
   assert.ok(readFileSync(join(out, 'index.html'), 'utf8').includes('/assets/'));
   for (const file of readdirSync(out, { recursive: true, withFileTypes: true })) {
-    assert.doesNotMatch(file.name, /^(fixtures|puget-sound|snapshot)(?:[-.]|$)/);
+    assert.doesNotMatch(file.name, /^(fixtures|puget-sound|snapshot|guide-catalog)(?:[-.]|$)/);
     if (file.isFile()) assert.doesNotMatch(readFileSync(join(file.parentPath, file.name), 'utf8'), /demo-preview-v1|The north and south winter crab fisheries/);
   }
 } finally {

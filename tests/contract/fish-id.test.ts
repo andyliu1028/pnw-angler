@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -370,6 +370,79 @@ it('protects the hosted guide and reloads a validated server override without sp
       expect(invalid.status).toBe(503);
       expect(validateError(await invalid.json())).toEqual({ error: 'Fish ID guide is unavailable' });
     }, false, { accessCodeVerifier: inviteVerifier(invite), budget: { hasAttempts: () => false, reserve }, speciesGuidePath });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+  expect(reserve).not.toHaveBeenCalled();
+  expect(upstream).not.toHaveBeenCalled();
+});
+
+it('reads the active release catalog and uses the VM override only when the catalog is absent', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'pnw-published-fish-id-guide-'));
+  const catalogName = 'guide-catalog.json';
+  const publishedSpeciesGuidePath = join(directory, 'current', 'preview', catalogName);
+  const speciesGuidePath = join(directory, 'species-guide.json');
+  const upstream = vi.fn<typeof fetch>();
+  const reserve = vi.fn(() => false);
+  const override = [{
+    commonName: 'Northern Pike',
+    scientificName: 'Esox lucius',
+    traits: 'A long snout and fins set far back.',
+    sourceUrl: 'https://wdfw.wa.gov/species-habitats/invasive/esox-lucius',
+  }];
+  const published = [{ ...override[0], traits: 'Pale markings along the body.' }];
+  const activateRelease = async (name: string) => {
+    const next = join(directory, 'next');
+    await symlink(name, next);
+    await rename(next, join(directory, 'current'));
+  };
+
+  try {
+    await mkdir(join(directory, 'older', 'preview'), { recursive: true });
+    await mkdir(join(directory, 'published', 'preview'), { recursive: true });
+    await mkdir(join(directory, 'malformed', 'preview'), { recursive: true });
+    await mkdir(join(directory, 'unreadable', 'preview', catalogName), { recursive: true });
+    await writeFile(speciesGuidePath, JSON.stringify(override));
+    await writeFile(join(directory, 'published', 'preview', catalogName), JSON.stringify(published));
+    await writeFile(join(directory, 'malformed', 'preview', catalogName), '{');
+    await activateRelease('older');
+
+    await withApi(upstream, async url => {
+      const guideUrl = url + '?guide=3';
+      expect((await fetch(guideUrl)).status).toBe(403);
+      const fallback = await hostedGuide(guideUrl, invite);
+      expect(fallback.status).toBe(200);
+      expect(await fallback.json()).toEqual(override);
+
+      await activateRelease('published');
+      const active = await hostedGuide(guideUrl, invite);
+      expect(active.status).toBe(200);
+      expect(active.headers.get('cache-control')).toBe('no-store');
+      expect(await active.json()).toEqual(published);
+
+      for (const name of ['malformed', 'unreadable']) {
+        await activateRelease(name);
+        const invalid = await hostedGuide(guideUrl, invite);
+        expect(invalid.status).toBe(503);
+        expect(validateError(await invalid.json())).toEqual({ error: 'Fish ID guide is unavailable' });
+      }
+
+      await activateRelease('older');
+      const rolledBack = await hostedGuide(guideUrl, invite);
+      expect(rolledBack.status).toBe(200);
+      expect(await rolledBack.json()).toEqual(override);
+      await rm(speciesGuidePath);
+      const bundled = await hostedGuide(guideUrl, invite);
+      expect(bundled.status).toBe(200);
+      expect(validate('fishIdGuideV3', await bundled.json())).toContainEqual(
+        expect.objectContaining({ commonName: 'Chinook Salmon' }),
+      );
+    }, false, {
+      accessCodeVerifier: inviteVerifier(invite),
+      budget: { hasAttempts: () => false, reserve },
+      publishedSpeciesGuidePath,
+      speciesGuidePath,
+    });
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

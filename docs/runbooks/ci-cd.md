@@ -2,7 +2,7 @@
 
 ## Before review
 
-[Stable](https://pnw-angler.129-146-236-197.sslip.io/) serves the approved root. [Preview](https://pnw-angler.129-146-236-197.sslip.io/preview/) tracks main. Both ship in one atomic archive. Expo runs separately for local development. Stable serves the approved app and its dated rules API at `/api/v1/snapshot.json`. A publisher release changes Preview and keeps the approved Stable directory pinned.
+[Stable](https://pnw-angler.129-146-236-197.sslip.io/) serves the approved root. [Preview](https://pnw-angler.129-146-236-197.sslip.io/preview/) tracks main. Both ship in one atomic archive. Expo runs separately for local development. Stable serves the approved app and its dated rules API at `/api/v1/snapshot.json`. A publisher release changes Preview and keeps the approved Stable directory pinned. Rules, map data, guide photos and the Fish ID catalog ship through GitHub. Update the guide catalog in the source repository. Stable rules updates use the existing promotion process.
 
 ## Edge cutover
 
@@ -46,7 +46,7 @@ Open the site without cookies. Confirm HTTPS, both channels, the rules API and i
 
 ## Fish ID runtime
 
-The static release can discover hosted Fish ID once the Phoenix operator follows the [Fish ID runbook](../../tools/phx/fish-id/README.md). After the service is enabled, verify invite rejection, one live match in Preview, and the unchanged Stable release using that runbook.
+The static release can discover hosted Fish ID once the Phoenix operator follows the [Fish ID runbook](../../tools/phx/fish-id/README.md). Edit the guide in GitHub and merge to main to deliver it with the Preview archive. The API follows the active release and serves the guide only after invite validation. After the service is enabled, verify invite rejection, one live match in Preview, and the unchanged Stable release using that runbook.
 
 ## Operations and recovery
 

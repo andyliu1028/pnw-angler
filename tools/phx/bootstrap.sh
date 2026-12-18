@@ -107,6 +107,8 @@ class Static(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlsplit(self.path).path
+        if path == '/preview/guide-catalog.json':
+            return self.send_error(404)
         if path == '/':
             path = '/index.html'
         elif path == '/preview/':
