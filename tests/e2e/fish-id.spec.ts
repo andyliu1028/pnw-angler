@@ -353,7 +353,7 @@ test('hosted Preview remembers the invite across reload and replaces it after se
   await mockUploads(page, route => route.fulfill({ status: 500 }));
   await page.goto(hostedPreview);
   await openDesktopView(page, 'Catch');
-  await page.getByRole('button', { name: 'Fish ID', exact: true }).click();
+  await openDesktopView(page, 'Fish ID');
   await expect(inviteDialog(page)).toBeVisible();
   await expect(page.locator('#other h2')).toHaveText('Catch Record');
   await enterInvite(page, '01234');
