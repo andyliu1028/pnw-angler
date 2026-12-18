@@ -1,26 +1,8 @@
 import type { Status } from '../../contracts';
+import type { originalSnapshotSpecies } from './snapshot-species';
+import type { pugetSoundAreas } from './washington-marine-areas';
 
 export const pugetSoundSnapshotDate = '2026-12-17';
-
-export const pugetSoundAreas = [
-  { id: '7', name: 'San Juan Islands' },
-  { id: '8-1', name: 'Deception Pass, Hope Island and Skagit Bay' },
-  { id: '8-2', name: 'Ports Susan and Gardner' },
-  { id: '9', name: 'Admiralty Inlet' },
-  { id: '10', name: 'Seattle / Bremerton' },
-  { id: '11', name: 'Tacoma / Vashon' },
-  { id: '12', name: 'Hood Canal' },
-  { id: '13', name: 'South Puget Sound' },
-] as const;
-
-export const pugetSoundSpecies = [
-  { id: 'Chinook', name: 'Chinook Salmon' },
-  { id: 'Coho', name: 'Coho Salmon' },
-  { id: 'Pink', name: 'Pink Salmon' },
-  { id: 'Crab', name: 'Dungeness Crab' },
-  { id: 'Chum', name: 'Chum Salmon' },
-  { id: 'Spot Shrimp', name: 'Spot Shrimp' },
-] as const;
 
 const salmonSource = 'https://app.leg.wa.gov/wac/default.aspx?cite=220-313-060';
 const salmonSizeSource = 'https://app.leg.wa.gov/wac/default.aspx?cite=220-313-010';
@@ -29,7 +11,7 @@ const winterCrabOrder = 'https://lawfilesext.leg.wa.gov/law/wsr/2026/21/26-21-01
 const crabSource = 'https://wdfw.wa.gov/fishing/shellfishing-regulations/crab';
 const shrimpSource = 'https://wdfw.wa.gov/fishing/shellfishing-regulations/shrimp/areas';
 
-type SnapshotRule = {
+export type SnapshotRule = {
   status: Status;
   season: string;
   detail: string;
@@ -100,9 +82,9 @@ const closedSeasonShrimp = spotShrimp('WDFW kept this area closed to spot shrimp
 const hoodCanalShrimp = spotShrimp('Hood Canal had short, scheduled openings earlier in 2026. There is no December spot shrimp opening in the snapshot.');
 
 type SnapshotArea = (typeof pugetSoundAreas)[number]['id'];
-type SnapshotSpecies = (typeof pugetSoundSpecies)[number]['id'];
+export type SnapshotSpecies = (typeof originalSnapshotSpecies)[number]['id'];
 
-function area(
+export function areaRules(
   salmon: SnapshotRule, crab: SnapshotRule, shrimp: SnapshotRule,
 ): Record<SnapshotSpecies, SnapshotRule> {
   return { Chinook: salmon, Coho: salmon, Pink: salmon, Crab: crab, Chum: salmon, 'Spot Shrimp': shrimp };
@@ -110,13 +92,13 @@ function area(
 
 // Dated WDFW snapshot. The prose describes selected rules and exceptions.
 export const pugetSoundSnapshot = {
-  '7': area(salmon7, crab7, quotaShrimp),
-  '8-1': area(salmon81, crab8, closedSeasonShrimp),
-  '8-2': area(salmon82, crab8, closedSeasonShrimp),
-  '9': area(salmon9, crab9, closedSeasonShrimp),
-  '10': area(salmon10, crabClosed, closedSeasonShrimp),
-  '11': area(salmon11, crabClosed, closedSeasonShrimp),
-  '12': area(salmon12, crab12, hoodCanalShrimp),
+  '7': areaRules(salmon7, crab7, quotaShrimp),
+  '8-1': areaRules(salmon81, crab8, closedSeasonShrimp),
+  '8-2': areaRules(salmon82, crab8, closedSeasonShrimp),
+  '9': areaRules(salmon9, crab9, closedSeasonShrimp),
+  '10': areaRules(salmon10, crabClosed, closedSeasonShrimp),
+  '11': areaRules(salmon11, crabClosed, closedSeasonShrimp),
+  '12': areaRules(salmon12, crab12, hoodCanalShrimp),
   '13': {
     Chinook: chinook13, Coho: coho13, Pink: pink13, Chum: chum13,
     Crab: crabClosed, 'Spot Shrimp': closedSeasonShrimp,

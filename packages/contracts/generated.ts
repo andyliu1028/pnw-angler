@@ -110,7 +110,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read the dated WDFW Puget Sound regulations snapshot
+         * Read the dated WDFW Washington marine regulations snapshot
          * @description The response represents the stated Pacific calendar date. It carries no live or emergency freshness guarantee.
          */
         get: operations["snapshot"];
@@ -422,7 +422,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Dated, source-backed Puget Sound regulations snapshot */
+            /** @description Dated, source-backed Washington marine regulations snapshot */
             200: {
                 headers: {
                     [name: string]: unknown;

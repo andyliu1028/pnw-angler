@@ -76,22 +76,81 @@ test('Preview uses bundled WDFW rules and switches areas on the map', async ({ p
   await expect(page.locator('body')).not.toContainText(/unknown|no verified coverage|release only|2026-12-|demo-preview-v1/i);
 
   await page.setViewportSize({ width: 1100, height: 850 });
-  await page.getByRole('button', { name: 'Desktop Web' }).click();
-  await page.getByRole('button', { name: 'Collapse', exact: true }).click();
+  const panel = page.getByRole('button', { name: 'Area rules', exact: true });
+  await expect(panel).toBeVisible();
+  await expect(page.locator('#head h2')).toHaveText('Marine Area 11');
+  await expect(page.getByRole('button', { name: /Desktop Web|Mobile \(390/ })).toHaveCount(0);
+  await panel.click();
   await expect(page.getByText(/WDFW snapshot/)).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(panel).toBeHidden();
+  await expect(page.getByRole('navigation').getByRole('button', { name: 'Map', exact: true })).toBeVisible();
+  await expect(page.locator('#head h2')).toHaveText('Marine Area 11');
 });
 
-test('the WDFW snapshot covers both Area 8 subdivisions and displays Puget Sound rule details', async ({ page }) => {
+test('desktop views and rules open from separate controls', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 850 });
+  await page.goto(url);
+
+  const views = page.getByRole('button', { name: 'Views', exact: true });
+  const settings = page.getByRole('navigation').getByRole('button', { name: 'Settings', exact: true });
+  const panel = page.getByRole('button', { name: 'Area rules', exact: true });
+  await expect(settings).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Collapse', exact: true })).toHaveCount(0);
+  await views.press('Enter');
+  await expect(settings).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('navigation').getByRole('button', { name: 'Map', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(views).toBeFocused();
+  await expect(settings).toBeHidden();
+  await views.click();
+  await page.locator('#data-source').click();
+  await expect(settings).toBeHidden();
+  await views.click();
+  await settings.click();
+  await expect(views).toHaveAttribute('aria-expanded', 'false');
+  await expect(panel).toBeHidden();
+  await expect(page.locator('#other')).toBeVisible();
+
+  await views.click();
+  await page.getByRole('navigation').getByRole('button', { name: 'Map', exact: true }).click();
+  await expect(panel).toHaveAttribute('aria-expanded', 'true');
+  await page.locator('#cards .active').click();
+  const detail = page.locator('#rule-detail-0');
+  const mapWidth = async () => (await page.locator('#geo').boundingBox())?.width ?? 0;
+  const openWidth = await mapWidth();
+  await expect(detail).toBeVisible();
+  await panel.click();
+  await expect(panel).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('#rules')).toHaveAttribute('inert', '');
+  await expect(panel).toBeFocused();
+  await expect.poll(mapWidth).toBeGreaterThan(openWidth);
+  await panel.press('Enter');
+  await expect(panel).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#rules')).not.toHaveAttribute('inert', '');
+  await expect(detail).toBeVisible();
+  await expect(page.locator('#head h2')).toHaveText('Marine Area 9');
+
+  await panel.click();
+  await page.getByRole('button', { name: 'Marine Area 4', exact: true }).press('Enter');
+  await expect(panel).toHaveAttribute('aria-expanded', 'false');
+  await panel.click();
+  await expect(page.locator('#head h2')).toHaveText('Marine Area 4');
+});
+
+test('the WDFW snapshot covers all Washington marine areas and shows local rule details', async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 850 });
   await page.route('**/api/v1/**', route => route.abort());
   await page.goto(url);
-  await page.getByRole('button', { name: 'Desktop Web' }).click();
+  await expect(page.getByRole('button', { name: 'Area rules', exact: true })).toBeVisible();
 
   const areaLabel = (id: string) => page.getByRole('button', { name: `Marine Area ${id}`, exact: true });
   const resetMap = page.getByRole('button', { name: 'Reset map' });
   await resetMap.click();
-  await expect(page.getByRole('button', { name: /^Marine Area \d/ })).toHaveCount(8);
-  for (const id of ['7', '8-1', '8-2', '9', '10', '11', '12', '13']) {
+  const areaIds = ['1', '2', '2-1', '2-2', '3', '4', '5', '6', '7', '8-1', '8-2', '9', '10', '11', '12', '13'];
+  await expect(page.getByRole('button', { name: /^Marine Area \d/ })).toHaveCount(areaIds.length);
+  for (const id of areaIds) {
     await expect(areaLabel(id)).toHaveCount(1);
   }
 
@@ -112,11 +171,60 @@ test('the WDFW snapshot covers both Area 8 subdivisions and displays Puget Sound
   await expect(crab).toContainText(/Ayock Point/i);
   await expect(crab).toContainText(/\bclosed\b/i);
 
+  await resetMap.click();
+  await areaLabel('4').click();
+  await expect(page.locator('#head h2')).toHaveText('Marine Area 4');
+  await page.getByRole('button', { name: /Spot Shrimp.*Show rule details/ }).click();
+  await expect(page.locator('#rule-detail-5')).toContainText('Bonilla–Tatoosh');
+
   await page.setViewportSize({ width: 320, height: 620 });
+  await resetMap.click();
+  await areaLabel('2-1').click();
+  await expect(page.locator('#head h2')).toHaveText('Marine Area 2-1');
+  const bayCrab = page.getByRole('button', { name: /Dungeness Crab.*Show rule details/ });
+  await expect(bayCrab.locator('.badge')).toHaveCount(0);
+  await bayCrab.click();
+  await expect(crab).toContainText('separate emergency fishing closure');
+  await resetMap.click();
   await areaLabel('8-1').click();
   await expect(page.locator('#head h2')).toHaveText('Marine Area 8-1');
   await areaLabel('8-2').click();
   await expect(page.locator('#head h2')).toHaveText('Marine Area 8-2');
+});
+
+test('Preview shows shellfish limits and beach-specific checks in place', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.setFixedTime(new Date('2026-12-17T18:00:00Z'));
+  await page.goto(url);
+
+  const search = page.getByRole('searchbox', { name: 'Search species' });
+  await search.fill('oysters');
+  await page.getByRole('button', { name: 'Oysters', exact: true }).click();
+  const oysters = page.locator('#cards .active');
+  await expect(oysters).toContainText('Oysters');
+  await expect(oysters.locator('.badge')).toHaveCount(0);
+  await oysters.click();
+  const details = page.locator('.rule-card.selected .rule-detail');
+  await expect(details).toContainText(/18 oysters/i);
+  await expect(details).toContainText(/health|DOH/i);
+  await expect(details.getByRole('link', { name: 'Find a shellfish beach' }))
+    .toHaveAttribute('href', 'https://wdfw.wa.gov/places-to-go/shellfish-beaches');
+  await expect(details.getByRole('link', { name: 'Shellfish Safety Map' }))
+    .toHaveAttribute('href', 'https://fortress.wa.gov/doh/biotoxin/biotoxin.html');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'More Species…' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Tanner Crab', exact: true }).click();
+  const tanner = page.locator('#cards .active');
+  await expect(tanner).toContainText('OPEN');
+  await tanner.click();
+  await expect(details).toContainText(/6 .*crab/i);
+  await expect(details).toContainText('4½ inches');
+  await expect(details.getByRole('link')).toHaveCount(0);
+
+  await page.getByRole('button', { name: /Razor Clams.*Show rule details/ }).click();
+  await expect(details.getByRole('link', { name: 'Confirmed razor clam digs' }))
+    .toHaveAttribute('href', 'https://wdfw.wa.gov/razorclams');
 });
 
 test('expanded rules show applicable limits without reusing limits under an alert', async ({ page }) => {
@@ -134,6 +242,7 @@ test('expanded rules show applicable limits without reusing limits under an aler
 });
 
 test('the page shows the reported WDFW sync time outside the map legend', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   const syncedAt = '2026-12-16T16:30:00.000Z';
   await stubApi(page, {
     '8-2': syncedAt, '9': syncedAt, '10': '2026-12-16T08:30:00-08:00', '11': syncedAt,
@@ -186,6 +295,7 @@ test('map stays resizable without the snap toolbar or cached indicator', async (
 });
 
 test('no provider shows no rule statuses or fabricated personal records', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.route('**/api/v1/**', route => route.abort());
   await page.goto(apiUrl);
   await expect(page.locator('#cards .badge')).toHaveCount(0);

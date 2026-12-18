@@ -14,11 +14,13 @@ The first reviewed regulation slice now exists in `@pnw-angler/regulations`. It 
 
 Still not implemented: full pamphlet ingestion, freshwater fixtures, live emergency-rule fetching, backend API storage, mobile delta sync, official boundary geometry import, and species images.
 
-## Puget Sound web Preview snapshot
+## Washington web Preview snapshot
 
-The bundled records in `packages/regulations/src/puget-sound-snapshot.ts` cover the eight marine areas from Area 7 through Area 13 as of December 17, 2026. Use the [Puget Sound salmon rule](https://app.leg.wa.gov/wac/default.aspx?cite=220-313-060) and [salmon size rule](https://app.leg.wa.gov/wac/default.aspx?cite=220-313-010) for salmon. Use [WDFW's crab seasons](https://wdfw.wa.gov/fishing/shellfishing-regulations/crab) and [winter crab order](https://lawfilesext.leg.wa.gov/law/wsr/2026/21/26-21-018.htm) for crab. Use the [permanent shrimp rule](https://app.leg.wa.gov/wac/default.aspx?cite=220-330-070) and [WDFW's shrimp seasons](https://wdfw.wa.gov/fishing/shellfishing-regulations/shrimp/areas) for spot shrimp. Check the [emergency rule list](https://wdfw.wa.gov/fishing/regulations/emergency-rules) when reviewing the snapshot.
+The December 17, 2026 snapshot covers all 16 areas in the [WDFW marine area catalog](https://wdfw.wa.gov/fishing/locations/marine-areas). Salmon sources include the permanent [Puget Sound and Strait rule](https://app.leg.wa.gov/wac/default.aspx?cite=220-313-060), [harbor and bay rule](https://app.leg.wa.gov/wac/default.aspx?cite=220-313-070), [Pacific Ocean rule](https://app.leg.wa.gov/wac/default.aspx?cite=220-313-075), and [size rule](https://app.leg.wa.gov/wac/default.aspx?cite=220-313-010). Shellfish sources include [WDFW crab seasons](https://wdfw.wa.gov/fishing/shellfishing-regulations/crab), the [winter crab order](https://lawfilesext.leg.wa.gov/law/wsr/2026/21/26-21-018.htm), the [permanent shrimp rule](https://app.leg.wa.gov/wac/default.aspx?cite=220-330-070), and [WDFW shrimp seasons](https://wdfw.wa.gov/fishing/shellfishing-regulations/shrimp/areas).
 
-Preview simplifies polygons from the [WDFW Marine Area Code layer](https://geodataservices.wdfw.wa.gov/arcgis/rest/services/FP_Projects/Recreational_Marine_Area/MapServer/2). Check pointer and keyboard selection of the new areas, a pier-only salmon exception, the Area 12 crab split and the Area 13 retention limits. Verify the snapshot stays out of the Stable bundle.
+Check the [emergency rule list](https://wdfw.wa.gov/fishing/regulations/emergency-rules) when updating the snapshot. The December records leave shellfish status and limits blank in Willapa Bay and Grays Harbor because the shellfish listings and the wording of the emergency closures conflict.
+
+Preview simplifies polygons from the [WDFW Marine Area Code layer](https://geodataservices.wdfw.wa.gov/arcgis/rest/services/FP_Projects/Recreational_Marine_Area/MapServer/2). Check desktop and mobile map selection, the Area 4 shrimp split, and the Area 12 crab and Area 13 salmon limits. Verify the snapshot stays out of the Stable bundle.
 
 ## Proposed design
 
