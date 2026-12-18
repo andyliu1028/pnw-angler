@@ -1,5 +1,6 @@
 import {
-  fishIdGuideV2MediaType, fishIdGuideV3MediaType, parseWdfwSyncTime, validate, validateDate, validateError, validateId,
+  fishIdGuideImageMediaType, fishIdGuideV2MediaType, fishIdGuideV3MediaType, fishIdGuideV4MediaType,
+  parseWdfwSyncTime, validate, validateDate, validateError, validateId,
   type Alert, type Payloads, type Rules, type Status,
 } from '../contracts/index';
 
@@ -75,13 +76,19 @@ export class FishIdentificationError extends Error {
 
 const fishIdentificationPath = '/api/v1/fish-identification';
 
-async function fishIdentificationResponse<K extends 'fishIdentification' | 'fishIdentificationAvailability' | 'verifyFishIdInvite' | 'fishIdGuideV3'>(
+const guideMediaTypes = new Set([fishIdGuideV2MediaType, fishIdGuideV3MediaType, fishIdGuideV4MediaType]);
+
+function responseMediaType(response: Response) {
+  return response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() ?? '';
+}
+
+async function fishIdentificationResponse<K extends 'fishIdentification' | 'fishIdentificationAvailability' | 'verifyFishIdInvite' | 'fishIdGuideV4'>(
   key: K,
   response: Response,
 ) {
   if (response.status !== 200) throw new FishIdentificationError(response.status);
-  const mediaType = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
-  const isGuideMediaType = key === 'fishIdGuideV3' && (mediaType === fishIdGuideV3MediaType || mediaType === fishIdGuideV2MediaType);
+  const mediaType = responseMediaType(response);
+  const isGuideMediaType = key === 'fishIdGuideV4' && guideMediaTypes.has(mediaType);
   if (mediaType !== 'application/json' && !isGuideMediaType) {
     throw new Error('Expected a JSON Fish ID response');
   }
@@ -122,7 +129,7 @@ export async function verifyFishIdInvite(code: string, signal: AbortSignal) {
 }
 
 export async function fetchFishIdGuide(signal: AbortSignal, inviteToken?: string) {
-  const response = await fetch(fishIdentificationPath + '?guide=3', {
+  const response = await fetch(fishIdentificationPath + '?guide=4', {
     method: 'GET',
     headers: inviteToken ? { Authorization: 'Bearer ' + inviteToken } : undefined,
     cache: 'no-store',
@@ -130,7 +137,25 @@ export async function fetchFishIdGuide(signal: AbortSignal, inviteToken?: string
     redirect: 'error',
     signal,
   });
-  return fishIdentificationResponse('fishIdGuideV3', response);
+  return fishIdentificationResponse('fishIdGuideV4', response);
+}
+
+export async function fetchFishIdGuideImage(asset: string, signal: AbortSignal, inviteToken?: string) {
+  const expectedType = fishIdGuideImageMediaType(asset);
+  if (!expectedType) throw new Error('Invalid Fish ID guide image');
+  const response = await fetch(fishIdentificationPath + '?image=' + asset, {
+    method: 'GET',
+    headers: inviteToken ? { Authorization: 'Bearer ' + inviteToken } : undefined,
+    cache: 'no-store',
+    credentials: 'omit',
+    redirect: 'error',
+    signal,
+  });
+  if (response.status !== 200) throw new FishIdentificationError(response.status);
+  if (responseMediaType(response) !== expectedType) {
+    throw new Error('Unexpected Fish ID guide image type');
+  }
+  return response.blob();
 }
 
 export async function identifyFish(photo: Blob, signal: AbortSignal, invite?: string | { inviteToken: string }) {

@@ -3,7 +3,7 @@ import './geo.js'
 import './extra.js'
 import { dialog } from './dialog.js'
 import { clearFishIdAccess, fishIdInviteToken, requestFishIdAccess } from './fish-id-access.js'
-import { areas, areaNames, fish, defaultSpeciesNames, originalSpeciesCount, channel, usingBundledRules, pacificDate, queryDate, unknownTable, loadMap } from './map-data'
+import { areas, areaNames, fish, defaultSpeciesNames, originalSpeciesCount, channel, usingSnapshot, pacificDate, queryDate, unknownTable, loadMap, loadMarineBoundaries } from './map-data'
 import { isBeachSpecies } from '../../packages/regulations/src/snapshot-species'
 
 const $=id=>document.getElementById(id),names=['Map','Fish ID','Catch','License','Settings'],icons=['M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16','M2 7h5l2-3h6l2 3h5v13H2zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0','M5 5h14v16H5zM9 3h6v4H9zM8 12h8m-8 4h6','M2 5h20v14H2zM5 15q3-5 6 0m-1-5a2 2 0 1 1-4 0 2 2 0 1 1 4 0M14 10h5m-5 4h5','M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M12 0v5m0 14v5M0 12h5m14 0h5']
@@ -13,6 +13,7 @@ let speciesIndices=full.slice(0,originalSpeciesCount).map((_,i)=>i)
 const states=['Open','Restricted','Closed','','Release only']
 const fills=['#55cbb2','#edb34a','#bac8db','#d8c8ef','#2563eb']
 let table=unknownTable(),alerts=null,limits=[],snapshotRules=null,loading=true
+let marineBoundaries=null,boundariesUnavailable=false,boundariesLoading=false
 document.title='PNW Angler • '+channel
 document.querySelector('#bar b').textContent=channel.toUpperCase()
 const escape=value=>{
@@ -177,7 +178,7 @@ window.refresh=()=>{
 $('app').classList.toggle('wide',wide)
 updateNavigation()
 $('main').innerHTML=page==='Map'?map():'<div id="other">'+window.other(page,areas[a],fish[s],areas)+'</div>'
-window.renderGeo({areas,a,s,states,table,visible:page==='Map'})
+window.renderGeo({areas,a,s,states,table,visible:page==='Map',marineBoundaries,boundariesUnavailable})
 if(page!=='Map')return
 const q=$('q'),r=$('results')
 q.oninput=q.onfocus=()=>{
@@ -230,6 +231,20 @@ function showDataSource(syncedAt, snapshotDate, { archived=false, unavailable=fa
   if (archived) status.append(' · Archived')
 }
 
+async function reloadBoundaries() {
+  if(__STABLE__||marineBoundaries||boundariesLoading)return
+  boundariesLoading=true
+  boundariesUnavailable=false
+  try {
+    marineBoundaries=await loadMarineBoundaries()
+  } catch {
+    boundariesUnavailable=true
+  } finally {
+    boundariesLoading=false
+    if(page==='Map')refresh()
+  }
+}
+
 async function reloadRules() {
   showDataSource(null, null)
   loading=true
@@ -237,6 +252,7 @@ async function reloadRules() {
   alerts=null
   limits=[]
   snapshotRules=null
+  void reloadBoundaries()
   if(page==='Map')refresh()
   try {
     const result=await loadMap()
@@ -253,7 +269,7 @@ async function reloadRules() {
       expandedRule=null
     }
   } catch {
-    if (channel==='Stable') showDataSource(null, null, {unavailable:true})
+    if (usingSnapshot) showDataSource(null, null, {unavailable:true})
   } finally {
     loading=false
     if(page==='Map')refresh()
@@ -261,17 +277,15 @@ async function reloadRules() {
 }
 
 reloadRules()
-if (!usingBundledRules) {
-  // Hide old decisions before requesting new evidence, including on resume.
-  const checkRefresh=()=>{
-    if(document.hidden||loading)return
-    if(Date.now()-lastRequest<300000 && queryDate===pacificDate())return
-    lastRequest=Date.now()
-    if($('pop').open && page==='Map')$('pop').close()
-    reloadRules()
-  }
-  let lastRequest=Date.now()
-  setInterval(checkRefresh,1000)
-  document.addEventListener('visibilitychange',checkRefresh)
-  window.addEventListener('pageshow',checkRefresh)
+// Hide old decisions before requesting new evidence, including on resume.
+const checkRefresh=()=>{
+  if(document.hidden||loading)return
+  if(Date.now()-lastRequest<300000 && queryDate===pacificDate())return
+  lastRequest=Date.now()
+  if($('pop').open && page==='Map')$('pop').close()
+  reloadRules()
 }
+let lastRequest=Date.now()
+setInterval(checkRefresh,1000)
+document.addEventListener('visibilitychange',checkRefresh)
+window.addEventListener('pageshow',checkRefresh)

@@ -8,8 +8,8 @@ declare const __API_ORIGIN__: string
 declare const __STABLE__: boolean
 
 export const channel = __STABLE__ ? 'Stable' : 'Preview'
-export const usingBundledRules = !__STABLE__ && !__API_ORIGIN__
-export const areas = __STABLE__ || usingBundledRules
+export const usingSnapshot = __STABLE__ || !__API_ORIGIN__
+export const areas = usingSnapshot
   ? washingtonMarineAreas.map(area => area.id)
   : ['8-2', '9', '10', '11']
 export const areaNames = Object.fromEntries(washingtonMarineAreas.map(({ id, name }) => [id, name]))
@@ -30,6 +30,45 @@ const transport = (input: string) => {
 const client = createClient(__API_ORIGIN__ || location.origin, transport)
 
 export const unknownTable = () => areas.map(() => fish.map(() => statusCodes.indexOf('unknown')))
+
+async function fetchMapJson(path: string, origin = location.origin): Promise<unknown> {
+  const response = await fetch(new URL(path, origin), {
+    signal: AbortSignal.timeout(12000), cache: 'no-store', redirect: 'error',
+  })
+  if (!response.ok || response.headers.get('content-type')?.split(';')[0]?.trim() !== 'application/json') {
+    throw new Error('Map dataset unavailable')
+  }
+  return response.json()
+}
+
+type Point = [number, number]
+type MarineBoundaries = { bounds: [number, number, number, number]; areas: Record<string, Point[][][]> }
+
+export async function loadMarineBoundaries() {
+  const data = await fetchMapJson('/api/v1/marine-boundaries.json') as Partial<MarineBoundaries> | null
+  if (!data || !Array.isArray(data.bounds) || data.bounds.length !== 4 || !data.areas) {
+    throw new Error('Missing marine boundaries')
+  }
+  const [west, south, east, north] = data.bounds
+  if (!data.bounds.every(Number.isFinite) ||
+      !(west >= -180 && east <= 180 && west < east && south >= -85 && north <= 85 && south < north)) {
+    throw new Error('Invalid marine bounds')
+  }
+  const insideBounds = (point: unknown): point is Point =>
+    Array.isArray(point) && point.length === 2 && point.every(Number.isFinite) &&
+    point[0] >= west && point[0] <= east && point[1] >= south && point[1] <= north
+  if (Object.keys(data.areas).length !== washingtonMarineAreas.length ||
+      !washingtonMarineAreas.every(({ id }) => {
+        const polygons = data.areas?.[id]
+        return Array.isArray(polygons) && polygons.length > 0 && polygons.every(polygon =>
+          Array.isArray(polygon) && polygon.length > 0 && polygon.every(ring =>
+            Array.isArray(ring) && ring.length >= 4 && ring.every(insideBounds) &&
+            ring[0][0] === ring.at(-1)?.[0] && ring[0][1] === ring.at(-1)?.[1]))
+      })) {
+    throw new Error('Invalid marine boundaries')
+  }
+  return { bounds: data.bounds, areas: data.areas }
+}
 
 const hasUnique = (list: { id: string }[], id: string) => list.filter(row => row.id === id).length === 1
 
@@ -87,20 +126,12 @@ function presentSnapshot(snapshot: Payloads['snapshot']) {
 
 export async function loadMap() {
   queryDate = pacificDate()
-  if (__STABLE__) {
-    const url = new URL('/api/v1/snapshot.json', __API_ORIGIN__ || location.origin)
-    const response = await fetch(url, { signal: AbortSignal.timeout(12000), cache: 'no-store', redirect: 'error' })
-    if (!response.ok || response.headers.get('content-type')?.split(';')[0]?.trim() !== 'application/json') {
-      throw new Error('Rules snapshot unavailable')
-    }
-    const snapshot = validate('snapshot', await response.json())
+  if (usingSnapshot) {
+    const path = __STABLE__ ? '/api/v1/snapshot.json' : '/api/v1/preview-snapshot.json'
+    const snapshot = validate('snapshot', await fetchMapJson(path, __API_ORIGIN__ || location.origin))
     if (queryDate !== pacificDate()) throw new Error('Query date changed')
-    return presentSnapshot(snapshot)
-  }
-
-  if (!__API_ORIGIN__) {
-    const { createSnapshot } = await import('../api/snapshot')
-    return { ...presentSnapshot(createSnapshot()), alerts: [] }
+    const presented = presentSnapshot(snapshot)
+    return __STABLE__ ? presented : { ...presented, alerts: [] }
   }
 
   const [locations, species, alerts] = await Promise.all([

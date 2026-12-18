@@ -98,7 +98,7 @@ export interface paths {
         };
         /**
          * Get the fish species guide
-         * @description Reads the server's guide without calling Fishial or spending recognition allowance. Hosted Preview requires a valid invite. Local development can read the bundled guide.
+         * @description Reads the server's guide or a photo from the verified private publication without calling Fishial or spending recognition allowance. Hosted Preview requires a valid invite. Local development can use a test guide.
          */
         get: operations["fishIdGuide"];
         put?: never;
@@ -122,6 +122,43 @@ export interface paths {
          * @description The response represents the stated Pacific calendar date. It carries no live or emergency freshness guarantee.
          */
         get: operations["snapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/preview-snapshot.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the dated WDFW Washington statewide Preview regulations snapshot
+         * @description The response represents the stated Pacific calendar date. It carries no live or emergency freshness guarantee.
+         */
+        get: operations["previewSnapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/marine-boundaries.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the simplified WDFW Washington marine area boundaries */
+        get: operations["marineBoundaries"];
         put?: never;
         post?: never;
         delete?: never;
@@ -232,6 +269,50 @@ export interface components {
                 description: string;
             };
         }[];
+        FishIdGuideV4: {
+            commonName: string;
+            scientificName: string;
+            traits: string;
+            /** Format: uri */
+            sourceUrl: string;
+            image?: {
+                /** Format: uri */
+                url: string;
+                /** Format: uri */
+                sourceUrl: string;
+                credit: string;
+            };
+            salmonCard?: {
+                /** @enum {string} */
+                assetId: "chinook" | "coho" | "pink" | "chum" | "sockeye";
+                body: string;
+                jaw: string;
+                tail: string;
+            };
+            rockfishProfile?: {
+                /** @enum {string} */
+                assetId?: "black" | "canary" | "copper" | "quillback" | "yelloweye";
+                description: string;
+            };
+            photos?: components["schemas"]["FishIdGuidePhoto"][];
+        }[];
+        FishIdGuidePhoto: {
+            asset: string;
+            alt: string;
+            /** Format: uri */
+            sourceUrl: string;
+            credit: string;
+            label?: string;
+            notes?: string;
+        };
+        MarineBoundaries: {
+            /** Format: uri */
+            source: string;
+            bounds: number[];
+            areas: {
+                [key: string]: number[][][][];
+            };
+        };
         FishIdentification: {
             fish: {
                 matches: components["schemas"]["FishMatch"][];
@@ -479,8 +560,10 @@ export interface operations {
     fishIdGuide: {
         parameters: {
             query?: {
-                /** @description Set to 2 to include optional image metadata or 3 to include images, salmon cards, and rockfish profiles. */
-                guide?: "2" | "3";
+                /** @description Set to 2 for legacy image metadata, 3 for salmon cards and rockfish profiles, or 4 for private photo metadata. Omit this parameter when requesting an image. */
+                guide?: "2" | "3" | "4";
+                /** @description An asset name from a version 4 guide entry. Requires a hosted invite. */
+                image?: string;
             };
             header?: never;
             path?: never;
@@ -488,7 +571,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Fish species and identification traits. The requested guide version determines the media type. */
+            /** @description Fish species and identification traits, or the requested authenticated guide photo. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -497,6 +580,10 @@ export interface operations {
                     "application/json": components["schemas"]["FishIdGuide"];
                     "application/vnd.pnw-angler.fish-id-guide.v2+json": components["schemas"]["FishIdGuideV2"];
                     "application/vnd.pnw-angler.fish-id-guide.v3+json": components["schemas"]["FishIdGuideV3"];
+                    "application/vnd.pnw-angler.fish-id-guide.v4+json": components["schemas"]["FishIdGuideV4"];
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
                 };
             };
             /** @description Fish ID is paused because of repeated incorrect invites */
@@ -509,7 +596,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description HTTP 403 rejects an invalid or missing invite. HTTP 503 indicates the hosted service or guide is unavailable. */
+            /** @description HTTP 400 rejects ambiguous or invalid image parameters. HTTP 403 rejects an invalid or missing invite. HTTP 404 indicates that the asset is absent. HTTP 503 indicates that the publication is unavailable. */
             default: {
                 headers: {
                     [name: string]: unknown;
@@ -580,6 +667,64 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    previewSnapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dated, source-backed Washington marine regulations snapshot */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegulationsSnapshot"];
+                };
+            };
+            /** @description Snapshot unavailable */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    marineBoundaries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Source, map bounds and simplified marine area polygons */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarineBoundaries"];
+                };
+            };
+            /** @description Marine boundaries unavailable */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
         };
     };
