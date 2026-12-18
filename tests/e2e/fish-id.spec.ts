@@ -419,6 +419,124 @@ test('Fish ID clears pending work when leaving for Map', async ({ page }) => {
   await expect(page.getByText('Northern pike')).toHaveCount(0);
 });
 
+test('Fish ID expands recent identifications inline after navigation without another upload', async ({ page }) => {
+  let uploads = 0;
+  let release!: () => void;
+  const secondResult = new Promise<void>(resolve => { release = resolve; });
+  await mockUploads(page, async route => {
+    if (++uploads === 1) return route.fulfill({ json: candidates });
+    await secondResult;
+    await route.fulfill({ json: { fish: [] } });
+  });
+  await openFishId(page);
+  const identify = page.getByRole('button', { name: 'Identify fish', exact: true });
+  const history = page.locator('#fish-id-recent');
+  const earlier = history.locator('button[aria-expanded]').filter({ hasText: 'Black rockfish' });
+  await page.getByLabel('Choose photo').setInputFiles(png);
+  await identify.click();
+  const pike = page.locator('#fish-id-results').getByRole('button', { name: /Northern pike/i });
+  await pike.click();
+  await expect(identify).toBeDisabled();
+  await page.getByLabel('Change photo').setInputFiles({ ...png, name: 'second.png' });
+  await expect(identify).toBeEnabled();
+  await identify.click();
+  try {
+    await earlier.focus();
+  } finally {
+    release();
+  }
+  await expect(page.locator('#fish-id-status')).toContainText('No fish detected');
+  await expect(earlier).toBeFocused();
+
+  await page.getByRole('button', { name: 'Map', exact: true }).click();
+  await page.getByRole('button', { name: 'Fish ID', exact: true }).click();
+  await expect(page.locator('#fish-id-status')).toContainText('No fish detected');
+  const latest = history.getByRole('button', { name: /No matches/ });
+  const earlierDetails = page.locator('#' + await earlier.getAttribute('aria-controls'));
+  await expect(latest).toHaveAttribute('aria-expanded', 'true');
+  await expect(earlier).toHaveAttribute('aria-expanded', 'false');
+  await earlier.click();
+  await expect(latest).toHaveAttribute('aria-expanded', 'false');
+  await expect(earlier).toHaveAttribute('aria-expanded', 'true');
+  await expect(earlierDetails.getByRole('button', { name: /Northern pike/i })).toHaveAttribute('aria-pressed', 'true');
+  await expect(earlierDetails.getByRole('img', { name: 'Selected fish photo' })).toBeVisible();
+  await expect(earlier.locator('.expand-chevron')).toHaveCSS('transform', 'matrix(-1, 0, 0, -1, 0, 0)');
+  await expect(identify).toBeDisabled();
+  await earlier.click();
+  await expect(earlierDetails).toBeHidden();
+  await expect(earlier.locator('.expand-chevron')).toHaveCSS('transform', 'none');
+  await expect(identify).toBeDisabled();
+  await earlier.click();
+  await expect(earlierDetails).toBeVisible();
+  await expect(identify).toBeDisabled();
+
+  await page.getByRole('button', { name: 'Catch', exact: true }).click();
+  await page.getByRole('button', { name: 'Fish ID', exact: true }).click();
+  await expect(pike).toHaveAttribute('aria-pressed', 'true');
+  await expect(identify).toBeDisabled();
+  await page.getByLabel('Change photo').setInputFiles({ ...png, name: 'third.png' });
+  await expect(identify).toBeEnabled();
+  expect(uploads).toBe(2);
+
+  await expect.poll(() => page.evaluate(() =>
+    Object.keys(localStorage).filter(key => key.startsWith('pnw-angler.fish-id-history.v1:'))
+      .map(key => JSON.parse(localStorage.getItem(key) ?? '{}'))
+      .filter(entry => entry.thumbnail?.startsWith('data:image/jpeg;base64,')).length,
+  )).toBe(2);
+  await page.reload();
+  await page.getByRole('button', { name: 'Fish ID', exact: true }).click();
+  await expect(history.locator('button[aria-expanded]')).toHaveCount(2);
+  await expect(latest).toHaveAttribute('aria-expanded', 'true');
+  await earlier.click();
+  await expect(pike).toHaveAttribute('aria-pressed', 'true');
+  await expect(earlierDetails.getByRole('img', { name: 'Selected fish photo' })).toHaveAttribute('src', /^data:image\/jpeg;base64,/);
+  await expect(identify).toBeDisabled();
+  expect(uploads).toBe(2);
+});
+
+test('Fish ID keeps the newest 50 saved results and reveals five at a time', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route('https://tile.openstreetmap.org/**', route => route.abort());
+  await mockUploads(page, route => route.fulfill({ json: candidates }));
+  await page.goto(localPreview, { waitUntil: 'domcontentloaded' });
+  const prefix = 'pnw-angler.fish-id-history.v1:dev:';
+  await page.evaluate(keyPrefix => {
+    const day = Date.now() - 24 * 60 * 60 * 1000;
+    for (let index = 1; index <= 50; index++) {
+      localStorage.setItem(keyPrefix + crypto.randomUUID(), JSON.stringify({
+        date: day + index * 1000,
+        matches: [[{ commonName: 'Saved fish ' + index, scientificName: 'Esox lucius', confidence: 0.9 }]],
+        selected: [0, 0],
+      }));
+    }
+  }, prefix);
+  await page.getByRole('button', { name: 'Fish ID', exact: true }).click();
+  const history = page.locator('#fish-id-recent');
+  const items = history.locator('button[aria-expanded]');
+  const showMore = history.getByRole('button', { name: 'Show more', exact: true });
+  await expect(items).toHaveCount(5);
+  await expect(items.first()).toContainText('Saved fish 50');
+  await expect(items.last()).toContainText('Saved fish 46');
+  await showMore.click();
+  await expect(items).toHaveCount(10);
+  await expect(items.nth(5)).toBeFocused();
+  await expect(items.last()).toContainText('Saved fish 41');
+
+  await page.getByLabel('Change photo').setInputFiles(png);
+  await page.getByRole('button', { name: 'Identify fish', exact: true }).click();
+  await expect(items.first()).toContainText('Black rockfish');
+  await expect.poll(() => page.evaluate(keyPrefix =>
+    Object.keys(localStorage).filter(key => key.startsWith(keyPrefix))
+      .map(key => JSON.parse(localStorage.getItem(key) ?? '{}').matches[0][0].commonName), prefix))
+    .not.toContain('Saved fish 1');
+  expect(await page.evaluate(keyPrefix =>
+    Object.keys(localStorage).filter(key => key.startsWith(keyPrefix)).length, prefix)).toBe(50);
+
+  while (await showMore.count()) await showMore.click();
+  await expect(items).toHaveCount(50);
+  await expect(items.last()).toContainText('Saved fish 2');
+});
+
 test('Fish ID cancels an old upload when the photo changes', async ({ page }) => {
   let release!: () => void;
   const heldResponse = new Promise<void>(resolve => { release = resolve; });
@@ -570,12 +688,18 @@ for (const [channel, channelUrl] of [['Preview', hostedPreview], ['Stable', stab
     await identify.click();
     await expect(page.getByText('Northern pike')).toBeVisible();
     await expect(page.locator('#fish-id-results').getByText('Top match', { exact: true })).toHaveCount(2);
+    await expect(page.getByText('Recent identifications', { exact: true })).toBeVisible();
+    await page.getByLabel('Change photo').setInputFiles({ ...png, name: 'next-fish.png' });
     await identify.click();
     await expect(modal).toBeVisible();
     await expect(page.locator('#fish-id-input')).toBeDisabled();
     await expect(modal.getByText(/saved Fish ID invite is no longer valid/)).toBeVisible();
     expect(uploads).toBe(2);
     expect(await page.evaluate(token => JSON.stringify([localStorage, sessionStorage]).includes(token), bearerFor(invite).slice(7))).toBe(false);
+    await enterInvite(page, invite);
+    await expect(modal).toBeHidden();
+    await expect(page.locator('#fish-id-recent')).toHaveCount(0);
+    await expect(page.locator('#fish-id-results')).toBeEmpty();
   });
 }
 
@@ -616,6 +740,51 @@ test('hosted Preview reuses a saved invite and only prompts after the server rej
   await enterInvite(page, '54321');
   await expect(page.locator('#fish-id-input')).toBeEnabled();
   expect(checks).toBe(2);
+});
+
+test('hosted Fish ID preserves history focus and clears results when another tab removes the invite', async ({ page, context }) => {
+  await page.route('https://tile.openstreetmap.org/**', route => route.abort());
+  let delayAvailability = false;
+  let release!: () => void;
+  const heldAvailability = new Promise<void>(resolve => { release = resolve; });
+  await page.route(endpoint + '/availability', async route => {
+    if (delayAvailability && route.request().method() === 'GET') await heldAvailability;
+    await route.fulfill({ json: available });
+  });
+  await mockUploads(page, route => route.fulfill({ json: candidates }));
+  await page.goto(hostedPreview, { waitUntil: 'domcontentloaded' });
+  await openDesktopView(page, 'Fish ID');
+  await enterInvite(page, '01234');
+  await expect(page.getByLabel('Choose photo')).toBeEnabled();
+  await page.getByLabel('Choose photo').setInputFiles(png);
+  await page.getByRole('button', { name: 'Identify fish', exact: true }).click();
+  const historyEntry = page.locator('#fish-id-recent button[aria-expanded]').first();
+  await expect(historyEntry).toBeVisible();
+
+  await openDesktopView(page, 'Map');
+  delayAvailability = true;
+  try {
+    await openDesktopView(page, 'Fish ID');
+    await historyEntry.focus();
+    release();
+    await expect(page.getByLabel('Change photo')).toBeEnabled();
+    await expect(historyEntry).toBeFocused();
+  } finally {
+    release();
+  }
+
+  const secondTabUrl = new URL('/fish-id-history-test-tab', hostedPreview).href;
+  await context.route(secondTabUrl, route => route.fulfill({ contentType: 'text/html', body: '<title>Second tab</title>' }));
+  const secondTab = await context.newPage();
+  await secondTab.goto(secondTabUrl);
+  await secondTab.evaluate(() => localStorage.removeItem('pnw-angler.fish-id-invite'));
+  await expect(inviteDialog(page)).toBeVisible();
+  await expect(historyEntry).toHaveCount(0);
+  await expect(page.locator('#fish-id-results')).toBeEmpty();
+  await expect.poll(() => page.evaluate(() =>
+    Object.keys(localStorage).filter(key => key.startsWith('pnw-angler.fish-id-history.v1:')).length
+  )).toBe(0);
+  await secondTab.close();
 });
 
 test('Fish ID links to WDFW when the top match has no catalog entry', async ({ page }) => {
