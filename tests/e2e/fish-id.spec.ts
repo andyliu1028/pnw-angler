@@ -52,7 +52,6 @@ const guide = [
 ];
 
 async function mockUploads(page: Page, upload: Parameters<Page['route']>[1]) {
-  await page.route(rockfishImage.url, route => route.fulfill({ contentType: png.mimeType, body: png.buffer }));
   await page.route(/\/api\/v1\/fish-identification(?:\?guide=[23])?$/, (route, request) => request.method() === 'GET'
     ? route.fulfill({ json: guide })
     : upload(route, request));
@@ -106,10 +105,8 @@ test('Fish ID previews locally, sends only on request and keeps matches separate
   const top = page.locator('#fish-id-top-guide');
   await expect(top.getByRole('heading', { name: 'Black rockfish' })).toBeVisible();
   await expect(top).toContainText('Rockfish markings from the server');
-  const image = top.getByRole('img', { name: 'Black rockfish' });
-  await image.scrollIntoViewIfNeeded();
-  await expect(image).toHaveJSProperty('naturalWidth', 1);
-  await expect(top.getByRole('link', { name: rockfishImage.credit })).toHaveAttribute('href', rockfishImage.sourceUrl);
+  await expect(top.getByRole('img')).toHaveCount(0);
+  await expect(top.getByRole('link', { name: rockfishImage.credit })).toHaveCount(0);
   await expect(top.getByRole('link', { name: 'WDFW identification reference' })).toHaveAttribute('href', guide[0].sourceUrl);
   await page.getByText('WDFW species guide', { exact: true }).click();
   const guideShortcuts = page.locator('.guide-shortcuts').getByRole('button');
@@ -125,10 +122,14 @@ test('Fish ID previews locally, sends only on request and keeps matches separate
   await rockfish.getByRole('button', { name: 'Black rockfish', exact: true }).click();
   const manual = page.locator('#fish-id-manual-entry');
   await expect(manual).toContainText('Rockfish markings from the server');
-  await expect(manual.getByRole('img', { name: 'Black rockfish' })).toBeVisible();
+  await expect(manual.getByRole('img')).toHaveCount(0);
   await guideShortcuts.getByText('Lingcod', { exact: true }).click();
   await expect(manual).toContainText('Lingcod markings from the server');
-  await expect(manual.getByRole('img')).toHaveCount(0);
+  const lingcod = manual.getByRole('img', { name: 'Lingcod' });
+  await lingcod.scrollIntoViewIfNeeded();
+  await expect(lingcod).toHaveAttribute('src', /guide\/species\/lingcod\.jpg$/);
+  await expect.poll(() => lingcod.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
+  await expect(manual.getByRole('link', { name: 'Photo by WDFW' })).toHaveAttribute('href', guide[2].sourceUrl);
   await selectGuideSpecies(page, 'Coho salmon');
   await expect(page.locator('#fish-id-manual-entry')).toContainText('Salmon markings from the server');
   const moreSpecies = page.getByRole('button', { name: 'More Species…' });
@@ -148,7 +149,6 @@ test('Fish ID ranks three matches per fish and follows the selected match in the
   let releaseGuide!: () => void;
   const heldGuide = new Promise<void>(resolve => { releaseGuide = resolve; });
   let uploads = 0;
-  await page.route(rockfishImage.url, route => route.fulfill({ contentType: png.mimeType, body: png.buffer }));
   await page.route(/\/api\/v1\/fish-identification\?guide=3$/, async route => {
     await heldGuide;
     await route.fulfill({ json: guide });
@@ -179,9 +179,7 @@ test('Fish ID ranks three matches per fish and follows the selected match in the
     const best = choices.getByText('Top match', { exact: true });
     await expect(best).toBeVisible();
     await expect(choices.nth(0)).toHaveAttribute('aria-pressed', 'true');
-    const selected = results.locator('.fish-match-selected:visible');
-    await expect(selected).toHaveCount(1);
-    await expect(choices.nth(0).locator('.fish-match-selected')).toBeVisible();
+    await expect(results.getByText('Selected', { exact: true })).toHaveCount(0);
     await expect(profile).toContainText('Loading species guide');
 
     const coho = choices.nth(2);
@@ -190,8 +188,7 @@ test('Fish ID ranks three matches per fish and follows the selected match in the
     await expect(coho).toBeFocused();
     await expect(coho).toHaveAttribute('aria-pressed', 'true');
     await expect(choices.nth(0)).toHaveAttribute('aria-pressed', 'false');
-    await expect(selected).toHaveCount(1);
-    await expect(coho.locator('.fish-match-selected')).toBeVisible();
+    await expect(results.getByText('Selected', { exact: true })).toHaveCount(0);
     await expect(best).toBeVisible();
     releaseGuide();
     await expect(profile.getByRole('heading', { name: 'Coho salmon' })).toBeVisible();
@@ -241,6 +238,35 @@ test('WDFW cards show the salmon anatomy views and the primary rockfish chart', 
   await expect(profile.getByRole('link', { name: 'WDFW Rockfish ID card' })).toHaveAttribute('href', /rockfish-id-chart-2025\.pdf#page=2$/);
   await expect(profile).toContainText('Photo by WDFW');
   await expect(profile.locator('.guide-notice')).toContainText('The accuracy of the reproduction cannot be guaranteed by WDFW.');
+});
+
+test('Rainbow trout match and Trout picker show the WDFW reference', async ({ page }) => {
+  const rainbow = {
+    commonName: 'Rainbow trout',
+    scientificName: 'Oncorhynchus mykiss',
+    traits: 'Look for a reddish side stripe and dark spots.',
+    sourceUrl: 'https://wdfw.wa.gov/species-habitats/species/oncorhynchus-mykiss',
+  };
+  await mockUploads(page, route => route.fulfill({
+    json: { fish: [{ matches: [{ commonName: rainbow.commonName, scientificName: rainbow.scientificName, confidence: 0.96 }] }] },
+  }));
+  await page.route(/\/api\/v1\/fish-identification\?guide=3$/, route => route.fulfill({ json: [rainbow] }));
+  await openFishId(page);
+  await page.getByLabel('Choose photo').setInputFiles(png);
+  await page.getByRole('button', { name: 'Identify fish', exact: true }).click();
+  const profile = page.locator('#fish-id-top-guide');
+  const illustration = profile.getByRole('img', { name: rainbow.commonName });
+  await illustration.scrollIntoViewIfNeeded();
+  await expect(illustration).toHaveAttribute('src', /guide\/species\/rainbow-trout\.jpg$/);
+  await expect.poll(() => illustration.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
+  await expect(profile.getByRole('link', { name: 'Illustration by Duane Raver · WDFW' })).toHaveAttribute('href', rainbow.sourceUrl);
+  await expect(profile).toContainText(rainbow.traits);
+  await expect(profile.locator('.guide-notice')).toContainText('cannot be guaranteed by WDFW');
+
+  await page.getByText('WDFW species guide', { exact: true }).click();
+  await page.getByRole('button', { name: 'Trout', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Trout', exact: true }).getByRole('button', { name: 'Rainbow trout' }).click();
+  await expect(page.locator('#fish-id-manual-entry').getByRole('heading', { name: 'Rainbow trout' })).toBeVisible();
 });
 
 test('Fish ID keeps the guide available on empty results and retries provider failures', async ({ page }) => {

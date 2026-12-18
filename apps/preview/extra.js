@@ -1,6 +1,7 @@
 import { FishIdentificationError, fetchFishIdGuide, fishIdentificationAvailability, identifyFish } from '../../packages/api-client/index'
 import { fishIdInviteToken, forgetFishIdAccess } from './fish-id-access.js'
 import { dialog } from './dialog.js'
+import wdfwSpeciesPhotos from './wdfw-species-photos.json'
 import {
   addCatch, catchClipTypes, catchLifeStages, catchSpecies, centimetersPerInch, clearCatches, deleteCatch,
   isCatchKey, isCatchLength, isCatchSalmon, minimumCatchInches, readCatchLengthUnit, readCatches, writeCatchLengthUnit,
@@ -21,6 +22,7 @@ const wdfwReproductionNotice='This is a reproduction of a Washington Department 
 const guideGroups=[
   {label:'Salmon',name:/\bsalmon\b/i},
   {label:'Rockfish',name:/\brockfish\b/i},
+  {label:'Trout',name:/\btrout\b/i},
 ]
 const imageTypes=['image/jpeg','image/png','image/webp']
 const maxPhotoBytes=20_000_000
@@ -434,8 +436,7 @@ type="button" aria-controls="fish-id-top-guide" aria-pressed="${match===selected
 <strong>${escapeText(match.commonName)}</strong>
 <em>${escapeText(match.scientificName)}</em>
 <span class="fish-match-detail">${Math.round(match.confidence*100)}% confidence
-${match===topMatch?'<span class="fish-match-top">Top match</span>':''}
-<span class="fish-match-selected" aria-hidden="true">Selected</span></span></button></li>`).join('')}</ol></div>`).join('')}`:''
+${match===topMatch?'<span class="fish-match-top">Top match</span>':''}</span></button></li>`).join('')}</ol></div>`).join('')}`:''
 }
 
 function reopenInvite(){
@@ -471,8 +472,8 @@ async function loadSpeciesGuide(){
 const escapeAttribute=value=>escapeText(value).replace(/"/g,'&quot;')
 const guideLink=(url,label)=>`<a href="${escapeAttribute(url)}" target="_blank" rel="noopener">${label}</a>`
 
-function cardPhoto(path,alt){
-  return `<img src="${escapeAttribute(import.meta.env.BASE_URL+'guide/'+path+'.jpg')}" alt="${escapeAttribute(alt)}" loading="lazy" decoding="async">`
+function guidePhoto(path,alt){
+  return `<img src="${escapeAttribute(import.meta.env.BASE_URL+'guide/'+path)}" alt="${escapeAttribute(alt)}" loading="lazy" decoding="async">`
 }
 
 function salmonCardProfile(entry){
@@ -481,7 +482,7 @@ function salmonCardProfile(entry){
   return `<p class="guide-phase">Marine phase</p>
 <div class="guide-photos">
 ${views.map(([part,label])=>`<figure class="guide-image">
-${cardPhoto('salmon/'+card.assetId+'-'+part,entry.commonName+' '+label.toLowerCase())}
+${guidePhoto('salmon/'+card.assetId+'-'+part+'.jpg',entry.commonName+' '+label.toLowerCase())}
 <figcaption><strong>${label}</strong><p>${escapeText(card[part])}</p></figcaption></figure>`).join('')}
 </div>
 <p>Photos by WDFW. ${guideLink(salmonIdCard+'#page=1','Full-body ID card')} · ${guideLink(salmonIdCard+'#page=2','Jaw and tail ID card')}</p>
@@ -492,7 +493,7 @@ function rockfishCardProfile(entry){
   const profile=entry.rockfishProfile
   const page=['copper','quillback'].includes(profile.assetId)?2:1
   return `${profile.assetId?`<figure class="guide-image">
-${cardPhoto('rockfish/'+profile.assetId,entry.commonName)}
+${guidePhoto('rockfish/'+profile.assetId+'.jpg',entry.commonName)}
 <figcaption>Photo by WDFW</figcaption></figure>`:''}
 <p>${escapeText(profile.description)}</p>
 <p>${guideLink(rockfishIdCard+'#page='+page,'WDFW Rockfish ID card')} · ${guideLink(entry.sourceUrl,'WDFW species profile')}</p>
@@ -501,12 +502,13 @@ ${profile.assetId?`<p class="guide-notice">${wdfwReproductionNotice}</p>`:''}`
 
 function guideProfile(entry){
   if(!entry)return ''
-  const image=entry.image
+  const image=wdfwSpeciesPhotos[entry.scientificName.trim().toLowerCase()]
   const genericProfile=`${image?`<figure class="guide-image">
-<img src="${escapeAttribute(image.url)}" alt="${escapeAttribute(entry.commonName)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+${guidePhoto('species/'+image.asset,entry.commonName)}
 <figcaption>${guideLink(image.sourceUrl,escapeText(image.credit))}</figcaption></figure>`:''}
 <p>${escapeText(entry.traits)}</p>
-${guideLink(entry.sourceUrl,'WDFW identification reference')}`
+${guideLink(entry.sourceUrl,'WDFW identification reference')}
+${image?`<p class="guide-notice">${wdfwReproductionNotice}</p>`:''}`
   return `<div class="box"><h3>${escapeText(entry.commonName)}</h3>
 <em>${escapeText(entry.scientificName)}</em>
 ${entry.salmonCard?salmonCardProfile(entry):entry.rockfishProfile?rockfishCardProfile(entry):genericProfile}</div>`
@@ -522,7 +524,7 @@ function selectedMatchGuide(){
   const scientificName=selectedMatch.scientificName.trim().toLowerCase()
   const entry=catalog?.find(entry=>entry.scientificName.trim().toLowerCase()===scientificName)
   const fallback=guideError?'The species guide is unavailable.':catalog?'No WDFW guide entry is available for this match.':'Loading species guide…'
-  return `<h3>Guide for selected match</h3>${entry?guideProfile(entry):`<p>${fallback} ${guideLink(wdfwIndex,'Browse WDFW species')}</p>`}`
+  return `<h3>WDFW match guide</h3>${entry?guideProfile(entry):`<p>${fallback} ${guideLink(wdfwIndex,'Browse WDFW species')}</p>`}`
 }
 
 function manualGuide(){
@@ -635,10 +637,7 @@ return `<style>
 .extra .fish-match-choice:focus-visible{outline:2px solid #087872;outline-offset:2px}
 .extra .fish-match-choice em,.extra .fish-match-detail{color:#475569;font-weight:400}
 .extra .fish-match-detail{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px}
-.extra .fish-match-top,.extra .fish-match-selected{border-radius:12px;padding:2px 7px;font-size:11px;font-weight:700}
-.extra .fish-match-top{background:#fff1c7;color:#754718}
-.extra .fish-match-selected{display:none;background:#087872;color:white}
-.extra .fish-match-choice[aria-pressed="true"] .fish-match-selected{display:inline-block}
+.extra .fish-match-top{border-radius:12px;padding:2px 7px;font-size:11px;font-weight:700;background:#fff1c7;color:#754718}
 .extra .catch-hint{color:#475569;margin:0 0 12px}
 .extra .dropdown{position:relative;width:min(100%,15rem);margin:8px 0}
 .extra form .dropdown{width:100%}
