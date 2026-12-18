@@ -72,7 +72,7 @@ def parse_extra_accounts(credentials):
     return sorted(active, key=lambda account: account["slot"])
 
 
-def install(extras=False):
+def install(extras=False, invite_only=False):
     if os.geteuid() != 0 or sys.stdin.isatty():
         raise ValueError("Run as root with decrypted credentials on standard input")
     try:
@@ -107,16 +107,18 @@ def install(extras=False):
         print("Extra Fishial accounts installed")
         return
 
-    write_credential(directory, "FISHIAL_CLIENT_ID", credentials["clientId"], group)
-    write_credential(directory, "FISHIAL_CLIENT_SECRET", credentials["clientSecret"], group)
+    if not invite_only:
+        write_credential(directory, "FISHIAL_CLIENT_ID", credentials["clientId"], group)
+        write_credential(directory, "FISHIAL_CLIENT_SECRET", credentials["clientSecret"], group)
     write_credential(directory, "FISHIAL_ACCESS_CODE_VERIFIER", credentials["accessCodeVerifier"], group)
-    print("Fishial runtime credential files installed")
+    print("Fish ID invite verifier installed" if invite_only else "Fishial runtime credential files installed")
 
 
 if __name__ == "__main__":
     try:
-        if sys.argv[1:] not in ([], ["--extra-accounts"]):
-            raise ValueError("Expected --extra-accounts or no options")
-        install(extras=bool(sys.argv[1:]))
+        options = sys.argv[1:]
+        if options not in ([], ["--extra-accounts"], ["--invite-only"]):
+            raise ValueError("Expected --extra-accounts, --invite-only, or no options")
+        install(extras=options == ["--extra-accounts"], invite_only=options == ["--invite-only"])
     except (KeyError, OSError, ValueError) as error:
         exit(str(error))
