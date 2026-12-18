@@ -8,6 +8,7 @@ const boundaries = '**/api/v1/marine-boundaries.json';
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-17T20:00:00Z'));
   await page.route('https://tile.openstreetmap.org/**', route => route.abort());
+  await page.route('https://tiles.openseamap.org/seamark/**', route => route.abort());
 });
 
 test('Stable gets dated rules and marine boundaries at runtime', async ({ page }) => {
@@ -25,6 +26,42 @@ test('Stable gets dated rules and marine boundaries at runtime', async ({ page }
   await page.getByRole('button', { name: 'Marine Area 13', exact: true }).click();
   await page.locator('#cards .active').click();
   await expect(page.locator('#rule-detail-0')).toContainText('22-inch minimum');
+});
+
+test('Stable aligns OpenSeaMap with the muted base map and keeps selected area markers', async ({ page }) => {
+  const tileImage = '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"/>';
+  await page.route('https://tile.openstreetmap.org/**', route => route.fulfill({
+    body: tileImage, contentType: 'image/svg+xml',
+  }));
+  await page.route('https://tiles.openseamap.org/seamark/**', route => route.fulfill({
+    body: tileImage, contentType: 'image/svg+xml',
+  }));
+  await page.route(api, route => route.fulfill({ json: createSnapshot() }));
+  await page.goto(url);
+
+  const tiles = page.locator('#tiles');
+  const baseTile = tiles.locator('img').first();
+  const seaMark = page.locator('#sea-marks img').first();
+  await expect(tiles).toHaveCSS('filter', 'saturate(0.16) contrast(0.62) brightness(1.12)');
+  await expect(baseTile).toBeVisible();
+  const baseUrl = (await baseTile.getAttribute('src'))!;
+  await expect(seaMark).toHaveAttribute('src', baseUrl.replace(
+    'https://tile.openstreetmap.org/', 'https://tiles.openseamap.org/seamark/',
+  ));
+  await expect(seaMark).toHaveAttribute('style', (await baseTile.getAttribute('style'))!);
+  await expect(seaMark).toHaveJSProperty('naturalWidth', 256);
+  await expect(page.getByRole('link', { name: '© OpenSeaMap' })).toBeVisible();
+
+  const areaPaths = page.locator('#geo path[data-zone]');
+  await expect(areaPaths).toHaveCount(16);
+  await expect(page.locator('#geo path[data-zone][stroke="none"]')).toHaveCount(16);
+  const fills = await areaPaths.evaluateAll(paths => paths.map(path => path.getAttribute('fill')));
+  expect(new Set(fills).size).toBe(16);
+  await page.getByRole('button', { name: 'Marine Area 10', exact: true }).click();
+  const markers = page.locator('.boundary-markers');
+  await markers.locator('summary').click();
+  await expect(markers.getByText('Apple Cove Point', { exact: true })).toBeVisible();
+  await expect(markers.getByText('Hood Canal Bridge', { exact: true })).toHaveCount(0);
 });
 
 test('Stable clears rule statuses when the API fails', async ({ page }) => {
