@@ -34,7 +34,6 @@ const markers = {
     name: "Vashon Point",
     latitude: 47.511042,
     longitude: -122.473773,
-    source: 'https://geodataservices.wdfw.wa.gov/arcgis/rest/services/ApplicationServices/Major_Fishing_Area/MapServer/3',
   },
   102285: { name: "Tacoma Narrows Bridge", latitude: 47.268738, longitude: -122.551098 },
 }

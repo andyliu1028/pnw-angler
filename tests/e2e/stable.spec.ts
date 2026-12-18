@@ -117,11 +117,11 @@ test('Stable rejects a snapshot that claims a marine-area-wide oyster opening', 
   await expect(page.locator('#cards .badge')).toHaveCount(0);
 });
 
-test('Stable labels older data as archived and hides statuses and limits', async ({ page }) => {
+test('Stable shows the rules date for older data and hides statuses and limits', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-18T09:00:00Z'));
   await page.route(api, route => route.fulfill({ json: createSnapshot() }));
   await page.goto(url);
-  await expect(page.locator('#data-source')).toHaveText('WDFW snapshot · Dec 17, 2026 · Archived');
+  await expect(page.locator('#data-source')).toHaveText('WDFW regulation updated Dec 17, 2026');
   await expect(page.locator('#cards .badge')).toHaveCount(0);
   await page.getByRole('button', { name: 'Marine Area 13', exact: true }).click();
   await page.locator('#cards .active').click();

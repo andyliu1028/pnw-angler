@@ -40,7 +40,7 @@ test('Preview loads its rules and boundaries from the runtime API', async ({ pag
   expect((await rules).ok()).toBe(true);
   expect((await boundaries).ok()).toBe(true);
   await expect(page.getByRole('button', { name: 'Marine Area 9' })).toBeVisible();
-  await expect(page.locator('#data-source')).toContainText('WDFW snapshot');
+  await expect(page.locator('#data-source')).toContainText('WDFW regulation updated');
 });
 
 test('Preview aligns sea marks with the base map by default', async ({ page }) => {
@@ -110,6 +110,37 @@ async function mapZoom(page: Page) {
   const src = await page.locator('#tiles img').first().getAttribute('src');
   return Number(new URL(src!).pathname.split('/')[1]);
 }
+
+test('area labels stay inside their visible water polygons after zooming and panning', async ({ page, context }) => {
+  await page.setViewportSize({ width: 1100, height: 850 });
+  await context.grantPermissions(['geolocation'], { origin: new URL(url).origin });
+  await context.setGeolocation({ latitude: 47.62, longitude: -122.40 });
+  await page.goto(url, { waitUntil: 'domcontentloaded' });
+  await expect.poll(() => mapZoom(page)).toBeGreaterThanOrEqual(11);
+  const area = page.getByRole('button', { name: 'Marine Area 10', exact: true });
+  await expect(area).toBeVisible();
+
+  const labelsInWater = () => page.locator('#geo svg[aria-label="Marine areas"]').evaluate(overlay => {
+    const labels = Array.from(overlay.querySelectorAll<SVGGElement>('g[data-zone]'));
+    return labels.length > 0 && labels.every(label => {
+      const transform = label.transform.baseVal.getItem(0).matrix;
+      const polygon = overlay.querySelector<SVGPathElement>(`path[data-zone="${label.dataset.zone}"]`);
+      return polygon?.isPointInFill(new DOMPoint(transform.e, transform.f)) === true;
+    });
+  });
+  await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
+  await expect.poll(() => mapZoom(page)).toBeGreaterThanOrEqual(12);
+  await expect(area).toBeVisible();
+  await expect.poll(labelsInWater).toBe(true);
+
+  const zone = await area.getAttribute('data-zone');
+  const polygon = page.locator(`#geo path[data-zone="${zone}"]`);
+  const beforePan = await polygon.getAttribute('d');
+  await page.locator('#geo').press('ArrowLeft');
+  await expect(polygon).not.toHaveAttribute('d', beforePan!);
+  await expect(area).toBeVisible();
+  await expect.poll(labelsInWater).toBe(true);
+});
 
 for (const [place, coords] of [
   ['Seattle', seattle],
@@ -198,7 +229,7 @@ for (const mode of ['automatic', 'requested'] as const) {
       });
     }, seattle);
     await page.goto(url);
-    await expect(page.locator('#data-source')).toContainText('WDFW snapshot');
+    await expect(page.locator('#data-source time')).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-test-location-requests', '1');
     if (mode === 'requested') {
       await page.getByRole('button', { name: 'Show your location' }).click();
@@ -222,9 +253,9 @@ test('Preview uses runtime WDFW rules and switches areas on the map', async ({ p
   await page.goto(url);
 
   const selected = page.locator('#cards .active');
-  await expect(page.locator('#data-source')).toHaveText('WDFW snapshot · Dec 17, 2026');
+  await expect(page.locator('#data-source')).toHaveText('WDFW regulation updated Dec 17, 2026');
   await expect(page.locator('#data-source time')).toHaveAttribute('datetime', '2026-12-17');
-  await expect(page.locator('#legend')).not.toContainText('WDFW snapshot');
+  await expect(page.locator('#legend')).not.toContainText('WDFW regulation updated');
   await expect(page.locator('#head h2')).toHaveText('Marine Area 9');
   await expect(selected).toContainText('RESTRICTED');
   await expect(page.locator('#head button')).toHaveCount(1);
@@ -279,7 +310,7 @@ test('Preview uses runtime WDFW rules and switches areas on the map', async ({ p
   await expect(page.locator('#head h2')).toHaveText('Marine Area 11');
   await expect(page.getByRole('button', { name: /Desktop Web|Mobile \(390/ })).toHaveCount(0);
   await panel.click();
-  await expect(page.getByText(/WDFW snapshot/)).toBeVisible();
+  await expect(page.getByText(/WDFW regulation updated/)).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(panel).toBeHidden();
   await expect(page.getByRole('navigation').getByRole('button', { name: 'Map', exact: true })).toBeVisible();
@@ -403,6 +434,7 @@ test('Preview shows shellfish limits and beach-specific checks in place', async 
   await expect(oysters).toContainText('Oysters');
   await expect(oysters).toBeInViewport({ ratio: 0.95 });
   await expect(oysters).toBeFocused();
+  await expect.poll(() => ruleTopGap(page)).toBeLessThanOrEqual(1);
   await expect(oysters.locator('.badge')).toHaveCount(0);
   await oysters.click();
   const details = page.locator('.rule-card.selected .rule-detail');
@@ -414,8 +446,8 @@ test('Preview shows shellfish limits and beach-specific checks in place', async 
     .toHaveAttribute('href', 'https://fortress.wa.gov/doh/biotoxin/biotoxin.html');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'More Species…' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Tanner Crab', exact: true }).click();
+  await search.click();
+  await page.getByRole('group', { name: 'Species results' }).getByRole('button', { name: 'Tanner Crab', exact: true }).click();
   const tanner = page.locator('#cards .active');
   await expect(tanner).toContainText('OPEN');
   await expect(tanner).toBeInViewport({ ratio: 0.95 });
@@ -437,6 +469,63 @@ test('Preview shows shellfish limits and beach-specific checks in place', async 
   await expect(razorClams).toContainText('Razor Clams');
   await expect(razorClams).toBeInViewport({ ratio: 0.95 });
   await expect(razorClams).toHaveAttribute('aria-expanded', 'false');
+});
+
+async function ruleTopGap(page: Page) {
+  return page.locator('.rule-card.selected').evaluate(card => {
+    const cards = card.closest('#cards')!;
+    const top = cards.getBoundingClientRect().top + cards.clientTop + parseFloat(getComputedStyle(cards).paddingTop);
+    return Math.abs(card.getBoundingClientRect().top - top);
+  });
+}
+
+test('species search opens the full catalog and places the last selection at the top', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 850 });
+  await page.clock.setFixedTime(new Date('2026-12-17T18:00:00Z'));
+  await page.goto(url);
+  await expect(page.locator('#data-source time')).toBeVisible();
+
+  const search = page.getByRole('searchbox', { name: 'Search species' });
+  const results = page.getByRole('group', { name: 'Species results' });
+  const options = results.getByRole('button');
+  await expect(page.getByRole('button', { name: 'More Species…' })).toHaveCount(0);
+  await search.focus();
+  await expect(options).toHaveCount(14);
+  await search.press('Tab');
+  await expect(options.first()).toBeFocused();
+  await options.first().press('Escape');
+  await expect(search).toBeFocused();
+  await expect(results).toBeHidden();
+
+  await search.click();
+  await search.fill('crab');
+  await expect(options).toHaveCount(3);
+  await search.fill('no matching species');
+  await expect(results.getByRole('status')).toHaveText('No species found.');
+  await search.fill('');
+  await expect(options).toHaveCount(14);
+
+  const panel = page.getByRole('button', { name: 'Area rules', exact: true });
+  await panel.click();
+  await expect(panel).toHaveAttribute('aria-expanded', 'false');
+  await search.fill('muss');
+  await expect(options).toHaveText(['Mussels']);
+  await search.press('Enter');
+  await expect(results).toBeHidden();
+  await expect(panel).toHaveAttribute('aria-expanded', 'true');
+  const selected = page.locator('#cards .active');
+  await expect(selected).toContainText('Mussels');
+  await expect(selected).toBeFocused();
+  await expect.poll(() => ruleTopGap(page)).toBeLessThanOrEqual(1);
+
+  await page.getByRole('button', { name: 'Chinook', exact: true }).click();
+  await page.getByRole('button', { name: /Mussels.*Show rule details/ }).click();
+  await expect(selected).toContainText('Mussels');
+  await expect(selected).toHaveAttribute('aria-expanded', 'true');
+  await expect.poll(() => ruleTopGap(page)).toBeLessThanOrEqual(1);
+  await selected.click();
+  await expect(selected).toHaveAttribute('aria-expanded', 'false');
+  await expect.poll(() => ruleTopGap(page)).toBeLessThanOrEqual(1);
 });
 
 test('expanded rules show applicable limits without reusing limits under an alert', async ({ page }) => {
@@ -461,9 +550,9 @@ test('the page shows the reported WDFW sync time outside the map legend', async 
   });
   await page.goto(apiUrl);
   const source = page.locator('#data-source');
-  await expect(source).toHaveText(/Synced on Dec 16, 2026.*8:30 AM PST/);
+  await expect(source).toHaveText(/WDFW regulation updated Dec 16, 2026.*8:30 AM PST/);
   await expect(source.locator('time')).toHaveAttribute('datetime', syncedAt);
-  await expect(page.locator('#legend')).not.toContainText('Synced on');
+  await expect(page.locator('#legend')).not.toContainText('WDFW regulation updated');
   await page.getByRole('navigation').getByRole('button', { name: 'Settings' }).click();
   await expect(source).toBeVisible();
 });
@@ -484,7 +573,7 @@ test('an invalid area response leaves statuses blank', async ({ page }) => {
   await page.goto(apiUrl);
   await expect(page.getByRole('button', { name: 'Emergency alerts' })).toHaveText('Alerts · 2');
   await expect(page.locator('#cards .badge')).toHaveCount(0);
-  await expect(page.getByText(/WDFW snapshot/)).toHaveCount(0);
+  await expect(page.getByText(/WDFW regulation updated/)).toHaveCount(0);
 });
 
 test('failure to load emergency alerts suppresses every opening', async ({ page }) => {

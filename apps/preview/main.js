@@ -2,7 +2,7 @@ import './coast.js'
 import './geo.js'
 import './extra.js'
 import { dialog } from './dialog.js'
-import { clearFishIdAccess, fishIdInviteToken, requestFishIdAccess } from './fish-id-access.js'
+import { clearFishIdAccess, fishIdInviteToken, requestFishIdAccess, restoreFishIdAccess } from './fish-id-access.js'
 import { areas, areaNames, fish, defaultSpeciesNames, originalSpeciesCount, channel, usingSnapshot, pacificDate, queryDate, unknownTable, loadMap, loadMarineBoundaries } from './map-data'
 import { isBeachSpecies } from '../../packages/regulations/src/snapshot-species'
 
@@ -28,17 +28,8 @@ let page='Map',a=areas.indexOf('9'),s=0,snap=50,wide=!narrowViewport.matches,rul
 const badge=v=>states[v] ? '<span class="badge S'+v+'">'+states[v].toUpperCase()+'</span>' : ''
 window.navigate=(p,ar,sp,accessOptions)=>{
   const next=names.includes(p)?p:'Map'
-  if(next==='Fish ID'&&!__STABLE__&&!__FISH_ID_DEV__&&!fishIdInviteToken()){
-    requestFishIdAccess(()=>{
-      navigate(next,ar,sp)
-      const heading=$('other')?.querySelector('h2')
-      if(heading){
-        heading.tabIndex=-1
-        heading.focus({preventScroll:true})
-      }
-    },accessOptions)
-    return
-  }
+  const hostedFishId=next==='Fish ID'&&!__STABLE__&&!__FISH_ID_DEV__
+  if(hostedFishId&&!fishIdInviteToken())restoreFishIdAccess()
   if(next!=='Fish ID')clearFishIdAccess()
   page=next
   if(page==='Map')window.ang.leaveFishId()
@@ -47,6 +38,17 @@ window.navigate=(p,ar,sp,accessOptions)=>{
   if(full.includes(sp))s=full.indexOf(sp)
   $('pop').close()
   refresh()
+  if(hostedFishId&&!fishIdInviteToken()){
+    requestFishIdAccess(()=>{
+      window.ang.leaveFishId()
+      navigate(next,ar,sp)
+      const heading=$('other')?.querySelector('h2')
+      if(heading){
+        heading.tabIndex=-1
+        heading.focus({preventScroll:true})
+      }
+    },accessOptions)
+  }
 }
 window.choose=(i,j)=>{
   const scrollTop=$('cards')?.scrollTop??0
@@ -60,8 +62,11 @@ window.choose=(i,j)=>{
 window.resizeSheet=n=>{snap=n;refresh()}
 
 window.chooseSpecies=i=>{
-  const header=window.choose(a,i)
-  if(header&&!header.closest('[inert]'))header.focus({preventScroll:true})
+  const picker=$('species-search')
+  if(picker?.contains(document.activeElement))document.activeElement.blur()
+  rulesOpen=true
+  window.choose(a,i)
+  scrollRuleToTop(i)?.focus({preventScroll:true})
 }
 
 function revealRule(i,scrollTop){
@@ -76,6 +81,66 @@ function revealRule(i,scrollTop){
   return header
 }
 
+function ruleTopInset(cards){
+  return cards.getBoundingClientRect().top+cards.clientTop+parseFloat(getComputedStyle(cards).paddingTop)
+}
+
+function scrollRuleToTop(i){
+  const cards=$('cards'),header=$('rule-toggle-'+i)
+  if(!cards||!header)return
+  const card=header.closest('.rule-card'),last=cards.lastElementChild
+  const style=getComputedStyle(cards)
+  const top=card.getBoundingClientRect().top
+  const inset=parseFloat(style.paddingTop)
+  const offset=cards.scrollTop+top-ruleTopInset(cards)
+  // Give the final cards enough room to reach the same top inset.
+  const remaining=last.getBoundingClientRect().bottom-top+parseFloat(getComputedStyle(last).marginBottom)
+  const tail=Math.max(0,Math.ceil(cards.clientHeight-inset-parseFloat(style.paddingBottom)-remaining))
+  cards.style.setProperty('--rule-scroll-tail',tail+'px')
+  cards.scrollTop=offset
+  return header
+}
+
+function wireSpeciesSearch(previous){
+  const picker=$('species-search'),input=$('q'),results=$('results')
+  const close=()=>results.replaceChildren()
+  const show=()=>{
+    const term=input.value.trim().toLowerCase()
+    const matches=speciesIndices.filter(i=>full[i].toLowerCase().includes(term))
+    results.innerHTML=matches.map(i=>`<button type="button" data-species-index="${i}" onclick="chooseSpecies(${i})">${full[i]}</button>`).join('')||'<p role="status">No species found.</p>'
+    results.scrollTop=0
+  }
+  input.onfocus=input.oninput=show
+  input.onclick=()=>{if(!results.hasChildNodes())show()}
+  picker.onfocusout=event=>{
+    if(event.relatedTarget&&!picker.contains(event.relatedTarget))close()
+  }
+  picker.onkeydown=event=>{
+    if(event.key==='Escape'&&results.hasChildNodes()){
+      event.preventDefault()
+      input.focus({preventScroll:true})
+      close()
+    }else if(event.target===input&&!event.isComposing&&event.key==='Enter'){
+      event.preventDefault()
+      results.querySelector('button')?.click()
+    }else if(event.target===input&&event.key==='ArrowDown'){
+      if(!results.hasChildNodes())show()
+      const option=results.querySelector('button')
+      if(option){
+        event.preventDefault()
+        option.focus()
+      }
+    }
+  }
+  if(previous){
+    input.value=previous.value
+    input.focus({preventScroll:true})
+    if(!previous.open)close()
+    results.scrollTop=previous.scrollTop
+    if(previous.index!==undefined)results.querySelector(`[data-species-index="${previous.index}"]`)?.focus({preventScroll:true})
+  }
+}
+
 function setViewsOpen(open) {
   viewsButton.setAttribute('aria-expanded',open)
   nav.hidden=wide&&!open
@@ -84,6 +149,9 @@ viewsButton.onclick=()=>{
   viewsButton.focus()
   setViewsOpen(nav.hidden)
 }
+document.addEventListener('pointerdown',event=>{
+  if(!event.target.closest('#species-search'))$('results')?.replaceChildren()
+})
 document.addEventListener('click',event=>{
   if(wide&&!nav.hidden&&!viewMenu.contains(event.target))setViewsOpen(false)
 })
@@ -121,7 +189,6 @@ function updateNavigation() {
     else button.removeAttribute('aria-current')
   })
 }
-window.moreFish=()=>dialog('Select species',speciesIndices.map(i=>`<button class="item" onclick="chooseSpecies(${i})">${full[i]}</button>`).join(''))
 window.showAlerts=()=>{
   const rows=alerts?.map(alert=>'<p>Area '+escape(alert.areaId)+' · '+escape(alert.title)+'</p>').join('')
   const empty=alerts===null ? 'Alerts are unavailable.' : 'No alerts to display.'
@@ -129,12 +196,16 @@ window.showAlerts=()=>{
 }
 window.rule=i=>{
   const id='rule-toggle-'+i
-  const top=$(id).getBoundingClientRect().top
+  const previousHeader=$(id)
+  const top=previousHeader.getBoundingClientRect().top
+  const wasAtTop=Math.abs(previousHeader.closest('.rule-card').getBoundingClientRect().top-ruleTopInset($('cards')))<=1
+  const switchingSpecies=s!==i
   expandedRule=expandedRule===i ? null : i
   s=i
   refresh()
   const header=$(id)
-  $('cards').scrollTop+=header.getBoundingClientRect().top-top
+  if(switchingSpecies||wasAtTop)scrollRuleToTop(i)
+  else $('cards').scrollTop+=header.getBoundingClientRect().top-top
   header.focus({preventScroll:true})
 }
 function ruleCard(i){
@@ -166,28 +237,30 @@ return `<div id="map"><div id="viewport" style="bottom:${wide?0:snap}%">
 <div id="geo" aria-label="Washington marine map. Arrow keys pan, plus and minus zoom, Home resets." tabindex="0" role="region"></div>
 <div id="actions"><div id="mapBtns"><button aria-label="Zoom in">+</button><button aria-label="Zoom out">−</button><button aria-label="Show your location" title="Show your location">⌖</button></div></div>
 <div id="mapCredit"><span id="location-status" role="status"></span><span id="failed"></span>Approx. areas · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="https://map.openseamap.org/legend.php?lang=en&amp;page=license" target="_blank" rel="noopener">© OpenSeaMap</a></div></div>
-<div id="tools"><div class="line"><input id="q" type="search" aria-label="Search species" placeholder="Search species…"><button style="background:#f59e0b;padding:10px" aria-label="Emergency alerts" onclick="showAlerts()">${alerts?.length ? "Alerts · "+alerts.length : "Alerts"}</button>
+<div id="tools"><div class="line"><div id="species-search"><input id="q" type="search" aria-label="Search species" aria-controls="results" placeholder="Search species…"><div id="results" class="dropdown-options" role="group" aria-label="Species results"></div></div><button style="background:#f59e0b;padding:10px" aria-label="Emergency alerts" onclick="showAlerts()">${alerts?.length ? "Alerts · "+alerts.length : "Alerts"}</button>
 ${wide?`<button id="rules-toggle" aria-label="Area rules" aria-controls="rules" aria-expanded="${rulesOpen}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16"/></svg>Rules</button>`:''}</div>
-<div class="strip">${fish.slice(0,4).map((x,i)=>`<button class="${i===s?'picked':''}" onclick="chooseSpecies(${i})">${x}</button>`).join('')}<button class="dark" onclick="moreFish()">More Species…</button></div>
-${legend ? `<div id="legend">${legend}</div>` : ''}<div id="results" class="dropdown-options"></div></div></div>
+<div class="strip">${fish.slice(0,4).map((x,i)=>`<button class="${i===s?'picked':''}" onclick="chooseSpecies(${i})">${x}</button>`).join('')}</div>
+${legend ? `<div id="legend">${legend}</div>` : ''}</div></div>
 <section id="rules" aria-label="Area rules" style="height:${wide?100:snap}%" ${wide&&!rulesOpen?'inert':''}>
 <div id="head">${wide?'':`<button class="handle" aria-label="Resize area rules" onclick="resizeSheet(${snap===88?18:snap===18?50:88})"></button>`}<h2>Marine Area ${areas[a]}</h2><small>${places[a]}</small></div>
 <div id="cards">${speciesIndices.map(ruleCard).join('')}</div></section>`
 }
 window.refresh=()=>{
+const oldPicker=$('species-search'),oldResults=$('results'),focused=document.activeElement,oldCards=$('cards')
+const previousSearch=page==='Map'&&oldPicker?.contains(focused)
+  ? {value:$('q').value,open:oldResults.hasChildNodes(),scrollTop:oldResults.scrollTop,index:focused.dataset.speciesIndex}
+  : null
+const previousScroll=oldCards?.scrollTop??0
+const previousTail=oldCards?.style.getPropertyValue('--rule-scroll-tail')??''
 $('app').classList.toggle('wide',wide)
 updateNavigation()
 $('main').innerHTML=page==='Map'?map():'<div id="other">'+window.other(page,areas[a],fish[s],areas)+'</div>'
 window.renderGeo({areas,a,s,states,table,visible:page==='Map',marineBoundaries,boundariesUnavailable})
 if(page!=='Map')return
-const q=$('q'),r=$('results')
-q.oninput=q.onfocus=()=>{
-  const term=q.value.toLowerCase().trim()
-  r.innerHTML=term ? speciesIndices.map(i=>full[i].toLowerCase().includes(term)
-    ? `<button onclick="chooseSpecies(${i})">${full[i]}</button>` : '').join('') || '<p>No species found.</p>' : ''
-}
-q.onkeydown=e=>{if(e.key==='Escape')r.innerHTML='';if(e.key==='Enter')r.querySelector('button')?.click()}
-$('main').onclick=e=>{if(e.target!==q&&!e.target.closest('#rules-toggle'))r.innerHTML=''}
+const cards=$('cards')
+cards.style.setProperty('--rule-scroll-tail',previousTail)
+cards.scrollTop=previousScroll
+wireSpeciesSearch(previousSearch)
 if(wide){
   const toggle=$('rules-toggle'),panel=$('rules')
   toggle.onclick=()=>{
@@ -215,7 +288,7 @@ const syncTimeFormat = new Intl.DateTimeFormat('en-US', {
   hour:'numeric', minute:'2-digit', timeZoneName:'short',
 })
 const snapshotDateFormat = new Intl.DateTimeFormat('en-US', { dateStyle:'medium', timeZone:'UTC' })
-function showDataSource(syncedAt, snapshotDate, { archived=false, unavailable=false }={}) {
+function showDataSource(syncedAt, snapshotDate, { unavailable=false }={}) {
   const status = $('data-source')
   status.hidden = !snapshotDate && !syncedAt && !unavailable
   if (!snapshotDate && !syncedAt) {
@@ -227,8 +300,7 @@ function showDataSource(syncedAt, snapshotDate, { archived=false, unavailable=fa
   time.textContent = snapshotDate
     ? snapshotDateFormat.format(new Date(snapshotDate))
     : syncTimeFormat.format(new Date(syncedAt))
-  status.replaceChildren(snapshotDate ? 'WDFW snapshot · ' : 'Synced on ', time)
-  if (archived) status.append(' · Archived')
+  status.replaceChildren('WDFW regulation updated ', time)
 }
 
 async function reloadBoundaries() {
@@ -260,7 +332,7 @@ async function reloadRules() {
     alerts=result.alerts
     limits=result.limits
     snapshotRules=result.snapshotRules
-    showDataSource(result.syncedAt, result.snapshotDate, {archived:result.archived})
+    showDataSource(result.syncedAt, result.snapshotDate)
     result.areaNames.forEach((name,i)=>{if(name)places[i]=escape(name)})
     result.speciesNames.forEach((name,i)=>{if(name)full[i]=escape(name)})
     speciesIndices=full.flatMap((_,i)=>i<originalSpeciesCount||result.speciesNames[i]?[i]:[])
