@@ -15,12 +15,18 @@
 
 Generate types with openapi-typescript. Ajv checks payloads at runtime because a TypeScript assertion cannot establish what crossed the network. The [shared client](../../../packages/api-client/index.ts) validates responses and combines the selected rule with relevant alerts. Schema validity alone cannot establish currency, source trust or legal permission.
 
+## Stable snapshot
+
+Stable requests `/api/v1/snapshot.json` over HTTPS. The release includes a validated, dated WDFW snapshot as a read-only API response. It contains all eight Puget Sound marine areas from Area 7 through Area 13, species, rule details and source URLs. The UI uses the data date for **WDFW snapshot**. The snapshot path has no live-sync timestamp. After the stated Pacific date, Stable marks the snapshot **Archived** and hides status badges and limits while keeping the recorded season notes. Existing live regulation endpoints still require live provenance and current emergency-rule evidence.
+
+The browser fetches the snapshot on load and refresh. When the request or validation fails, Stable removes the displayed rules and shows **Regulations unavailable**. The dated snapshot is published with the web artifact, so the frontend and data can be rolled back together.
+
 ## Providers and failure handling
 
-- [Sample factories and MSW](../../../packages/mock-api/index.ts) supply reproducible scenarios. Only automated tests inject synthetic responses. The app sends HTTP requests to the configured origin or the same origin by default. API data refreshes every five minutes and at Pacific date changes. Tests can intercept requests without shipping a service worker to the app.
+- [Sample factories and MSW](../../../packages/mock-api/index.ts) supply reproducible scenarios. Preview starts with a dated WDFW snapshot bundled with the app. A configured API origin selects HTTP at build time. Live providers can return the optional `X-PNW-WDFW-Synced-At` response header after a successful WDFW sync. The page shows a timestamp when all displayed areas report the same sync. API data refreshes every five minutes and at Pacific date changes. Tests can intercept requests without shipping a service worker to the app.
 - The [local HTTP service](../../../apps/api/server.ts) exercises serialization and routing against test data. Its reviewed slice has limited coverage and no live emergency feed. Unsupported species and dates must remain unknown.
 - Set `VITE_API_BASE_URL` to a provider origin without `/api/v1`. Keep secrets out of public build variables. A failed HTTP request stays failed. Revert the release or show unavailable data rather than switching to fixtures.
 
-For production, configure the client in production mode. Require `X-PNW-Data: live` on successful responses. For cross-origin calls the service must allow the app origin and send `Access-Control-Expose-Headers: X-PNW-Data`. Reserve demo, mock and reference dataset prefixes for tests. A header identifies a provider claim. Release reviewers must independently verify the origin and evidence.
+For production, configure the client in production mode. Require `X-PNW-Data: live` on successful responses. For cross-origin calls the service must allow the app origin and expose `X-PNW-Data` and, when supplied, `X-PNW-WDFW-Synced-At`. Reserve demo, mock and reference dataset prefixes for tests. A header identifies a provider claim. Release reviewers must independently verify the origin and evidence.
 
 No account, GPS or catch data is required for these requests. Log operation name, revision, status and validation failure category only. Do not log raw payloads. For a breaking change, introduce a versioned endpoint and migrate consumers before retiring the old schema.

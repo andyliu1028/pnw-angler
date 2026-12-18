@@ -19,3 +19,8 @@ Follow-up gates include a verified staging origin, dated source evidence, agreem
 ## Integration evidence
 
 [PR 15](https://github.com/andyliu1028/pnw-angler/pull/15) includes the user-requested direct map startup and removal of the cache badge and preset toolbar. No synthetic rules ship in the Preview build. Reviewed the five tabs, preserved the draggable sheet and verified the Stable checksum independently of Preview. Local checks passed for workspace lint, type checking, builds, 36 workspace tests, 20 API tests and six browser tests. The browser suite supplies controlled responses and tests unavailable data and Pacific date rollover. The HTTP provider suite exercises the historical source. Neither suite verifies a live upstream. The independent review found dependency drift and an expired-data risk. We retained existing workspace resolutions, clear old decisions on refresh, and dismiss stale alerts and rule details.
+
+
+## Stable promotion
+
+Promote the map and inline rule cards once the HTTPS snapshot endpoint, the Stable bundle and the locked release checks pass together. Keep Preview under `/preview/` for development. Test network and validation failures with no locally supplied rule fallback. Verify that the public root and snapshot return the approved release and that rollback restores both. The snapshot date identifies the published data so it can be updated independently of a future live WDFW ingestion feed.

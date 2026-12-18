@@ -57,7 +57,7 @@ corepack pnpm exec playwright install chromium
 corepack pnpm preview:e2e
 ```
 
-Preview queries the same origin by default and shows unknown without a provider. For the local reference API, start `corepack pnpm api:serve` in one terminal. In another set `VITE_API_BASE_URL=http://127.0.0.1:8787` in the process environment before starting Preview. Open [the map](http://localhost:4174/preview/). The local service may return unknown for every displayed species. Its historic records cannot verify today's emergency status.
+Preview shows the bundled WDFW snapshot and its date by default. For the local reference API, start `corepack pnpm api:serve` in one terminal. In another set `VITE_API_BASE_URL=http://127.0.0.1:8787` in the process environment before starting Preview. Open [the map](http://localhost:4174/preview/). The local service uses historical records and cannot verify current emergency rules. Preview leaves unverified species statuses blank.
 
 ### Promotion policy
 
@@ -65,7 +65,7 @@ Preview queries the same origin by default and shows unknown without a provider.
 
 Require the API contracts check, independent review and explicit approval before promotion. Reject invalid schemas, stale generated output, incompatible v1 changes, mock or HTTP mismatches, failing integration tests and production sample configuration. Configure branch protection separately. Use feature branches and PRs today. Route hotfixes through Preview too.
 
-Set `RELEASE_CHANNEL=stable` and the approved HTTPS `VITE_API_BASE_URL` before building a production candidate. Preview and Stable use different base paths and build settings. Test the resulting production artifact privately against its configured origin, then promote those exact bytes. Record the source revision, artifact digest and rollback version. No staging or production origin is provisioned here.
+Set `RELEASE_CHANNEL=stable` for a production build. Stable fetches its same-origin snapshot by default. A cross-origin override requires an approved HTTPS `VITE_API_BASE_URL`. Preview and Stable use different base paths and build settings. Test the resulting production artifact privately against its configured origin, then promote those exact bytes. Record the source revision, artifact digest and rollback version. Phoenix serves the published snapshot as part of the release archive.
 
 ## Regulation safety
 

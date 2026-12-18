@@ -1,9 +1,9 @@
 (()=>{
-const fish=['Chinook','Coho','Pink'], areas=['9','10','11','8-2']
+const fish=['Chinook','Coho','Pink']
 const traits=['Dark gums • Spots on both tail lobes • Thick tail base','Pale gum line • Spots on upper tail lobe','Large oval spots • Small scales']
 const names=['Chinook Salmon (King)','Coho Salmon (Silver)','Pink Salmon (Humpy)']
 const kinds=[...fish,'Crab','Chum','Spot Shrimp']
-let log=[],filter='Recent',id=0,metric=false,added=false,photo='',current,area,species
+let log=[],filter='Recent',id=0,metric=false,added=false,photo='',current,area,species,areas
 const button=(title,action,active=false)=>`<button type="button" onclick="ang.${action}" class="${active?'on':''}">${title}</button>`
 const heading=(sub,title,action='')=>`<small>${sub}</small><div class="line"><h2>${title}</h2>${action}</div>`
 const length=x=>metric?Math.round(x*25.4)/10+' cm':Math.round(x*10)/10+' in'
@@ -43,7 +43,8 @@ function license(){return heading('Washington','License & Catch Card')+`
 function settings(){return heading('App Preferences','Settings')+`
 <div class="box"><h3>Measurement Units</h3>${button('Imperial (in, lb)','units(false)',!metric)+button('Metric (cm, kg)','units(true)',metric)}</div>
 <div class="box"><h3>Session data</h3><p>Clear your catch notes, photo and measurement preferences.</p>${button('Reset session','reset()')}</div>`}
-window.other=(name,a,s)=>{
+window.other=(name,a,s,availableAreas)=>{
+areas=availableAreas
 const changed=species!==s||area!==a;area=a;species=s
 if(name==='Fish ID'&&(current!==name||changed)){id=fish.indexOf(s);photo=''}
 if(name!=='Catch')added=false

@@ -1,27 +1,56 @@
+import marineBoundaries from './marine-boundaries.json'
+
 (()=>{
-// Approximate demo footprints from packages/shared/src/mockMarineData.ts.
-// Area 8-2 uses a separate illustration adjacent to the MA9 fixture.
-const footprints=[
- [[48.14,-122.36],[48.24,-122.34],[48.22,-122.21],[48.04,-122.12],[47.96,-122.18]],
- [[48.18,-122.82],[48.14,-122.36],[47.96,-122.18],[47.78,-122.24],[47.78,-122.64],[47.88,-122.82]],
- [[47.78,-122.64],[47.78,-122.24],[47.66,-122.19],[47.49,-122.28],[47.49,-122.58],[47.58,-122.70]],
- [[47.49,-122.58],[47.49,-122.28],[47.34,-122.24],[47.2,-122.33],[47.18,-122.58],[47.34,-122.7]]
-]
-const centers=[[48.12,-122.24],[47.96,-122.56],[47.62,-122.45],[47.34,-122.47]]
+// Label anchors are approximate. The filled shapes use the simplified WDFW layer.
+const labelAnchors={
+ '7':[48.60,-123.087],
+ '8-1':[48.30,-122.485],
+ '8-2':[48.09,-122.367],
+ '9':[47.96,-122.65],
+ '10':[47.66,-122.40],
+ '11':[47.37,-122.49],
+ '12':[47.65,-122.895],
+ '13':[47.195,-122.83],
+}
 const merc=(lat,lng)=>[(lng+180)/360,(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2]
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v))
-let center=merc(47.71,-122.45),zoom,observer,previous,timer,frame
+const [west,south,east,north]=marineBoundaries.bounds
+const worldRings=Object.fromEntries(Object.entries(marineBoundaries.areas).map(([id,polygons])=>[
+ id,polygons.flatMap(polygon=>polygon.map(ring=>ring.map(([lng,lat])=>merc(lat,lng)))),
+]))
+const worldBounds=Object.fromEntries(Object.entries(worldRings).map(([id,rings])=>{
+ const points=rings.flat()
+ const xs=points.map(([x])=>x),ys=points.map(([,y])=>y)
+ return [id,[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]]
+}))
+const labelHalfWidth=33,labelHalfHeight=16,labelGap=4
+const labelSpacing=labelHalfWidth*2+labelGap,labelRowSpacing=labelHalfHeight*2+labelGap
+const minZoom=5,maxZoom=15
+let center,zoom,observer,timer,frame,fitBounds=true
 const cache=new Map()
 window.renderGeo=({areas,a,s,states,table,visible})=>{
  observer?.disconnect();clearTimeout(timer);cancelAnimationFrame(frame)
  if(!visible)return
  const el=document.getElementById('geo'), actions=document.getElementById('actions'),warn=document.getElementById('failed')
- el.innerHTML='<svg aria-hidden="true"></svg><div id="tiles"></div><svg aria-hidden="true"></svg>'
+ el.innerHTML='<svg aria-hidden="true"></svg><div id="tiles"></div><svg aria-label="Marine areas"></svg>'
  const [coast,tiles,overlay]=el.children
  let w,h,cx,cy
  const scale=()=>256*2**zoom
- const project=(lat,lng)=>merc(lat,lng).map((v,i)=>(v-center[i])*scale()+(i?cy:cx))
- const reset=()=>{center=merc(47.71,-122.45);zoom=clamp(Math.log2(Math.max(1,h-172)/1.15*360*.672/256),7.45,9.7);draw()}
+ const projectWorld=([x,y])=>[(x-center[0])*scale()+cx,(y-center[1])*scale()+cy]
+ const project=(lat,lng)=>projectWorld(merc(lat,lng))
+ function reset() {
+   fitBounds=true
+   const topPadding=Math.min(108,h*.30),bottomPadding=Math.min(30,h*.12)
+   const width=Math.max(1,w-(labelHalfWidth+8)*2)
+   const height=Math.max(1,h-topPadding-bottomPadding)
+   const bounds=areas.map(id=>worldBounds[id])
+   const left=Math.min(...bounds.map(box=>box[0])),top=Math.min(...bounds.map(box=>box[1]))
+   const right=Math.max(...bounds.map(box=>box[2])),bottom=Math.max(...bounds.map(box=>box[3]))
+   const fitScale=Math.min(width/(right-left),height/(bottom-top))
+   zoom=clamp(Math.log2(fitScale/256),minZoom,maxZoom)
+   center=[(left+right)/2,(top+bottom)/2-(topPadding-bottomPadding)/2/scale()]
+   draw()
+ }
  const position=([img,x,y,z])=>{
    const side=scale()/2**z
    img.style.cssText='width:'+Math.ceil(side+0.1)+'px;height:'+Math.ceil(side+0.1)+'px;left:'+Math.round(cx+x*side-center[0]*scale())+'px;top:'+Math.round(cy+y*side-center[1]*scale())+'px'
@@ -46,42 +75,75 @@ window.renderGeo=({areas,a,s,states,table,visible})=>{
    for(const [key,[img]] of cache)if(!used.has(key)){img.remove();if(cache.size>45)cache.delete(key)}
    warn.textContent=tiles.querySelector('[hidden]')?'Tiles unavailable · ':''
  }
+ function positionLabels() {
+   const placed=[]
+   return areas.map(id=>{
+     const [anchorX,anchorY]=project(...labelAnchors[id])
+     if(anchorX<0||anchorX>w||anchorY<0||anchorY>h)return {x:anchorX,y:anchorY,anchorX,anchorY}
+     const inset=labelHalfWidth+labelGap
+     function availableX(y) {
+       const neighbors=placed.filter(label=>Math.abs(y-label.y)<labelRowSpacing)
+       const candidates=[anchorX,...neighbors.flatMap(label=>[label.x-labelSpacing,label.x+labelSpacing])]
+         .map(candidate=>clamp(Math.round(candidate),inset,w-inset))
+         .sort((a,b)=>Math.abs(a-anchorX)-Math.abs(b-anchorX))
+       return candidates.find(candidate=>neighbors.every(label=>Math.abs(candidate-label.x)>=labelSpacing))
+     }
+
+     const yInset=labelHalfHeight+labelGap
+     const extraRows=placed.flatMap(label=>[label.y-labelRowSpacing,label.y+labelRowSpacing])
+       .filter(y=>y>=yInset&&y<=h-yInset)
+       .sort((a,b)=>Math.abs(a-anchorY)-Math.abs(b-anchorY))
+     let x,y=anchorY
+     for(const row of [anchorY,...extraRows]){
+       x=availableX(row)
+       if(x!==undefined){y=row;break}
+     }
+     const position={x:x??anchorX,y,anchorX,anchorY}
+     placed.push(position)
+     return position
+   })
+ }
  function draw(){
-   const low=merc(48.7,-123.6),high=merc(46.8,-121.4)
+   const low=merc(north+.6,west-.6),high=merc(south-.6,east+.6)
    center=center.map((v,i)=>clamp(v,low[i],high[i]))
    coast.innerHTML=window.drawCoast?.(project,w,h)||''
    for(const item of cache.values())if(item[0].parentNode===tiles)position(item)
    clearTimeout(timer);timer=setTimeout(loadTiles,100)
-   const colors=['#089b77','#e99513','#495e79','#9653ce','#2563eb']
-   const indices=[0,1,2,3].sort((i,j)=>Number(i===a)-Number(j===a))
+   const colors=['#089b77','#e99513','#495e79','#94a3b8','#2563eb']
+   const focusedZone=overlay.contains(document.activeElement) ? document.activeElement.dataset.zone : undefined
+   const indices=areas.map((_,index)=>index).sort((i,j)=>Number(i===a)-Number(j===a))
+   const labels=positionLabels()
    overlay.innerHTML=indices.map(i=>{
-     const points=footprints[i].map(p=>project(...p).join(',')).join(' ')
+     const path=worldRings[areas[i]].map(ring=>
+       'M'+ring.map(point=>projectWorld(point).map(value=>value.toFixed(1)).join(',')).join('L')+'Z'
+     ).join('')
      const color=colors[table[i][s]]
-     return '<polygon data-zone="'+i+'" points="'+points+'" fill="'+color+'" fill-opacity="'+(i===a?.37:.22)+'" stroke="'+(i===a?'#102d42':color)+'" stroke-width="'+(i===a?2.7:1.6)+'"/>'
+     return `<path data-zone="${i}" d="${path}" fill="${color}" fill-rule="evenodd" fill-opacity="${i===a?.37:.22}" stroke="${i===a?'#102d42':color}" stroke-width="${i===a?2.7:1.6}"/>`
    }).join('')+indices.map(i=>{
-     const [x,y]=project(...centers[i]),k=table[i][s],active=i===a
-     const dx=(i===0?1:i===1?-1:0)*Math.max(0,35-.16*scale()/360)
-     return `<g data-zone="${i}" transform="translate(${x+dx} ${y})">
-      <rect x="-33" y="-16" width="66" height="32" rx="10" fill="${active?'#0f2237':'#ffffff'}" stroke="${active?'#fff':colors[k]}" stroke-width="1.5"/>
-      <text text-anchor="middle" fill="${active?'white':'#122639'}" font-size="11" font-weight="700" y="-2">Area ${areas[i]}</text>
-      <text text-anchor="middle" fill="${(active?['#72ebcc','#ffd278','#dee9f8','#e5c9ff','#bfdbfe']:['#04634e','#8a5003','#344960','#783db0','#1d4ed8'])[k]}" font-size="${k===4?7:8.5}" font-weight="700" y="10">${states[k].toUpperCase()}</text></g>`
+     const {x,y,anchorX,anchorY}=labels[i],k=table[i][s],active=i===a
+     return `<g role="button" aria-label="Marine Area ${areas[i]}" aria-pressed="${active}" tabindex="0" data-zone="${i}" transform="translate(${x} ${y})">
+      ${Math.abs(x-anchorX)>labelHalfWidth||Math.abs(y-anchorY)>labelHalfHeight ? `<path d="M${anchorX-x},${anchorY-y}L0,0" stroke="${colors[k]}" stroke-width="1.5" pointer-events="none"/>` : ''}
+      <rect x="-${labelHalfWidth}" y="-${labelHalfHeight}" width="${labelHalfWidth*2}" height="${labelHalfHeight*2}" rx="10" fill="${active?'#0f2237':'#ffffff'}" stroke="${active?'#fff':colors[k]}" stroke-width="1.5"/>
+      <text text-anchor="middle" fill="${active?'white':'#122639'}" font-size="11" font-weight="700" y="${states[k]?-2:4}">Area ${areas[i]}</text>
+      ${states[k] ? `<text text-anchor="middle" fill="${(active?['#72ebcc','#ffd278','#dee9f8','#e5c9ff','#bfdbfe']:['#04634e','#8a5003','#344960','#783db0','#1d4ed8'])[k]}" font-size="${k===4?7:8.5}" font-weight="700" y="10">${states[k].toUpperCase()}</text>` : ''}</g>`
    }).join('')
+   if(focusedZone!==undefined)overlay.querySelector(`g[data-zone="${focusedZone}"]`)?.focus()
  }
  const schedule=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(draw)}
  function change(x,y,toX,toY,dz){
-   const before=scale();zoom=clamp(zoom+dz,7.45,15)
+   fitBounds=false
+   const before=scale();zoom=clamp(zoom+dz,minZoom,maxZoom)
    center[0]+=(x-cx)/before-(toX-cx)/scale()
    center[1]+=(y-cy)/before-(toY-cy)/scale()
    schedule()
  }
  function size(){
-   w=el.clientWidth;h=el.clientHeight;cx=w/2;cy=(h+100)/2
+   w=el.clientWidth;h=el.clientHeight;cx=w/2;cy=h/2
    actions.hidden=h<228
-   if(!zoom)return reset()
-   if(previous!==a)center=merc(...centers[a])
+   if(fitBounds)return reset()
    draw()
  }
- size();previous=a
+ size()
  observer=new ResizeObserver(size);observer.observe(el)
  const buttons=actions.querySelectorAll('button')
  buttons[0].onclick=()=>change(cx,cy,cx,cy,1)
@@ -90,6 +152,13 @@ window.renderGeo=({areas,a,s,states,table,visible})=>{
  const local=e=>{const b=el.getBoundingClientRect();return [e.clientX-b.left,e.clientY-b.top]}
  el.onwheel=e=>{e.preventDefault();const p=local(e);change(...p,...p,clamp(-e.deltaY*(e.deltaMode?.04:.003),-1,1))}
  el.onkeydown=e=>{
+   const target=e.target.closest('g[data-zone]')
+   if(target && ['Enter',' '].includes(e.key)){
+     e.preventDefault()
+     window.choose(Number(target.dataset.zone),s)
+     document.querySelector(`#geo g[data-zone="${target.dataset.zone}"]`)?.focus()
+     return
+   }
    const delta={ArrowLeft:[50,0],ArrowRight:[-50,0],ArrowUp:[0,50],ArrowDown:[0,-50]}[e.key]
    if(delta)change(cx,cy,cx+delta[0],cy+delta[1],0)
    else if(['+','=','-','Home'].includes(e.key))buttons[e.key==='Home'?2:e.key==='-'?1:0].click()
