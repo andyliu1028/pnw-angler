@@ -67,75 +67,79 @@ const minZoom=5,maxZoom=15
 const initialLocationZoom=11
 const maxLocationAccuracy=10000 // Meters at the city-scale default zoom.
 let center,zoom,observer,timer,frame,fitBounds=true
-let locationRequested=false,allowLocation=true,initialLocation,redrawVisibleMap,previousArea
+let locationRequested=false,allowInitialCenter=true,userLocation,redrawVisibleMap,previousArea
+let locationRequestId=0,locationStatus=''
 const cache=new Map()
 const seaMarkTileUrl=getBaseMapLayer('nautical').urlForTile
 
-function cancelInitialLocation() {
- allowLocation=false
- initialLocation=undefined
+function cancelInitialCenter() {
+ allowInitialCenter=false
 }
 
-// Match the map's even-odd fill so being inside a hole does not count as coverage.
-function insideArea([x,y],rings) {
- let inside=false
- for(const ring of rings){
-   for(let i=0,j=ring.length-1;i<ring.length;j=i++){
-     const [xi,yi]=ring[i],[xj,yj]=ring[j]
-     if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)inside=!inside
-   }
- }
- return inside
-}
-
-function applyInitialLocation(areas,width,height) {
- if(!initialLocation||width<=0||height<=0)return
- const location=initialLocation
- cancelInitialLocation()
-
- const scale=256*2**initialLocationZoom
- const [x,y]=location,halfWidth=width/2/scale,halfHeight=height/2/scale
- const left=x-halfWidth,right=x+halfWidth,top=y-halfHeight,bottom=y+halfHeight
- const inView=([px,py])=>px>=left&&px<=right&&py>=top&&py<=bottom
- const showsArea=areas.some(id=>{
-   if(inView(merc(...labelAnchors[id])))return true
-   const [areaLeft,areaTop,areaRight,areaBottom]=worldBounds[id]
-   if(areaRight<left||areaLeft>right||areaBottom<top||areaTop>bottom)return false
-   const rings=worldRings[id]
-   return rings.some(ring=>ring.some(inView))||insideArea(location,rings)
- })
- if(!showsArea)return
+function applyInitialLocation(width,height) {
+ if(!allowInitialCenter||!userLocation||width<=0||height<=0)return
+ cancelInitialCenter()
  fitBounds=false
- center=location
+ center=userLocation
  zoom=initialLocationZoom
 }
 
-function requestInitialLocation() {
- if(locationRequested)return
+function showLocationStatus(message) {
+ locationStatus=message
+ const status=document.getElementById('location-status')
+ if(status)status.textContent=message
+}
+
+function requestLocation(recenter=false) {
+ if(locationRequested&&!recenter)return
  locationRequested=true
+ const requestId=++locationRequestId
+ const fail=(message)=>{
+   if(requestId!==locationRequestId)return
+   cancelInitialCenter()
+   if(recenter)showLocationStatus(message)
+ }
+ if(recenter)showLocationStatus('Finding your location…')
+ if(!navigator.geolocation){
+   fail('Location is unavailable in this browser.')
+   return
+ }
  try {
-   navigator.geolocation?.getCurrentPosition(({coords})=>{
+   navigator.geolocation.getCurrentPosition(({coords})=>{
+     if(requestId!==locationRequestId)return
      const {latitude,longitude,accuracy}=coords
-     if(!allowLocation||
-       !Number.isFinite(accuracy)||accuracy<0||accuracy>maxLocationAccuracy||
-       !(latitude>=mapBounds.south&&latitude<=mapBounds.north&&
-         longitude>=mapBounds.west&&longitude<=mapBounds.east))return
-     initialLocation=merc(latitude,longitude)
+     if(!Number.isFinite(accuracy)||accuracy<0||accuracy>maxLocationAccuracy){
+       fail('Your location is too imprecise to center the map.')
+       return
+     }
+     if(!(latitude>=mapBounds.south&&latitude<=mapBounds.north&&
+       longitude>=mapBounds.west&&longitude<=mapBounds.east)){
+       fail('Your location is outside this map’s coverage.')
+       return
+     }
+     userLocation=merc(latitude,longitude)
+     if(recenter){
+       cancelInitialCenter()
+       fitBounds=false
+       center=userLocation
+       zoom=Math.max(zoom,initialLocationZoom)
+       showLocationStatus('')
+     }
      redrawVisibleMap?.()
-   },cancelInitialLocation,{timeout:5000})
+   },error=>fail(error.code===1?'Allow location access in your browser, then try again.':'Could not find your location. Try again.'),{timeout:15000})
  } catch {
-   // The map already shows its statewide fit if location is unavailable.
-   cancelInitialLocation()
+   fail('Could not find your location. Try again.')
  }
 }
 
 window.renderGeo=({areas,a,s,states,table,visible,marineBoundaries,boundariesUnavailable})=>{
  observer?.disconnect();clearTimeout(timer);cancelAnimationFrame(frame)
  redrawVisibleMap=undefined
- if(previousArea!==undefined&&a!==previousArea)cancelInitialLocation()
+ if(previousArea!==undefined&&a!==previousArea)cancelInitialCenter()
  previousArea=a
  if(!visible)return
  const el=document.getElementById('geo'), actions=document.getElementById('actions'),warn=document.getElementById('failed')
+ document.getElementById('location-status').textContent=locationStatus
  if(!marineBoundaries){
    actions.hidden=true
    warn.textContent=boundariesUnavailable?'Map boundaries unavailable · ':'Loading map boundaries… · '
@@ -308,11 +312,22 @@ window.renderGeo=({areas,a,s,states,table,visible,marineBoundaries,boundariesUna
        else occupied.push(box)
      })
    }
+   if(userLocation){
+     const [x,y]=projectWorld(userLocation)
+     const dot=document.createElementNS(overlay.namespaceURI,'circle')
+     dot.setAttribute('role','img')
+     dot.setAttribute('aria-label','Your location')
+     dot.setAttribute('class','user-location')
+     dot.setAttribute('cx',x)
+     dot.setAttribute('cy',y)
+     dot.setAttribute('r',7)
+     overlay.append(dot)
+   }
    if(focusedZone!==undefined)overlay.querySelector(`g[data-zone="${focusedZone}"]`)?.focus()
  }
  const schedule=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(draw)}
  function change(x,y,toX,toY,dz){
-   cancelInitialLocation()
+   cancelInitialCenter()
    fitBounds=false
    const before=scale();zoom=clamp(zoom+dz,minZoom,maxZoom)
    center[0]+=(x-cx)/before-(toX-cx)/scale()
@@ -322,7 +337,7 @@ window.renderGeo=({areas,a,s,states,table,visible,marineBoundaries,boundariesUna
  function size(){
    w=el.clientWidth;h=el.clientHeight;cx=w/2;cy=h/2
    actions.hidden=h<228
-   applyInitialLocation(areas,w,h)
+   applyInitialLocation(w,h)
    if(fitBounds)return reset()
    draw()
  }
@@ -331,21 +346,22 @@ window.renderGeo=({areas,a,s,states,table,visible,marineBoundaries,boundariesUna
  const buttons=actions.querySelectorAll('button')
  buttons[0].onclick=()=>change(cx,cy,cx,cy,1)
  buttons[1].onclick=()=>change(cx,cy,cx,cy,-1)
- buttons[2].onclick=()=>{cancelInitialLocation();reset()}
+ buttons[2].onclick=()=>requestLocation(true)
  const local=e=>{const b=el.getBoundingClientRect();return [e.clientX-b.left,e.clientY-b.top]}
  el.onwheel=e=>{e.preventDefault();const p=local(e);change(...p,...p,clamp(-e.deltaY*(e.deltaMode?.04:.003),-1,1))}
  el.onkeydown=e=>{
    const target=e.target.closest('g[data-zone]')
    if(target && ['Enter',' '].includes(e.key)){
      e.preventDefault()
-     cancelInitialLocation()
+     cancelInitialCenter()
      window.choose(Number(target.dataset.zone),s)
      document.querySelector(`#geo g[data-zone="${target.dataset.zone}"]`)?.focus()
      return
    }
    const delta={ArrowLeft:[50,0],ArrowRight:[-50,0],ArrowUp:[0,50],ArrowDown:[0,-50]}[e.key]
    if(delta)change(cx,cy,cx+delta[0],cy+delta[1],0)
-   else if(['+','=','-','Home'].includes(e.key))buttons[e.key==='Home'?2:e.key==='-'?1:0].click()
+   else if(e.key==='Home'){cancelInitialCenter();reset()}
+   else if(['+','=','-'].includes(e.key))buttons[e.key==='-'?1:0].click()
    else return
    e.preventDefault()
  }
@@ -357,7 +373,7 @@ window.renderGeo=({areas,a,s,states,table,visible,marineBoundaries,boundariesUna
  }
  el.onpointerdown=e=>{
    if(e.button!==0)return
-   cancelInitialLocation()
+   cancelInitialCenter()
    el.setPointerCapture(e.pointerId)
    start=local(e);touches.set(e.pointerId,start)
    zone=touches.size===1?e.target.closest('[data-zone]')?.dataset.zone:undefined
@@ -377,6 +393,6 @@ window.renderGeo=({areas,a,s,states,table,visible,marineBoundaries,boundariesUna
    zone=undefined
  }
  redrawVisibleMap=()=>{if(el.isConnected)size()}
- requestInitialLocation()
+ requestLocation()
 }
 })()

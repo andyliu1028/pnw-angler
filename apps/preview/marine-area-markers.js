@@ -1,6 +1,3 @@
-export const wdfwMarkerSource = 'https://geodataservices.wdfw.wa.gov/arcgis/rest/services/FP_Projects/Recreational_Marine_Area/MapServer/0'
-export const marineAreaDefinitions = 'https://app.leg.wa.gov/wac/default.aspx?cite=220-311-010'
-
 // WDFW marker SiteIDs and WGS 84 coordinates retrieved December 17, 2026.
 // Vashon Point uses WDFW Major_Fishing_Area/MapServer/3, OBJECTID 201.
 const markers = {

@@ -68,7 +68,7 @@ test('Preview keeps distinct area fills while WDFW markers follow selection', as
   await page.goto(url);
 
   const pins = page.locator('.wdfw-map-markers circle');
-  const details = page.locator('.boundary-markers');
+  const details = page.locator('#rules .boundary-markers');
   const areas = page.locator('#geo path[data-zone]');
   const fillsByArea = () => areas.evaluateAll(paths => Object.fromEntries(paths.map(path => [
     path.getAttribute('data-zone'), path.getAttribute('fill'),
@@ -81,20 +81,15 @@ test('Preview keeps distinct area fills while WDFW markers follow selection', as
   const originalX = await pins.first().getAttribute('cx');
   await page.locator('#geo').press('ArrowRight');
   await expect(pins.first()).not.toHaveAttribute('cx', originalX!);
-  await page.getByRole('button', { name: 'Reset map' }).click();
+  await page.locator('#geo').press('Home');
 
-  await details.locator('summary').click();
-  await expect(details.getByText('Hood Canal Bridge', { exact: true })).toBeVisible();
-  await expect(details.getByRole('link', { name: 'Official area definitions' })).toBeVisible();
+  await expect(details).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Marine Area 10', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Marine Area 10' })).toBeVisible();
   await expect(pins).toHaveCount(3);
   expect(await fillsByArea()).toEqual(initialFills);
-  await details.locator('summary').click();
-  await expect(details.getByText('Apple Cove Point', { exact: true })).toBeVisible();
-  await expect(details.getByText('Vashon Point', { exact: true })).toBeVisible();
-  await expect(details.getByText('Hood Canal Bridge', { exact: true })).toHaveCount(0);
+  await expect(details).toHaveCount(0);
   await page.getByRole('button', { name: 'Coho', exact: true }).click();
   expect(await fillsByArea()).toEqual(initialFills);
 });
@@ -116,54 +111,70 @@ async function mapZoom(page: Page) {
   return Number(new URL(src!).pathname.split('/')[1]);
 }
 
-test('the map starts near the browser location and Reset map fits all areas', async ({ page, context }) => {
-  await page.setViewportSize({ width: 1100, height: 850 });
-  await context.grantPermissions(['geolocation'], { origin: new URL(url).origin });
-  await context.setGeolocation(seattle);
-  await page.goto(url);
-
-  await expect.poll(() => mapZoom(page)).toBeGreaterThanOrEqual(9);
-  const centeredTile = page.locator('#tiles img').first();
-  const offset = await centeredTile.evaluate((image, { latitude, longitude }) => {
-    const tile = image as HTMLImageElement;
-    const [zoom, column, row] = new URL(tile.src).pathname.split('/').slice(1).map(value => parseInt(value, 10));
-    const cells = 2 ** zoom;
-    const x = (longitude + 180) / 360 * cells;
-    const y = (1 - Math.asinh(Math.tan(latitude * Math.PI / 180)) / Math.PI) / 2 * cells;
-    const map = image.closest('#geo')!.getBoundingClientRect();
-    return Math.max(
-      Math.abs(parseFloat(tile.style.left) + (x - column) * parseFloat(tile.style.width) - map.width / 2),
-      Math.abs(parseFloat(tile.style.top) + (y - row) * parseFloat(tile.style.height) - map.height / 2),
-    );
-  }, seattle);
-  expect(offset).toBeLessThan(16);
-  await expect(page.locator('#head h2')).toHaveText('Marine Area 9');
-  await page.getByRole('button', { name: 'Reset map' }).click();
-  await expect.poll(() => mapZoom(page)).toBeLessThan(9);
-});
-
 for (const [place, coords] of [
-  ['outside Washington', { latitude: 37.7749, longitude: -122.4194 }],
-  ['inland in Enumclaw', { latitude: 47.204, longitude: -121.991 }],
+  ['Seattle', seattle],
+  ['Enumclaw', { latitude: 47.204, longitude: -121.991 }],
 ] as const) {
-  test(`the map keeps statewide coverage for a location ${place}`, async ({ page, context }) => {
+  test(`the map centers and marks the browser location in ${place}`, async ({ page, context }) => {
     await page.setViewportSize({ width: 1100, height: 850 });
     await context.grantPermissions(['geolocation'], { origin: new URL(url).origin });
     await context.setGeolocation(coords);
-    await page.addInitScript(() => {
-      const getPosition = navigator.geolocation.getCurrentPosition.bind(navigator.geolocation);
-      navigator.geolocation.getCurrentPosition = (success, error, options) =>
-        getPosition(position => {
-          success(position);
-          document.documentElement.dataset.testLocationDelivered = 'true';
-        }, error, options);
-    });
     await page.goto(url);
-    await expect(page.locator('html')).toHaveAttribute('data-test-location-delivered', 'true');
+
+    await expect.poll(() => mapZoom(page)).toBeGreaterThanOrEqual(9);
+    const centeredTile = page.locator('#tiles img').first();
+    const offset = await centeredTile.evaluate((image, { latitude, longitude }) => {
+      const tile = image as HTMLImageElement;
+      const [zoom, column, row] = new URL(tile.src).pathname.split('/').slice(1).map(value => parseInt(value, 10));
+      const cells = 2 ** zoom;
+      const x = (longitude + 180) / 360 * cells;
+      const y = (1 - Math.asinh(Math.tan(latitude * Math.PI / 180)) / Math.PI) / 2 * cells;
+      const map = image.closest('#geo')!.getBoundingClientRect();
+      return Math.max(
+        Math.abs(parseFloat(tile.style.left) + (x - column) * parseFloat(tile.style.width) - map.width / 2),
+        Math.abs(parseFloat(tile.style.top) + (y - row) * parseFloat(tile.style.height) - map.height / 2),
+      );
+    }, coords);
+    expect(offset).toBeLessThan(16);
+    const marker = page.getByRole('img', { name: 'Your location' });
+    await expect(marker).toBeInViewport();
+    const map = (await page.locator('#geo').boundingBox())!;
+    const dot = (await marker.boundingBox())!;
+    expect(dot.x + dot.width / 2).toBeCloseTo(map.x + map.width / 2, 0);
+    expect(dot.y + dot.height / 2).toBeCloseTo(map.y + map.height / 2, 0);
+    await page.locator('#geo').press('ArrowRight');
+    await expect.poll(async () => (await marker.boundingBox())!.x).toBeCloseTo(dot.x - 50, 0);
+    await page.getByRole('button', { name: 'Zoom in' }).click();
+    await expect.poll(() => mapZoom(page)).toBe(12);
+    await page.getByRole('button', { name: 'Show your location' }).click();
+    await expect.poll(async () => (await marker.boundingBox())!.x).toBeCloseTo(dot.x, 0);
+    await expect.poll(() => mapZoom(page)).toBe(12);
+    await expect(page.locator('#head h2')).toHaveText('Marine Area 9');
+    await page.locator('#geo').press('Home');
     await expect.poll(() => mapZoom(page)).toBeLessThan(9);
-    await expect(page.getByRole('button', { name: 'Marine Area 1', exact: true })).toBeInViewport();
+    await expect(marker).toBeInViewport();
   });
 }
+
+test('the map keeps statewide coverage for a location outside its bounds', async ({ page, context }) => {
+  const coords = { latitude: 37.7749, longitude: -122.4194 };
+  await page.setViewportSize({ width: 1100, height: 850 });
+  await context.grantPermissions(['geolocation'], { origin: new URL(url).origin });
+  await context.setGeolocation(coords);
+  await page.addInitScript(() => {
+    const getPosition = navigator.geolocation.getCurrentPosition.bind(navigator.geolocation);
+    navigator.geolocation.getCurrentPosition = (success, error, options) =>
+      getPosition(position => {
+        success(position);
+        document.documentElement.dataset.testLocationDelivered = 'true';
+      }, error, options);
+  });
+  await page.goto(url);
+  await expect(page.locator('html')).toHaveAttribute('data-test-location-delivered', 'true');
+  await expect.poll(() => mapZoom(page)).toBeLessThan(9);
+  await expect(page.getByRole('button', { name: 'Marine Area 1', exact: true })).toBeInViewport();
+  await expect(page.getByRole('img', { name: 'Your location' })).toHaveCount(0);
+});
 
 test('a delayed location fix cannot undo an explicit map reset', async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 850 });
@@ -184,12 +195,13 @@ test('a delayed location fix cannot undo an explicit map reset', async ({ page }
   await page.goto(url);
   await expect(page.locator('#data-source')).toContainText('WDFW snapshot');
   await expect(page.locator('html')).toHaveAttribute('data-test-location-requests', '1');
-  await page.getByRole('button', { name: 'Reset map' }).click();
+  await page.locator('#geo').press('Home');
   await page.evaluate(() => new Promise<void>(resolve => {
     window.dispatchEvent(new Event('deliver-test-location'));
     requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
   }));
   await expect(page.locator('html')).toHaveAttribute('data-test-location-delivered', 'true');
+  await expect(page.getByRole('img', { name: 'Your location' })).toBeInViewport();
   await expect(page.getByRole('button', { name: 'Marine Area 1', exact: true })).toBeInViewport();
   await expect.poll(() => mapZoom(page)).toBeLessThan(9);
 });
@@ -321,8 +333,7 @@ test('the WDFW snapshot covers all Washington marine areas and shows local rule 
   await expect(page.getByRole('button', { name: 'Area rules', exact: true })).toBeVisible();
 
   const areaLabel = (id: string) => page.getByRole('button', { name: `Marine Area ${id}`, exact: true });
-  const resetMap = page.getByRole('button', { name: 'Reset map' });
-  await resetMap.click();
+  await page.locator('#geo').press('Home');
   const areaIds = ['1', '2', '2-1', '2-2', '3', '4', '5', '6', '7', '8-1', '8-2', '9', '10', '11', '12', '13'];
   await expect(page.getByRole('button', { name: /^Marine Area \d/ })).toHaveCount(areaIds.length);
   for (const id of areaIds) {
@@ -337,7 +348,7 @@ test('the WDFW snapshot covers all Washington marine areas and shows local rule 
   await expect(chinook).toContainText(/2 salmon total per day/i);
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  await resetMap.click();
+  await page.locator('#geo').press('Home');
   await areaLabel('12').click();
   await expect(page.locator('#head h2')).toHaveText('Marine Area 12');
   await expect(chinook).toBeHidden();
@@ -346,21 +357,21 @@ test('the WDFW snapshot covers all Washington marine areas and shows local rule 
   await expect(crab).toContainText(/Ayock Point/i);
   await expect(crab).toContainText(/\bclosed\b/i);
 
-  await resetMap.click();
+  await page.locator('#geo').press('Home');
   await areaLabel('4').click();
   await expect(page.locator('#head h2')).toHaveText('Marine Area 4');
   await page.getByRole('button', { name: /Spot Shrimp.*Show rule details/ }).click();
   await expect(page.locator('#rule-detail-5')).toContainText('Bonilla–Tatoosh');
 
   await page.setViewportSize({ width: 320, height: 620 });
-  await resetMap.click();
+  await page.locator('#geo').press('Home');
   await areaLabel('2-1').click();
   await expect(page.locator('#head h2')).toHaveText('Marine Area 2-1');
   const bayCrab = page.getByRole('button', { name: /Dungeness Crab.*Show rule details/ });
   await expect(bayCrab.locator('.badge')).toHaveCount(0);
   await bayCrab.click();
   await expect(crab).toContainText('separate emergency fishing closure');
-  await resetMap.click();
+  await page.locator('#geo').press('Home');
   await areaLabel('8-1').click();
   await expect(page.locator('#head h2')).toHaveText('Marine Area 8-1');
   await areaLabel('8-2').click();
