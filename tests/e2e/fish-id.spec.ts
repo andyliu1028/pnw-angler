@@ -144,6 +144,77 @@ test('Fish ID previews locally, sends only on request and keeps matches separate
   expect(uploads).toBe(1);
 });
 
+test('Fish ID ranks three matches per fish and follows the selected match in the guide', async ({ page }) => {
+  let releaseGuide!: () => void;
+  const heldGuide = new Promise<void>(resolve => { releaseGuide = resolve; });
+  let uploads = 0;
+  await page.route(rockfishImage.url, route => route.fulfill({ contentType: png.mimeType, body: png.buffer }));
+  await page.route(/\/api\/v1\/fish-identification\?guide=3$/, async route => {
+    await heldGuide;
+    await route.fulfill({ json: guide });
+  });
+  await page.route(endpoint, route => {
+    uploads++;
+    return route.fulfill({ json: { fish: [
+      { matches: [
+        { commonName: 'Chain pickerel', scientificName: 'Esox niger', confidence: 0.32 },
+        { commonName: 'Northern pike', scientificName: 'Esox lucius', confidence: 0.84 },
+        { commonName: 'Coho salmon', scientificName: 'Oncorhynchus kisutch', confidence: 0.84 },
+        { commonName: 'Black rockfish', scientificName: 'Sebastes melanops', confidence: 0.94 },
+      ] },
+      { matches: [{ commonName: 'Lingcod', scientificName: 'Ophiodon elongatus', confidence: 0.9 }] },
+    ] } });
+  });
+
+  try {
+    await openFishId(page);
+    await page.getByLabel('Choose photo').setInputFiles(png);
+    await page.getByRole('button', { name: 'Identify fish', exact: true }).click();
+    const results = page.locator('#fish-id-results');
+    const profile = page.locator('#fish-id-top-guide');
+    const choices = results.getByRole('button');
+    await expect(choices).toHaveCount(4);
+    await expect(choices).toHaveText([/Black rockfish/, /Northern pike/, /Coho salmon/, /Lingcod/]);
+    await expect(results.getByText('Chain pickerel')).toHaveCount(0);
+    const best = choices.getByText('Top match', { exact: true });
+    await expect(best).toBeVisible();
+    await expect(choices.nth(0)).toHaveAttribute('aria-pressed', 'true');
+    const selected = results.locator('.fish-match-selected:visible');
+    await expect(selected).toHaveCount(1);
+    await expect(choices.nth(0).locator('.fish-match-selected')).toBeVisible();
+    await expect(profile).toContainText('Loading species guide');
+
+    const coho = choices.nth(2);
+    await coho.focus();
+    await coho.press('Enter');
+    await expect(coho).toBeFocused();
+    await expect(coho).toHaveAttribute('aria-pressed', 'true');
+    await expect(choices.nth(0)).toHaveAttribute('aria-pressed', 'false');
+    await expect(selected).toHaveCount(1);
+    await expect(coho.locator('.fish-match-selected')).toBeVisible();
+    await expect(best).toBeVisible();
+    releaseGuide();
+    await expect(profile.getByRole('heading', { name: 'Coho salmon' })).toBeVisible();
+    await expect(profile).toContainText('Salmon markings from the server');
+
+    await choices.nth(1).click();
+    await expect(profile.getByRole('link', { name: 'Browse WDFW species' })).toBeVisible();
+    await expect(profile.getByRole('heading', { name: 'Coho salmon' })).toHaveCount(0);
+    await choices.nth(3).click();
+    await expect(profile.getByRole('heading', { name: 'Lingcod' })).toBeVisible();
+    expect(uploads).toBe(1);
+
+    await page.getByLabel('Change photo').setInputFiles(png);
+    await expect(choices).toHaveCount(0);
+    await expect(profile).toBeEmpty();
+    await page.getByRole('button', { name: 'Identify fish', exact: true }).click();
+    await expect(choices.nth(0)).toHaveAttribute('aria-pressed', 'true');
+    expect(uploads).toBe(2);
+  } finally {
+    releaseGuide();
+  }
+});
+
 test('WDFW cards show the salmon anatomy views and the primary rockfish chart', async ({ page }) => {
   await page.route(/\/api\/v1\/fish-identification\?guide=3$/, route => route.fulfill({ json: wdfwCatalog }));
   await openFishId(page);
