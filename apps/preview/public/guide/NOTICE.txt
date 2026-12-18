@@ -1,4 +1,4 @@
-Washington Department of Fish and Wildlife identification photos
+Washington Department of Fish and Wildlife identification images
 
 Salmon photos are from the WDFW Pacific Salmon ID card (August 2024).
 https://wdfw.wa.gov/sites/default/files/2024-08/pacific-salmon-id-card-2024-4.pdf
@@ -6,7 +6,11 @@ https://wdfw.wa.gov/sites/default/files/2024-08/pacific-salmon-id-card-2024-4.pd
 Rockfish photos are from the WDFW Rockfish Species Identification Card (2025).
 https://wdfw.wa.gov/sites/default/files/2025-03/rockfish-id-chart-2025.pdf
 
-The crops are for noncommercial, informational use under WDFW's website terms.
+The species/ images are from WDFW species profiles and include illustrations by
+Duane Raver. Individual profiles link to their image source and show the credit.
+https://wdfw.wa.gov/species-habitats/species
+
+The images are for noncommercial, informational use under WDFW's website terms.
 https://wdfw.wa.gov/privacy
 
 This is a reproduction of a Washington Department of Fish and Wildlife document and is not the official document or regulations of the Washington Department of Fish and Wildlife. The accuracy of the reproduction cannot be guaranteed by WDFW.
