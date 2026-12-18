@@ -77,6 +77,18 @@ function cancelPendingCenter() {
  cameraRevision++
 }
 
+// Pair shoreline crossings using the same even-odd rule as the SVG fill.
+function waterCrossings(y,rings){
+ const crossings=[]
+ for(const ring of rings){
+   for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+     const [xi,yi]=ring[i],[xj,yj]=ring[j]
+     if((yi>y)!==(yj>y))crossings.push(xi+(y-yi)*(xj-xi)/(yj-yi))
+   }
+ }
+ return crossings.sort((a,b)=>a-b)
+}
+
 function applyInitialLocation(width,height) {
  if(!allowInitialCenter||!userLocation||width<=0||height<=0)return
  cancelPendingCenter()
@@ -205,7 +217,7 @@ window.renderGeo=({areas,a,s,states,table,visible,marineBoundaries,boundariesUna
    }
    warn.textContent=tiles.querySelector('[hidden]')?'Tiles unavailable · ':''
  }
- function positionLabels(halfWidth,halfHeight,compact) {
+ function positionLabels(halfWidth,halfHeight,compact,focusedZone) {
    const mapBox=el.getBoundingClientRect()
    const toolBox=document.getElementById('tools').getBoundingClientRect()
    const reserve=controls.map(control=>control.getBoundingClientRect()).filter(box=>box.width&&box.height)
@@ -218,6 +230,51 @@ window.renderGeo=({areas,a,s,states,table,visible,marineBoundaries,boundariesUna
    const columns=tight?Array.from({length:Math.max(1,Math.floor((w-2*inset)/labelSpacing)+1)},(_,i)=>inset+i*labelSpacing):[]
    const fixedRows=tight?Array.from({length:Math.floor((maxY-minY)/labelRowSpacing)+1},(_,i)=>minY+i*labelRowSpacing):[]
    const placed=[]
+   if(!fitBounds){
+     const positions=Array(areas.length).fill(null)
+     const order=new Set([...(focusedZone===undefined?[]:[Number(focusedZone)]),a,...areas.keys()])
+     for(const index of order){
+       const id=areas[index],rings=worldRings[id]
+       const [anchorX,anchorY]=project(...labelAnchors[id])
+       const [left,top,right,bottom]=worldBounds[id]
+       const [screenLeft,screenTop]=projectWorld([left,top])
+       const [screenRight,screenBottom]=projectWorld([right,bottom])
+       const firstY=Math.max(minY,screenTop+0.5),lastY=Math.min(maxY,screenBottom-0.5)
+       if(firstY>lastY||screenRight<inset||screenLeft>w-inset)continue
+       const minDx=(anchorX-clamp(anchorX,Math.max(inset,screenLeft),Math.min(w-inset,screenRight)))**2
+       const rows=[clamp(anchorY,firstY,lastY),(firstY+lastY)/2,firstY,lastY]
+       for(let y=firstY+8;y<lastY;y+=8)rows.push(y)
+       rows.sort((y1,y2)=>Math.abs(y1-anchorY)-Math.abs(y2-anchorY))
+       let best=null,bestDistance=Infinity
+       for(const y of rows){
+         const dy=(y-anchorY)**2
+         if(minDx+dy>=bestDistance)break
+         const neighbors=placed.filter(label=>Math.abs(y-label.y)<labelRowSpacing)
+         const blockers=reserve.filter(box=>y+yInset>box.top&&y-yInset<box.bottom)
+         const crossings=waterCrossings(center[1]+(y-cy)/scale(),rings)
+         const candidates=[anchorX,...neighbors.flatMap(label=>[label.x-labelSpacing,label.x+labelSpacing]),
+           ...blockers.flatMap(box=>[box.left-inset,box.right+inset])]
+         for(let i=0;i+1<crossings.length;i+=2){
+           const lo=Math.max(inset,projectWorld([crossings[i],0])[0]+0.5)
+           const hi=Math.min(w-inset,projectWorld([crossings[i+1],0])[0]-0.5)
+           if(lo>hi)continue
+           for(const candidate of candidates){
+             const x=clamp(candidate,lo,hi),distance=(x-anchorX)**2+dy
+             if(distance<bestDistance&&neighbors.every(label=>Math.abs(x-label.x)>=labelSpacing)&&
+                blockers.every(box=>x+inset<=box.left||x-inset>=box.right)){
+               best={x,y,anchorX:x,anchorY:y}
+               bestDistance=distance
+             }
+           }
+         }
+       }
+       if(best){
+         positions[index]=best
+         placed.push(best)
+       }
+     }
+     return positions
+   }
    return areas.map(id=>{
      const [anchorX,anchorY]=project(...labelAnchors[id])
      if(anchorX<0||anchorX>w||anchorY<0||anchorY>h)return {x:anchorX,y:anchorY,anchorX,anchorY}
@@ -257,7 +314,7 @@ window.renderGeo=({areas,a,s,states,table,visible,marineBoundaries,boundariesUna
    const indices=areas.map((_,index)=>index).sort((i,j)=>Number(i===a)-Number(j===a))
    const compact=areas.length>8&&w<600&&zoom<9
    const halfWidth=compact?17:33,halfHeight=compact?12:16
-   const labels=positionLabels(halfWidth,halfHeight,compact)
+   const labels=positionLabels(halfWidth,halfHeight,compact,focusedZone)
    overlay.innerHTML=indices.map(i=>{
      const area=areas[i]
      const selected=i===a
@@ -267,11 +324,13 @@ window.renderGeo=({areas,a,s,states,table,visible,marineBoundaries,boundariesUna
      const fill=areaFillColors[area]??'#55bedb'
      return `<path data-zone="${i}" ${selected?'data-selected':''} d="${path}" fill="${fill}" fill-rule="evenodd" fill-opacity="${selected?.82:.72}" stroke="none"/>`
    }).join('')+(markers.length?'<g class="wdfw-map-markers" aria-hidden="true"></g>':'')+indices.map(i=>{
+     if(!labels[i])return ''
      const {x,y,anchorX,anchorY}=labels[i]
      return Math.abs(x-anchorX)>halfWidth||Math.abs(y-anchorY)>halfHeight
        ? `<path d="M${anchorX},${anchorY}L${x},${y}" stroke="${colors[table[i][s]]}" stroke-width="1.5" pointer-events="none"/>`
        : ''
    }).join('')+indices.map(i=>{
+     if(!labels[i])return ''
      const {x,y}=labels[i],k=table[i][s],active=i===a
      const status=states[k]
      const statusText=!compact&&status
@@ -286,7 +345,7 @@ window.renderGeo=({areas,a,s,states,table,visible,marineBoundaries,boundariesUna
    if(markers.length){
      const group=overlay.querySelector('.wdfw-map-markers')
      const candidates=[]
-     const occupied=labels.map(({x,y})=>[x-halfWidth,y-halfHeight,x+halfWidth,y+halfHeight])
+     const occupied=labels.filter(Boolean).map(({x,y})=>[x-halfWidth,y-halfHeight,x+halfWidth,y+halfHeight])
      for(const {name,latitude,longitude} of markers){
        const [x,y]=project(latitude,longitude)
        const pin=document.createElementNS(overlay.namespaceURI,'circle')
@@ -325,7 +384,7 @@ window.renderGeo=({areas,a,s,states,table,visible,marineBoundaries,boundariesUna
      dot.setAttribute('r',7)
      overlay.append(dot)
    }
-   if(focusedZone!==undefined)overlay.querySelector(`g[data-zone="${focusedZone}"]`)?.focus()
+   if(focusedZone!==undefined)(overlay.querySelector(`g[data-zone="${focusedZone}"]`)||el).focus({preventScroll:true})
  }
  const schedule=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(draw)}
  function change(x,y,toX,toY,dz){
@@ -379,7 +438,6 @@ window.renderGeo=({areas,a,s,states,table,visible,marineBoundaries,boundariesUna
    el.setPointerCapture(e.pointerId)
    start=local(e);touches.set(e.pointerId,start)
    zone=touches.size===1?e.target.closest('[data-zone]')?.dataset.zone:undefined
-   document.getElementById('results').innerHTML=''
  }
  el.onpointermove=e=>{
    if(!touches.has(e.pointerId))return
