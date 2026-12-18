@@ -78,7 +78,11 @@ export interface paths {
         /** Check whether hosted Fish ID accepts invited testers */
         get: operations["fishIdentificationAvailability"];
         put?: never;
-        post?: never;
+        /**
+         * Verify an invite for hosted Fish ID
+         * @description Checks the invite independently of photo recognition availability. Failed guesses share a cooldown with the guide and photo uploads.
+         */
+        post: operations["verifyFishIdInvite"];
         delete?: never;
         options?: never;
         head?: never;
@@ -92,7 +96,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Get the fish species guide
+         * @description Reads the server's guide without calling Fishial or spending recognition allowance. Hosted Preview requires a valid invite. Local development can read the bundled guide.
+         */
+        get: operations["fishIdGuide"];
         put?: never;
         /** Identify fish in a photo using Fishial */
         post: operations["fishIdentification"];
@@ -172,6 +180,18 @@ export interface components {
             /** @constant */
             accessCodeRequired: true;
         };
+        FishIdInviteVerification: {
+            enabled: boolean;
+            /** @constant */
+            accessCodeRequired: true;
+        };
+        FishIdGuide: {
+            commonName: string;
+            scientificName: string;
+            traits: string;
+            /** Format: uri */
+            sourceUrl: string;
+        }[];
         FishIdentification: {
             fish: {
                 matches: components["schemas"]["FishMatch"][];
@@ -367,6 +387,84 @@ export interface operations {
                 };
             };
             /** @description Fish ID is unavailable */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    verifyFishIdInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Invite accepted. Enabled indicates whether photo recognition is available. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FishIdInviteVerification"];
+                };
+            };
+            /** @description Invite verification is paused because of repeated incorrect codes */
+            429: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Verification failed. HTTP 400 rejects an unexpected body, 403 rejects an invalid or missing invite, and 503 indicates that hosted invite access is unavailable. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    fishIdGuide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fish species and identification traits */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FishIdGuide"];
+                };
+            };
+            /** @description Fish ID is paused because of repeated incorrect invites */
+            429: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description HTTP 403 rejects an invalid or missing invite. HTTP 503 indicates the hosted service or guide is unavailable. */
             default: {
                 headers: {
                     [name: string]: unknown;

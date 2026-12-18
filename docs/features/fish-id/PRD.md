@@ -1,6 +1,6 @@
 # Photo fish identification
 
-Anglers can ask Fishial for likely species from a photo in the existing Fish ID tab. The manual salmon guide remains available when recognition is unavailable or the angler prefers to compare markings.
+Anglers can ask Fishial for likely species from a photo in the existing Fish ID tab. The WDFW field guide remains available when recognition is unavailable or the angler prefers to compare markings.
 
 ## Acceptance criteria
 
@@ -8,4 +8,5 @@ Anglers can ask Fishial for likely species from a photo in the existing Fish ID 
 - **FISHID-002** Each detected fish has its own list of possible matches with common name, scientific name and confidence. A photo with no matches has a clear empty state.
 - **FISHID-003** An invalid upload or unavailable provider produces a helpful message. Changing the photo or leaving Fish ID clears pending results. Suggestions never change the selected species for rules or catch notes.
 
-- **FISHID-004** Hosted Preview accepts photos only from invited testers who enter a valid access code. The service rejects requests after the configured Fishial allowance is spent. The manual guide remains available.
+- **FISHID-004** Hosted Preview opens Fish ID only after the server accepts an invite code entered in a dialog. Canceling or entering an incorrect code leaves the current view open. The service checks authorization on every photo upload and rejects requests after the configured Fishial allowance is spent. The browser remembers verified access until site data is cleared or the server rejects it. Stable keeps the manual salmon guide.
+- **FISHID-005** Preview loads its WDFW species catalog from the API. The highest-confidence result across all detections selects its guide by scientific name. A match without a guide stays visible and links to the WDFW species index. Operators can update the catalog independently of the web release.

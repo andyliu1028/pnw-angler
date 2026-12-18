@@ -42,8 +42,22 @@ openssl pkeyutl -decrypt -inkey "$wrapping_dir/key.pem" \
 
 Verify the install and remove the temporary wrapping key. The installer stores the verifier derived from the invite code in the GitHub environment. To rotate it, update `FISHIAL_ACCESS_CODE` there, run the protected handoff with a fresh wrapping key, and apply it while the service is stopped. Share the new code privately with approved testers.
 
+## Update the species guide
+
+Fish ID serves the guide from the VM. Use an array of entries with the four fields in the [bundled guide](../../../apps/api/fish-id-guide.json). Enter the species' common name as `commonName`, its scientific name as `scientificName`, a short identification description as `traits`, and an HTTPS WDFW link as `sourceUrl`.
+
+Start with a copy of the bundled guide or the site's current guide. After editing, check the JSON, then install it under a temporary name in the same directory and rename it into place.
+
+```sh
+python3 -m json.tool species-guide.json >/dev/null &&
+  sudo install -o root -g pnw-fish-id -m 0640 species-guide.json /etc/pnw-fish-id/.species-guide.json.new &&
+  sudo mv /etc/pnw-fish-id/.species-guide.json.new /etc/pnw-fish-id/species-guide.json
+```
+
+Open Fish ID with an invite to check the updated entry. The API reads the file on each guide request, so reopening Fish ID picks up changes without rebuilding the app or restarting the server. An invalid file makes the guide unavailable. Restore the last valid copy or remove the override to use the bundled guide. Reading the guide does not spend Fishial credits.
+
 ## Enable and verify
 
-Start `pnw-fish-id.service` and verify loopback readiness. Import [the exact Fish ID routes](routes.caddy) into the existing Caddy site before its static fallback. Validate the candidate Caddy configuration, reload, and check the public paths. A request without an invite must get HTTP 403 without contacting Fishial. Five wrong invite submissions pause recognition for the rest of the 15-minute failure window. Use [Fishial’s tutorial image](https://docs.fishial.ai/api/api_tutorial) for one approved live check with an invite. Confirm the app displays the match and the on-disk allowance decreases. Check the map and release revision in both channels.
+Start `pnw-fish-id.service` and verify loopback readiness. Import [the exact Fish ID routes](routes.caddy) into the existing Caddy site before its static fallback. Validate the candidate Caddy configuration, reload, and check the public paths. The public availability GET reports readiness. Invite verification and guide or photo requests without an invite must get HTTP 403 without contacting Fishial. Five wrong invite submissions pause recognition for the rest of the 15-minute failure window. Use [Fishial’s tutorial image](https://docs.fishial.ai/api/api_tutorial) for one approved live check with an invite. Confirm the app displays the match and the on-disk allowance decreases. Check the map and release revision in both channels.
 
 For rollback, remove the Fish ID Caddy import, validate and reload the previous configuration, then stop the service. Preserve the allowance and credential files for review.

@@ -197,6 +197,74 @@ function hostedUpload(url: string, code: string) {
   });
 }
 
+function verifyInvite(url: string, code: string, body?: BodyInit) {
+  return fetch(url + '/availability', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + inviteToken(code).toString('hex') },
+    body,
+  });
+}
+
+function hostedGuide(url: string, code: string) {
+  return fetch(url, { headers: { Authorization: 'Bearer ' + inviteToken(code).toString('hex') } });
+}
+
+it('serves the bundled guide locally without provider credentials', async () => {
+  const upstream = vi.fn<typeof fetch>();
+  await withApi(upstream, async url => {
+    const guide = await fetch(url);
+    expect(guide.status).toBe(200);
+    expect(validate('fishIdGuide', await guide.json())).toContainEqual(
+      expect.objectContaining({ commonName: 'Chinook Salmon' }),
+    );
+  }, false);
+  expect(upstream).not.toHaveBeenCalled();
+});
+
+it('protects the hosted guide and reloads a validated server override without spending credits', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'pnw-fish-id-guide-'));
+  const speciesGuidePath = join(directory, 'species-guide.json');
+  const upstream = vi.fn<typeof fetch>();
+  const reserve = vi.fn(() => false);
+  const species = {
+    commonName: 'Northern Pike',
+    scientificName: 'Esox lucius',
+    traits: 'A long snout and fins set far back.',
+    sourceUrl: 'https://wdfw.wa.gov/species-habitats/invasive/esox-lucius',
+  };
+  try {
+    await withApi(upstream, async url => {
+      expect((await fetch(url)).status).toBe(403);
+      expect((await hostedGuide(url, 'wrong-code')).status).toBe(403);
+      const bundled = await hostedGuide(url, invite);
+      expect(bundled.status).toBe(200);
+      expect(bundled.headers.get('cache-control')).toBe('no-store');
+      expect(validate('fishIdGuide', await bundled.json())).toContainEqual(
+        expect.objectContaining({ commonName: 'Chinook Salmon' }),
+      );
+
+      await writeFile(speciesGuidePath, JSON.stringify([species]));
+      const guide = await hostedGuide(url, invite);
+      expect(guide.status).toBe(200);
+      expect(await guide.json()).toEqual([species]);
+
+      await writeFile(speciesGuidePath, JSON.stringify([{ ...species, traits: 'Pale body markings.' }]));
+      const updated = await hostedGuide(url, invite);
+      expect(updated.status).toBe(200);
+      expect(await updated.json()).toEqual([{ ...species, traits: 'Pale body markings.' }]);
+
+      await writeFile(speciesGuidePath, JSON.stringify([{ ...species, sourceUrl: 'https://wdfw.wa.gov.example.com/pike' }]));
+      const invalid = await hostedGuide(url, invite);
+      expect(invalid.status).toBe(503);
+      expect(validateError(await invalid.json())).toEqual({ error: 'Fish ID guide is unavailable' });
+    }, false, { accessCodeVerifier: inviteVerifier(invite), budget: { hasAttempts: () => false, reserve }, speciesGuidePath });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+  expect(reserve).not.toHaveBeenCalled();
+  expect(upstream).not.toHaveBeenCalled();
+});
+
 it('checks hosted availability without Fishial calls and rejects missing and incorrect invites', async () => {
   const upstream = provider(() => Response.json(recognized));
   const reserve = vi.fn(() => true);
@@ -233,6 +301,30 @@ it('matches the exact saved invite including spaces and Unicode', async () => {
   }, true, { accessCodeVerifier: inviteVerifier(code), budget: { hasAttempts: () => true, reserve } });
 });
 
+it('verifies hosted invites without forwarding uploads or using credits', async () => {
+  const code = ' Pêche #1 ';
+  const upstream = provider(() => Response.json(recognized));
+  const reserve = vi.fn(() => true);
+  await withApi(upstream, async url => {
+    expect((await fetch(url + '/availability', { method: 'POST' })).status).toBe(403);
+    expect((await verifyInvite(url, code.trim())).status).toBe(403);
+    expect((await verifyInvite(url, code.normalize('NFD'))).status).toBe(403);
+    expect((await verifyInvite(url, code, photo)).status).toBe(400);
+    const unlock = await verifyInvite(url, code);
+    expect(unlock.status).toBe(200);
+    expect(unlock.headers.get('cache-control')).toBe('no-store');
+    expect(validate('verifyFishIdInvite', await unlock.json())).toEqual({
+      enabled: true,
+      accessCodeRequired: true,
+    });
+    expect(reserve).not.toHaveBeenCalled();
+    expect(upstream).not.toHaveBeenCalled();
+  }, true, { accessCodeVerifier: inviteVerifier(code), budget: { hasAttempts: () => true, reserve } });
+  await withApi(upstream, async url => {
+    expect((await verifyInvite(url, code)).status).toBe(503);
+  });
+});
+
 it('limits hosted invite guesses without forwarding requests or spending the Fishial allowance', async () => {
   const upstream = provider(() => Response.json(recognized));
   const reserve = vi.fn(() => true);
@@ -243,24 +335,30 @@ it('limits hosted invite guesses without forwarding requests or spending the Fis
       const malformed = await fetch(url, { method: 'POST', headers: { Authorization: 'Bearer malformed' } });
       expect(malformed.status).toBe(403);
 
-      for (let guess = 0; guess < 4; guess++) {
+      for (let guess = 0; guess < 3; guess++) {
         expect((await hostedUpload(url, 'wrong-' + guess)).status).toBe(403);
       }
+      expect((await hostedGuide(url, 'wrong-fourth')).status).toBe(403);
       clock.mockReturnValue(2000);
-      expect((await hostedUpload(url, 'wrong-fifth')).status).toBe(403);
+      expect((await verifyInvite(url, 'wrong-fifth')).status).toBe(403);
 
       const correctWhileBlocked = await hostedUpload(url, invite);
-      const wrongWhileBlocked = await hostedUpload(url, 'wrong-blocked');
+      const wrongWhileBlocked = await verifyInvite(url, 'wrong-blocked');
+      const guideWhileBlocked = await hostedGuide(url, invite);
       expect(correctWhileBlocked.status).toBe(429);
       expect(wrongWhileBlocked.status).toBe(429);
+      expect(guideWhileBlocked.status).toBe(429);
       expect(correctWhileBlocked.headers.get('retry-after')).toBe('899');
       expect(wrongWhileBlocked.headers.get('retry-after')).toBe('899');
+      expect(guideWhileBlocked.headers.get('retry-after')).toBe('899');
       expect(await correctWhileBlocked.json()).toEqual(await wrongWhileBlocked.json());
       expect((await fetch(url + '/availability')).status).toBe(200);
       expect(reserve).not.toHaveBeenCalled();
       expect(upstream).not.toHaveBeenCalled();
 
       clock.mockReturnValue(901_000);
+      expect((await verifyInvite(url, invite)).status).toBe(200);
+      expect(reserve).not.toHaveBeenCalled();
       expect((await hostedUpload(url, invite)).status).toBe(200);
       expect(reserve).toHaveBeenCalledTimes(1);
     }, true, { accessCodeVerifier: inviteVerifier(invite), budget: { hasAttempts: () => true, reserve } });
@@ -274,12 +372,30 @@ it('disables hosted recognition when configuration or the attempt allowance is a
   const reserve = vi.fn(() => false);
   await withApi(upstream, async url => {
     expect((await fetch(url + '/availability')).status).toBe(503);
+    const unlock = await verifyInvite(url, invite);
+    expect(unlock.status).toBe(200);
+    expect(validate('verifyFishIdInvite', await unlock.json())).toEqual({
+      enabled: false,
+      accessCodeRequired: true,
+    });
+    expect((await verifyInvite(url, 'wrong-code')).status).toBe(403);
+    expect((await hostedGuide(url, invite)).status).toBe(200);
     expect((await hostedUpload(url, invite)).status).toBe(429);
   }, true, { accessCodeVerifier: inviteVerifier(invite), budget: { hasAttempts: () => false, reserve } });
   await withApi(upstream, async url => {
     expect((await fetch(url + '/availability')).status).toBe(503);
+    expect((await verifyInvite(url, invite)).status).toBe(503);
+    expect((await hostedGuide(url, invite)).status).toBe(503);
     expect((await hostedUpload(url, invite)).status).toBe(503);
   }, true, { accessCodeVerifier: '', budget: { hasAttempts: () => true, reserve } });
+  await withApi(upstream, async url => {
+    expect((await fetch(url + '/availability')).status).toBe(503);
+    const unlock = await verifyInvite(url, invite);
+    expect(unlock.status).toBe(200);
+    expect(validate('verifyFishIdInvite', await unlock.json()).enabled).toBe(false);
+    expect((await hostedGuide(url, invite)).status).toBe(200);
+    expect((await hostedUpload(url, invite)).status).toBe(503);
+  }, false, { accessCodeVerifier: inviteVerifier(invite), budget: { hasAttempts: () => true, reserve } });
   expect(reserve).not.toHaveBeenCalled();
   expect(upstream).not.toHaveBeenCalled();
 });

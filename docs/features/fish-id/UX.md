@@ -2,7 +2,7 @@
 
 The release target is [Preview](https://pnw-angler.129-146-236-197.sslip.io/preview/). The Fish ID Playwright tests enable `VITE_FISH_ID_PREVIEW` and supply deterministic responses for local review.
 
-Choose a photo to preview it, then select **Identify fish** to send it for analysis. Before upload, the screen explains that Fishial receives the original photo and any embedded metadata, which can include location. Results group possible species by detected fish and show model confidence. The manual salmon guide and its existing Map and Catch actions remain available.
+Choose a photo to preview it, then select **Identify fish** to send it for analysis. The button is visible when Fish ID opens and activates when recognition is ready and the photo meets the upload requirements. Before upload, the screen explains that Fishial receives the original photo and any embedded metadata, which can include location. **Possible matches** shows the species and confidence Fishial returns for each detected fish. The WDFW guide opens automatically for the highest-confidence match when the catalog has that species. Open **WDFW species guide** to browse other species by name.
 
 Review the loading, no-match, invalid-photo and unavailable states. Use the file control and Identify fish button with a keyboard. Status changes are announced to assistive technology. Check that the results fit a phone screen and disappear when the photo changes.
 
@@ -16,4 +16,4 @@ For a live smoke test, send the northern pike photo from the [Fishial V2 tutoria
 
 ## Hosted Preview
 
-Hosted recognition is for invited testers. When the service is ready, Fish ID asks for the invite code before sending the photo. Enter the code exactly as the operator shared it. The code stays in the current page session. The operator shares it privately and can rotate it in the GitHub release environment. If the service is down or out of requests, use the manual guide.
+Hosted recognition is for invited testers. Select **Fish ID** and enter the code exactly as the operator shared it. **Continue** checks the code before opening the view. **Cancel** or Escape returns to the current view. If the code is invalid, the dialog stays open so you can try again. The browser remembers the verified invite across visits and checks it again when you open Fish ID. Enter the code again after clearing site data or when the server rejects the saved invite. Stable keeps the manual salmon guide.
