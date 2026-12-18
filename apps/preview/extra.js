@@ -745,6 +745,7 @@ return `<style>
 .extra .guide-shortcuts{position:relative;z-index:1;padding:4px 4px 12px;scrollbar-width:none}
 .extra .guide-shortcuts::-webkit-scrollbar{display:none}
 .extra .guide-shortcuts button{position:relative;padding-inline:8px}
+@media (max-width:360px){.extra .guide-shortcuts button{padding-inline:5px}}
 .extra .guide-shortcuts button[aria-pressed="true"]::after{
   content:"";position:absolute;left:50%;bottom:-17px;width:10px;height:10px;
   transform:translateX(-50%) rotate(45deg);pointer-events:none;
