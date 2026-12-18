@@ -1,7 +1,7 @@
-import { constants, createPublicKey, publicEncrypt } from 'node:crypto';
+import { constants, createHash, createPublicKey, publicEncrypt } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 
-function wrapCredentials(encodedKey, clientId, clientSecret, accessCode) {
+function wrapCredentials(encodedKey, clientId, clientSecret, accessCodeVerifier) {
   if (!encodedKey || encodedKey.length > 2048) throw new Error('Invalid public key size');
   const der = Buffer.from(encodedKey, 'base64');
   if (der.toString('base64') !== encodedKey) throw new Error('Expected canonical base64');
@@ -14,7 +14,7 @@ function wrapCredentials(encodedKey, clientId, clientSecret, accessCode) {
   }
   if (!clientId?.trim() || !clientSecret?.trim()) throw new Error('Missing credentials');
 
-  const payload = Buffer.from(JSON.stringify({ clientId, clientSecret, accessCode }));
+  const payload = Buffer.from(JSON.stringify({ clientId, clientSecret, accessCodeVerifier }));
   try {
     return publicEncrypt({
       key,
@@ -29,16 +29,20 @@ function wrapCredentials(encodedKey, clientId, clientSecret, accessCode) {
 try {
   const [output] = process.argv.slice(2);
   if (!output || process.argv.length !== 3) throw new Error('Expected an output path');
-  const accessCode = process.env.FISHIAL_ACCESS_CODE?.trim();
-  if (!accessCode || !/^[A-Za-z0-9_-]{43}$/.test(accessCode)) {
-    console.error('FISHIAL_ACCESS_CODE must be 43 URL-safe characters (32 bytes encoded as unpadded base64url).');
+  const accessCode = process.env.FISHIAL_ACCESS_CODE;
+  if (!accessCode) {
+    console.error('FISHIAL_ACCESS_CODE must be nonempty.');
     process.exit(1);
   }
+  // The browser sends the first hash. Store only a verifier for that bearer value.
+  const inviteToken = createHash('sha256').update(accessCode, 'utf8').digest();
+  const accessCodeVerifier = createHash('sha256').update(inviteToken).digest('hex');
+  inviteToken.fill(0);
   const ciphertext = wrapCredentials(
     process.env.FISH_ID_WRAP_PUBLIC_KEY,
     process.env.FISHIAL_CLIENT_ID,
     process.env.FISHIAL_CLIENT_SECRET,
-    accessCode,
+    accessCodeVerifier,
   );
   writeFileSync(output, ciphertext, { flag: 'wx', mode: 0o600 });
 } catch {
