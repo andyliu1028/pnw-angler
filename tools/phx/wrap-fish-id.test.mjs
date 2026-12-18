@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { constants, generateKeyPairSync, privateDecrypt } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -11,6 +11,12 @@ const wrapper = fileURLToPath(new URL('./wrap-fish-id.mjs', import.meta.url));
 const fakeId = 'test-client-id';
 const fakeSecret = 'test-client-secret';
 const fakeInvite = '03125';
+const additionalAccounts = {
+  FISHIAL_CLIENT_ID_2: 'test-client-two',
+  FISHIAL_CLIENT_SECRET_2: 'test-secret-two',
+  FISHIAL_CLIENT_ID_3: 'test-client-three',
+  FISHIAL_CLIENT_SECRET_3: 'test-secret-three',
+};
 const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 3072 });
 const encode = key => key.export({ format: 'der', type: 'spki' }).toString('base64');
 
@@ -18,6 +24,8 @@ function withWrapper(t, overrides = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'pnw-fish-id-wrap-test-'));
   t.after(() => rmSync(dir, { force: true, recursive: true }));
   const output = join(dir, 'credentials.oaep');
+  const output2 = join(dir, 'fish-id-account-2.oaep');
+  const output3 = join(dir, 'fish-id-account-3.oaep');
   const run = () => spawnSync(process.execPath, [wrapper, output], {
     encoding: 'utf8',
     env: {
@@ -28,7 +36,7 @@ function withWrapper(t, overrides = {}) {
       ...overrides,
     },
   });
-  return { output, run };
+  return { output, output2, output3, run };
 }
 
 function decrypt(ciphertext) {
@@ -40,7 +48,7 @@ function decrypt(ciphertext) {
 }
 
 test('wraps the Fishial credentials and a verifier for a five-digit code', t => {
-  const { output, run } = withWrapper(t);
+  const { output, output2, output3, run } = withWrapper(t);
   const result = run();
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout + result.stderr, '');
@@ -51,9 +59,48 @@ test('wraps the Fishial credentials and a verifier for a five-digit code', t => 
     clientSecret: fakeSecret,
     accessCodeVerifier: '8bf1def3591d5434fb3a77e6cf6bceede14a65e8921187b3f540b5315879c80a',
   });
+  assert.deepEqual(decrypt(readFileSync(output2)), { slot: 2, disabled: true });
+  assert.deepEqual(decrypt(readFileSync(output3)), { slot: 3, disabled: true });
 
   assert.equal(run().status, 1);
   assert.deepEqual(readFileSync(output), ciphertext);
+});
+
+test('wraps each configured account in its own RSA-3072 envelope', t => {
+  const { output2, output3, run } = withWrapper(t, additionalAccounts);
+  const result = run();
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout + result.stderr, '');
+  const ciphertext2 = readFileSync(output2);
+  const ciphertext3 = readFileSync(output3);
+  assert.equal(ciphertext2.length, 3072 / 8);
+  assert.equal(ciphertext3.length, 3072 / 8);
+  assert.deepEqual(decrypt(ciphertext2), {
+    slot: 2,
+    clientId: additionalAccounts.FISHIAL_CLIENT_ID_2,
+    clientSecret: additionalAccounts.FISHIAL_CLIENT_SECRET_2,
+  });
+  assert.deepEqual(decrypt(ciphertext3), {
+    slot: 3,
+    clientId: additionalAccounts.FISHIAL_CLIENT_ID_3,
+    clientSecret: additionalAccounts.FISHIAL_CLIENT_SECRET_3,
+  });
+});
+
+test('represents an empty pair independently of the other enabled account', t => {
+  const { output2, output3, run } = withWrapper(t, {
+    ...additionalAccounts,
+    FISHIAL_CLIENT_ID_2: '',
+    FISHIAL_CLIENT_SECRET_2: '',
+  });
+  const result = run();
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(decrypt(readFileSync(output2)), { slot: 2, disabled: true });
+  assert.deepEqual(decrypt(readFileSync(output3)), {
+    slot: 3,
+    clientId: additionalAccounts.FISHIAL_CLIENT_ID_3,
+    clientSecret: additionalAccounts.FISHIAL_CLIENT_SECRET_3,
+  });
 });
 
 test('hashes the exact invite text without imposing the envelope size on the invite', async t => {
@@ -81,15 +128,38 @@ test('rejects malformed and undersized keys or missing credentials without creat
     ['undersized key', { FISH_ID_WRAP_PUBLIC_KEY: encode(weakKey) }],
     ['missing secret', { FISHIAL_CLIENT_SECRET: '' }],
     ['missing invite', { FISHIAL_ACCESS_CODE: '' }],
+    ['account two is missing its secret', { ...additionalAccounts, FISHIAL_CLIENT_SECRET_2: '' }],
+    ['account three is missing its ID', { ...additionalAccounts, FISHIAL_CLIENT_ID_3: '' }],
+    ['whitespace pair is invalid', { FISHIAL_CLIENT_ID_2: '  ', FISHIAL_CLIENT_SECRET_2: ' ' }],
+    ['account three duplicates the primary', { ...additionalAccounts, FISHIAL_CLIENT_ID_3: fakeId }],
+    ['account three duplicates account two', {
+      ...additionalAccounts,
+      FISHIAL_CLIENT_ID_3: ` ${additionalAccounts.FISHIAL_CLIENT_ID_2} `,
+    }],
+    ['account three exceeds the RSA capacity', { ...additionalAccounts, FISHIAL_CLIENT_SECRET_3: fakeSecret.repeat(100) }],
   ];
   for (const [label, overrides] of cases) {
     await t.test(label, subtest => {
-      const { output, run } = withWrapper(subtest, overrides);
+      const { output, output2, output3, run } = withWrapper(subtest, overrides);
       const result = run();
       assert.equal(result.status, 1);
       assert.equal(existsSync(output), false);
+      assert.equal(existsSync(output2), false);
+      assert.equal(existsSync(output3), false);
       assert.equal(result.stdout, '');
-      assert.doesNotMatch(result.stderr, new RegExp(fakeId + '|' + fakeSecret + '|' + fakeInvite));
+      assert.doesNotMatch(result.stderr, new RegExp([
+        fakeId, fakeSecret, fakeInvite, ...Object.values(additionalAccounts),
+      ].join('|')));
     });
   }
+});
+
+test('removes only files from this invocation if a later output already exists', t => {
+  const { output, output2, output3, run } = withWrapper(t, additionalAccounts);
+  writeFileSync(output3, 'existing envelope');
+  const result = run();
+  assert.equal(result.status, 1);
+  assert.equal(existsSync(output), false);
+  assert.equal(existsSync(output2), false);
+  assert.equal(readFileSync(output3, 'utf8'), 'existing envelope');
 });
