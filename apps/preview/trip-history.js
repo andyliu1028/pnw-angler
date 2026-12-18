@@ -12,7 +12,7 @@ const dateFormat=new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeZone:'U
 const displayDate=date=>dateFormat.format(new Date(date))
 const photoGrid=(photos,editable=false)=>photos.length?`<div class="trip-photos">${photos.map((src,i)=>`<figure><img alt="Trip photo ${i+1}" src="${src}">${editable?`<button type="button" data-remove-photo="${i}" aria-label="Remove photo ${i+1}">Remove</button>`:''}</figure>`).join('')}</div>`:''
 
-export function startTrip(area,species){
+function startTrip(area,species){
   draft={areaId:areaNames.has(area)?area:'9',speciesId:speciesNames.has(species)?species:'Chinook',date:pacificDate(),kept:0,released:0,notes:'',photos:[]}
   message=''
 }

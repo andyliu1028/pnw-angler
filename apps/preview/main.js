@@ -4,7 +4,6 @@ import './extra.js'
 import { dialog } from './dialog.js'
 import { clearFishIdAccess, fishIdInviteToken, requestFishIdAccess, restoreFishIdAccess } from './fish-id-access.js'
 import { areas, areaNames, fish, defaultSpeciesNames, originalSpeciesCount, channel, usingSnapshot, pacificDate, queryDate, unknownTable, loadMap, loadMarineBoundaries } from './map-data'
-import { seasonSummary, illustrativeRules } from './rule-summary.js'
 import { isBeachSpecies } from '../../packages/regulations/src/snapshot-species'
 
 const $=id=>document.getElementById(id),names=['Map','Fish ID','Catch','License','Settings'],icons=['M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16','M2 7h5l2-3h6l2 3h5v13H2zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0','M5 5h14v16H5zM9 3h6v4H9zM8 12h8m-8 4h6','M2 5h20v14H2zM5 15q3-5 6 0m-1-5a2 2 0 1 1-4 0 2 2 0 1 1 4 0M14 10h5m-5 4h5','M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M12 0v5m0 14v5M0 12h5m14 0h5']
@@ -14,9 +13,8 @@ let speciesIndices=full.slice(0,originalSpeciesCount).map((_,i)=>i)
 const states=['Open','Restricted','Closed','','Release only']
 const fills=['#55cbb2','#edb34a','#bac8db','#d8c8ef','#2563eb']
 const badgeTextColors=['#123d35','#492d04','#26384c','#4c2370','#ffffff']
-const sampleRules=!__STABLE__&&usingSnapshot&&new URLSearchParams(location.search).get('sample')==='1'
 let table=unknownTable(),alerts=null,limits=[],snapshotRules=null,loading=true
-let marineBoundaries=null,boundariesUnavailable=false,boundariesLoading=false
+let marineBoundaries=null,boundariesLoading=false
 document.title='PNW Angler • '+channel
 document.querySelector('#bar b').textContent=channel.toUpperCase()
 const escape=value=>{
@@ -28,7 +26,7 @@ const alertFor=i=>alerts?.some(alert=>alert.areaId===areas[a]&&alert.speciesId==
 const narrowViewport=matchMedia('(max-width:740px)')
 const nav=$('nav'),viewsButton=$('views-toggle'),viewMenu=$('view-menu')
 let page='Map',a=areas.indexOf('9'),s=0,snap=50,wide=!narrowViewport.matches,rulesOpen=true,expandedRule=null
-const badge=v=>states[v] ? '<span class="badge S'+v+'"'+(__STABLE__?'':' style="background:'+fills[v]+';color:'+badgeTextColors[v]+'"')+'>'+states[v].toUpperCase()+'</span>' : ''
+const badge=v=>states[v] ? '<span class="badge S'+v+'" style="background:'+fills[v]+';color:'+badgeTextColors[v]+'">'+states[v].toUpperCase()+'</span>' : ''
 window.navigate=(p,ar,sp,accessOptions)=>{
   const next=names.includes(p)?p:'Map'
   const hostedFishId=next==='Fish ID'&&!__FISH_ID_DEV__
@@ -63,12 +61,6 @@ window.choose=(i,j)=>{
   return revealRule(j,scrollTop)
 }
 window.resizeSheet=n=>{snap=n;refresh()}
-window.fishIt=()=>{
-  if(__STABLE__)return
-  navigate('Catch')
-  window.ang.startTrip()
-}
-
 window.chooseSpecies=i=>{
   const picker=$('species-search')
   if(picker?.contains(document.activeElement))document.activeElement.blur()
@@ -199,8 +191,10 @@ function updateNavigation() {
 }
 window.showAlerts=()=>{
   const rows=alerts?.map(alert=>'<p>Area '+escape(alert.areaId)+' · '+escape(alert.title)+'</p>').join('')
-  const empty=alerts===null ? 'Alerts are unavailable.' : 'No alerts to display.'
-  dialog('Emergency alerts', rows||'<p>'+empty+'</p>')
+  const empty=alerts===null
+    ? '<p><a href="https://wdfw.wa.gov/fishing/regulations/emergency-rules" target="_blank" rel="noopener">Current WDFW emergency rules</a></p>'
+    : '<p>No alerts to display.</p>'
+  dialog('Emergency alerts', rows||empty)
 }
 window.rule=i=>{
   const id='rule-toggle-'+i
@@ -224,23 +218,31 @@ function ruleCard(i){
   const beach=isBeachSpecies(species)
   const razorClams=species==='Razor Clams'
   const unavailable=usingSnapshot&&!loading&&!snapshot
-  const season=seasonSummary(snapshot,unavailable)
-  const ruleStatus=loading?'Loading rules…':table[a][i]===3?'Status unavailable':''
-  const summary=snapshot?.detail||''
-  const summaryLimit=limit
-  const ruleNotice='Rule details are unavailable for this area and species.'
+  const status=table[a][i]
+  const statusBadge=badge(status)
+  const summarySeason=snapshot&&(beach?'Check details':snapshot.season)
+  const summaryStatus=statusBadge||(snapshot&&beach?'Status varies by beach':'')
+  const summaryLimit=!expanded&&(status===0||status===1)?limit:null
+  const limitLabel=status===1?'Limit where permitted':'Limit'
+  // The published beach rules introduce limits with these explicit conditions.
+  const detail=snapshot?.detail??''
+  const [ruleDetail,...beachLimit]=beach?detail.split(/\s+(?=On qualifying beaches, |At an authorized dig, )/):[detail]
+  const detailPrompt=expanded?'Hide rule details ⌃':'Show rule details ⌄'
   return `<div class="rule-card ${i===s?'selected':''}">
     <button class="${i===s?'active':''}" id="rule-toggle-${i}" aria-expanded="${expanded}" aria-controls="rule-detail-${i}" onclick="rule(${i})">
-      <span class="line"><strong>${full[i]}${alertFor(i)?' <small class="S1">ALERT</small>':''}</strong>${badge(table[a][i])}</span>
-      ${__STABLE__?'':`<span class="rule-summary">${sampleRules?'<span class="sample-label">Fictional sample</span>':''}${ruleStatus?`<span class="muted">${ruleStatus}</span>`:''}<span class="rule-season"><span>${escape(season.title)}</span><strong>${escape(season.text)}</strong></span>${season.missingOpening?'<span class="muted">Latest opening dates not supplied</span>':''}${summary?`<span class="rule-extract">${escape(summary)}</span>`:''}${summaryLimit?`<span class="rule-extract"><strong>Limit:</strong> ${escape(summaryLimit)}</span>`:''}</span>`}
-      <span class="muted">${expanded?'Hide rule details ⌃':'Show rule details ⌄'}</span>
+      <span class="line"><strong>${full[i]}${alertFor(i)?' <small class="S1">ALERT</small>':''}</strong></span>
+      ${summaryStatus?`<span class="rule-summary">
+        <span>${summaryStatus}${summarySeason?` – ${escape(summarySeason)}`:''}</span>
+        ${summaryLimit?`<span class="rule-limit"><strong>${limitLabel}</strong> ${escape(summaryLimit)}</span>`:''}
+      </span>`:''}
+      <span class="muted">${detailPrompt}</span>
     </button>
     <div id="rule-detail-${i}" class="rule-detail" ${expanded?'':'hidden'}>
       <p>Marine Area ${areas[a]} · ${places[a]}</p>
-      ${unavailable?`<p>${ruleNotice}</p>`:''}
-      ${snapshot ? `<p><strong>Season</strong> ${escape(snapshot.season)}</p><p>${escape(snapshot.detail)}</p>` : ''}
-      ${limit ? `<p><strong>Limit</strong> ${escape(limit)}</p>` : ''}
-      ${!__STABLE__&&!sampleRules&&snapshot?.sourceUrl&&!beach?`<div class="rule-links">${[snapshot.sourceUrl,...(snapshot.additionalSourceUrls||[])].map((url,index)=>`<a href="${escape(url).replace(/"/g,'&quot;')}" target="_blank" rel="noopener">${index?'Additional source '+index:'Rule source'}</a>`).join('')}</div>`:''}
+      ${snapshot ? `<p><strong>Season</strong> ${escape(snapshot.season)}</p><p>${escape(ruleDetail)}</p>` : ''}
+      ${beachLimit.length?`<p class="rule-limit"><strong>Limit when harvest is allowed</strong> ${escape(beachLimit.join(' '))}</p>`:''}
+      ${limit ? `<p class="rule-limit"><strong>${limitLabel}</strong> ${escape(limit)}</p>` : ''}
+      ${snapshot?.sourceUrl&&!beach?`<div class="rule-links">${[snapshot.sourceUrl,...(snapshot.additionalSourceUrls||[])].map((url,index)=>`<a href="${escape(url).replace(/"/g,'&quot;')}" target="_blank" rel="noopener">${index?'Additional source '+index:'Rule source'}</a>`).join('')}</div>`:''}
       ${beach&&(snapshot||unavailable) ? `<div class="rule-links">
         <a href="${razorClams?'https://wdfw.wa.gov/razorclams':'https://wdfw.wa.gov/places-to-go/shellfish-beaches'}" target="_blank" rel="noopener">${razorClams?'Confirmed razor clam digs':'Find a shellfish beach'}</a>
         <a href="https://fortress.wa.gov/doh/biotoxin/biotoxin.html" target="_blank" rel="noopener">Shellfish Safety Map</a>
@@ -254,14 +256,14 @@ const legend = states.map((name,i)=>name && shownStatuses.has(i) ? `<i style="ba
 return `<div id="map"><div id="viewport" style="bottom:${wide?0:snap}%">
 <div id="geo" aria-label="Washington marine map. Arrow keys pan, plus and minus zoom, Home resets." tabindex="0" role="region"></div>
 <div id="actions"><div id="mapBtns"><button aria-label="Zoom in">+</button><button aria-label="Zoom out">−</button><button aria-label="Show your location" title="Show your location">⌖</button></div></div>
-<div id="mapCredit"><span id="location-status" role="status"></span><span id="failed"></span>Approx. areas · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="https://map.openseamap.org/legend.php?lang=en&amp;page=license" target="_blank" rel="noopener">© OpenSeaMap</a></div></div>
+<div id="mapCredit"><span id="location-status" role="status"></span>Approx. areas · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="https://map.openseamap.org/legend.php?lang=en&amp;page=license" target="_blank" rel="noopener">© OpenSeaMap</a></div></div>
 <div id="tools"><div class="line"><div id="species-search"><input id="q" type="search" aria-label="Search species" aria-controls="results" placeholder="Search species…"><div id="results" class="dropdown-options" role="group" aria-label="Species results"></div></div><button style="background:#f59e0b;padding:10px" aria-label="Emergency alerts" onclick="showAlerts()">${alerts?.length ? "Alerts · "+alerts.length : "Alerts"}</button>
 ${wide?`<button id="rules-toggle" aria-label="Area rules" aria-controls="rules" aria-expanded="${rulesOpen}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16"/></svg>Rules</button>`:''}</div>
 <div class="strip">${fish.slice(0,4).map((x,i)=>`<button class="${i===s?'picked':''}" onclick="chooseSpecies(${i})">${x}</button>`).join('')}</div>
 ${legend ? `<div id="legend">${legend}</div>` : ''}</div></div>
 <section id="rules" aria-label="Area rules" style="height:${wide?100:snap}%" ${wide&&!rulesOpen?'inert':''}>
 <div id="head">${wide?'':`<button class="handle" aria-label="Resize area rules" onclick="resizeSheet(${snap===88?18:snap===18?50:88})"></button>`}<h2>Marine Area ${areas[a]}</h2><small>${places[a]}</small></div>
-<div id="cards">${speciesIndices.map(ruleCard).join('')}</div>${__STABLE__?'':`<footer class="rule-footer"><button type="button" class="fish-it" onclick="fishIt()">Fish it <span>· Log trip</span></button>${usingSnapshot?`<a class="sample-toggle" href="${sampleRules?'./':'?sample=1'}">${sampleRules?'Real rules':'Sample rules'}</a>`:''}</footer>`}</section>`
+<div id="cards">${speciesIndices.map(ruleCard).join('')}</div></section>`
 }
 window.refresh=()=>{
 const oldPicker=$('species-search'),oldResults=$('results'),focused=document.activeElement,oldCards=$('cards')
@@ -273,7 +275,7 @@ const previousTail=oldCards?.style.getPropertyValue('--rule-scroll-tail')??''
 $('app').classList.toggle('wide',wide)
 updateNavigation()
 $('main').innerHTML=page==='Map'?map():'<div id="other">'+window.other(page,areas[a],fish[s],areas)+'</div>'
-window.renderGeo({areas,a,s,states,table,visible:page==='Map',marineBoundaries,boundariesUnavailable})
+window.renderGeo({areas,a,s,states,table,visible:page==='Map',marineBoundaries})
 if(page!=='Map')return
 const cards=$('cards')
 cards.style.setProperty('--rule-scroll-tail',previousTail)
@@ -306,16 +308,11 @@ const syncTimeFormat = new Intl.DateTimeFormat('en-US', {
   hour:'numeric', minute:'2-digit', timeZoneName:'short',
 })
 const snapshotDateFormat = new Intl.DateTimeFormat('en-US', { dateStyle:'medium', timeZone:'UTC' })
-function showDataSource(syncedAt, snapshotDate, { unavailable=false }={}) {
+function showDataSource(syncedAt, snapshotDate) {
   const status = $('data-source')
-  status.hidden = !snapshotDate && !syncedAt && !unavailable
-  if(sampleRules){
-    status.hidden=false
-    status.textContent='SAMPLE RULES · Fictional example, not fishing guidance'
-    return
-  }
-  if (!snapshotDate && !syncedAt) {
-    status.textContent = unavailable ? 'Regulations unavailable' : ''
+  status.hidden = !snapshotDate && !syncedAt
+  if (status.hidden) {
+    status.textContent = ''
     return
   }
   const time = document.createElement('time')
@@ -329,11 +326,10 @@ function showDataSource(syncedAt, snapshotDate, { unavailable=false }={}) {
 async function reloadBoundaries() {
   if(marineBoundaries||boundariesLoading)return
   boundariesLoading=true
-  boundariesUnavailable=false
   try {
     marineBoundaries=await loadMarineBoundaries()
   } catch {
-    boundariesUnavailable=true
+    // A later refresh retries the map without showing unverified boundaries.
   } finally {
     boundariesLoading=false
     if(page==='Map')refresh()
@@ -350,14 +346,6 @@ async function reloadRules() {
   void reloadBoundaries()
   if(page==='Map')refresh()
   try {
-    if(sampleRules){
-      const result=illustrativeRules(areas,fish,unknownTable)
-      table=result.table
-      limits=result.limits
-      snapshotRules=result.snapshotRules
-      showDataSource(null,null)
-      return
-    }
     const result=await loadMap()
     table=result.table
     alerts=result.alerts
@@ -372,7 +360,7 @@ async function reloadRules() {
       expandedRule=null
     }
   } catch {
-    if (usingSnapshot) showDataSource(null, null, {unavailable:true})
+    // The map was cleared before the request and can still link to official rules.
   } finally {
     loading=false
     if(page==='Map')refresh()
@@ -382,7 +370,7 @@ async function reloadRules() {
 reloadRules()
 // Hide old decisions before requesting new evidence, including on resume.
 const checkRefresh=()=>{
-  if(sampleRules||document.hidden||loading)return
+  if(document.hidden||loading)return
   if(Date.now()-lastRequest<300000 && queryDate===pacificDate())return
   lastRequest=Date.now()
   if($('pop').open && page==='Map')$('pop').close()

@@ -59,7 +59,7 @@ test('Preview aligns sea marks with the base map by default', async ({ page }) =
   ));
   await expect(seaMark).toHaveAttribute('style', (await baseTile.getAttribute('style'))!);
   await expect(seaMark).toHaveJSProperty('hidden', true);
-  await expect(page.locator('#failed')).toBeEmpty();
+  await expect(page.locator('#mapCredit')).not.toContainText(/unavailable/i);
   await expect(page.getByRole('link', { name: '© OpenSeaMap' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Marine Area 9' })).toBeVisible();
 });
@@ -95,14 +95,18 @@ test('Preview keeps distinct area fills while WDFW markers follow selection', as
   expect(await fillsByArea()).toEqual(initialFills);
 });
 
-test('Preview shows unavailable when the runtime datasets fail', async ({ page }) => {
+test('Preview omits rule and boundary data when the runtime datasets fail', async ({ page }) => {
   await page.route('**/api/v1/preview-snapshot.json', route => route.fulfill({ status: 503 }));
   await page.route('**/api/v1/marine-boundaries.json', route => route.fulfill({ json: { bounds: [], areas: {} } }));
   await page.goto(url);
-  await expect(page.locator('#data-source')).toHaveText('Regulations unavailable');
-  await expect(page.locator('#failed')).toContainText('Map boundaries unavailable');
+  await expect(page.locator('#data-source')).toBeHidden();
+  await expect(page.locator('#mapCredit')).not.toContainText(/unavailable/i);
   await expect(page.locator('#geo [data-zone]')).toHaveCount(0);
   await expect(page.locator('#cards .badge')).toHaveCount(0);
+  await page.locator('#rule-toggle-0').click();
+  const details = page.locator('#rule-detail-0');
+  await expect(details.getByRole('link', { name: 'Current WDFW regulations' })).toBeVisible();
+  await expect(details).not.toContainText(/unavailable|not supplied|archived|out of date/i);
 });
 
 const seattle = { latitude: 47.6062, longitude: -122.3321 };
@@ -266,8 +270,7 @@ test('Preview uses runtime WDFW rules and switches areas on the map', async ({ p
   await expect(page.locator('#cards').getByRole('link')).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Emergency alerts' }).click();
-  await expect(page.getByRole('dialog')).toContainText('Alerts are unavailable.');
-  await expect(page.getByRole('dialog').getByRole('link')).toHaveCount(0);
+  await expect(page.getByRole('dialog').getByRole('link', { name: 'Current WDFW emergency rules' })).toBeVisible();
   await expect(page.getByRole('dialog').getByRole('button', { name: /Area 10/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Done' }).click();
 
@@ -411,6 +414,7 @@ test('the WDFW snapshot covers all Washington marine areas and shows local rule 
   await expect(page.locator('#head h2')).toHaveText('Marine Area 2-1');
   const bayCrab = page.getByRole('button', { name: /Dungeness Crab.*Show rule details/ });
   await expect(bayCrab.locator('.badge')).toHaveCount(0);
+  await expect(bayCrab.locator('.rule-summary')).toHaveCount(0);
   await bayCrab.click();
   await expect(crab).toContainText('separate emergency fishing closure');
   await page.locator('#geo').press('Home');
@@ -437,9 +441,11 @@ test('Preview shows shellfish limits and beach-specific checks in place', async 
   await expect(oysters).toBeFocused();
   await expect.poll(() => ruleTopGap(page)).toBeLessThanOrEqual(1);
   await expect(oysters.locator('.badge')).toHaveCount(0);
+  await expect(oysters).toContainText('Status varies by beach – Check details');
+  await expect(oysters.locator('.rule-limit')).toHaveCount(0);
   await oysters.click();
   const details = page.locator('.rule-card.selected .rule-detail');
-  await expect(details).toContainText(/18 oysters/i);
+  await expect(details.locator('.rule-limit')).toContainText(/Limit when harvest is allowed.*18 oysters/i);
   await expect(details).toContainText(/health|DOH/i);
   await expect(details.getByRole('link', { name: 'Find a shellfish beach' }))
     .toHaveAttribute('href', 'https://wdfw.wa.gov/places-to-go/shellfish-beaches');
@@ -447,10 +453,18 @@ test('Preview shows shellfish limits and beach-specific checks in place', async 
     .toHaveAttribute('href', 'https://fortress.wa.gov/doh/biotoxin/biotoxin.html');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
+  await search.fill('clams');
+  await page.getByRole('button', { name: 'Clams', exact: true }).click();
+  const clams = page.locator('#cards .active');
+  await expect(clams).toContainText('Status varies by beach – Check details');
+  await clams.click();
+  await expect(details.locator('.rule-limit')).toContainText(/40 clams.*10 pounds/i);
+
   await search.click();
   await page.getByRole('group', { name: 'Species results' }).getByRole('button', { name: 'Tanner Crab', exact: true }).click();
   const tanner = page.locator('#cards .active');
   await expect(tanner).toContainText('OPEN');
+  await expect(tanner.locator('.rule-limit')).toContainText(/6 .*crab/i);
   await expect(tanner).toBeInViewport({ ratio: 0.95 });
   await expect(tanner).toBeFocused();
   await tanner.click();
@@ -468,6 +482,7 @@ test('Preview shows shellfish limits and beach-specific checks in place', async 
   await expect(page.locator('#head h2')).toHaveText('Marine Area 10');
   const razorClams = page.locator('#cards .active');
   await expect(razorClams).toContainText('Razor Clams');
+  await expect(razorClams).toContainText('Status varies by beach – Check details');
   await expect(razorClams).toBeInViewport({ ratio: 0.95 });
   await expect(razorClams).toHaveAttribute('aria-expanded', 'false');
 });

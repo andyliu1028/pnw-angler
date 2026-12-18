@@ -45,4 +45,4 @@ The top bar shows **WDFW regulation updated** followed by the date of the displa
 
 Keep the selected code visible over busy tiles. Treat a missing tile as a map problem, never as an area without rules. The target design should offer a text lookup and a warning when tiles fail. Test failed tiles and pinch gestures on devices before accepting native support.
 
-Preview includes a collapsed rule summary and a **Fish it** action that opens the [local fishing history](../trip-history/UX.md) for the selected area and species. The status badge now uses the same swatch color as the map legend. A sample view is explicitly requested by the user, not an API failure fallback.
+Preview includes a collapsed rule summary. The status badge uses the same swatch color as the map legend.

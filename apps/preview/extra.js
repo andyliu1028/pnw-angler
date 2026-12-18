@@ -1,7 +1,7 @@
 import { FishIdentificationError, fetchFishIdGuide, fetchFishIdGuideImage, fishIdentificationAvailability, identifyFish } from '../../packages/api-client/index'
 import { fishIdInviteToken, forgetFishIdAccess } from './fish-id-access.js'
 import { dialog } from './dialog.js'
-import { tripHistory, startTrip, leaveTrips } from './trip-history.js'
+import { tripHistory, leaveTrips } from './trip-history.js'
 import {
   addCatch, catchClipTypes, catchLifeStages, catchSpecies, centimetersPerInch, clearCatches, deleteCatch,
   isCatchKey, isCatchLength, isCatchSalmon, minimumCatchInches, readCatchLengthUnit, readCatches, writeCatchLengthUnit,
@@ -258,12 +258,6 @@ async function identifyPhoto(){
 }
 
 window.ang={
- startTrip(){
-   if(__STABLE__)return
-   startTrip(area,species)
-   refresh()
-   document.querySelector('#trip-form input')?.focus()
- },
  identifyPhoto,
  showGuideSpecies(groupIndex){
    if(!catalog?.length)return

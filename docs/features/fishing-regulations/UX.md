@@ -10,8 +10,10 @@ Open a map area and select a species, or open Detail from Search. Check the date
 
 ## Safety states
 
-For a date-specific live rules query, a missing or unverified date window must show unknown. Keep health advisories separate from fishing permissions. A published snapshot is informational, not independent verification of current emergency rules; its freshness is shown once in the top bar. Failed or invalid snapshots still show regulations unavailable. Refer to the current official source before fishing.
+For a date-specific live rules query, show a status only when the date window is verified. Keep health advisories separate from fishing permissions. The top bar shows the publication date of a valid snapshot. Both channels omit the timestamp and rule fields when the snapshot fails validation or cannot be loaded. Refer to the current official source before fishing.
 
-## Preview summary
+## Rule summary
 
-The collapsed species card shows the latest reported status, supplied season wording, and a short extract of rule details or the reported limit. When the latest open interval is not explicitly supplied, display its unavailability rather than guess. Expanded details remain available with full exceptions; the single **WDFW regulation updated** timestamp identifies the publication. A later calendar date does not blank the snapshot status, season or limits, and no per-card archive warning is shown. This does not establish today's status independently of the dated source. The optional sample-rules link intentionally switches to a fictional scenario and cannot be mistaken for the live view.
+Open, Closed, and Restricted cards pair the status with its reported season. Restricted cards keep any qualifiers that identify a closure or explain where the dates apply. Open **Show rule details** for supplied conditions, limits, opening dates, and sources. The **WDFW regulation updated** timestamp identifies the dated publication behind the cards. The snapshot retains its reported status, season, and limits after midnight.
+
+Beach-dependent cards show **Status varies by beach – Check details**. **Show rule details** links to the beach season or confirmed razor clam digs and shows harvest limits with their conditions. Cards with an unresolved area-wide status show any reported season and source in the expanded details. Open and Restricted cards highlight any reported limit.
