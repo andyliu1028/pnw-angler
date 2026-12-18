@@ -33,6 +33,7 @@ export default defineConfig(({ command, isPreview }) => {
   if (!['preview', 'stable'].includes(channel)) throw Error('Invalid RELEASE_CHANNEL')
   const stable = channel === 'stable'
   const fishIdDev = !stable && command === 'serve' && !isPreview && process.env.VITE_FISH_ID_PREVIEW === 'true'
+  const hostedFishId = !stable && isPreview && process.env.PNW_PREVIEW_HOSTED_FISH_ID === 'true'
   const origin = process.env.VITE_API_BASE_URL?.trim() ?? ''
   if (origin) {
     const url = new URL(origin)
@@ -49,6 +50,17 @@ export default defineConfig(({ command, isPreview }) => {
       __STABLE__: JSON.stringify(stable),
       __FISH_ID_DEV__: JSON.stringify(fishIdDev),
     },
+    preview: hostedFishId ? {
+      proxy: {
+        '^/api/v1/fish-identification(?:/availability)?(?:\\?|$)': {
+          target: 'https://pnw-angler.129-146-236-197.sslip.io',
+          changeOrigin: true,
+          configure(proxy) {
+            proxy.on('proxyReq', request => request.removeHeader('cookie'))
+          },
+        },
+      },
+    } : undefined,
     server: fishIdDev ? {
       proxy: {
         '^/api/v1/fish-identification(?:\\?|$)': {
