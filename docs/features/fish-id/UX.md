@@ -2,7 +2,7 @@
 
 The release target is [Preview](https://pnw-angler.129-146-236-197.sslip.io/preview/). The Fish ID Playwright tests enable `VITE_FISH_ID_PREVIEW` and supply deterministic responses for local review.
 
-Choose a photo to preview it, then select **Identify fish** to send it for analysis. The button is visible when Fish ID opens and activates when recognition is ready and the photo meets the upload requirements. Before upload, the screen explains that Fishial receives the original photo and any embedded metadata, which can include location. **Possible matches** shows the species and confidence Fishial returns for each detected fish. The WDFW guide opens automatically for the highest-confidence match when the catalog has that species. Open **WDFW species guide** to browse other species by name.
+Choose a photo to preview it, then select **Identify fish** to send it for analysis. The button is visible when Fish ID opens and activates when recognition is ready and the photo meets the upload requirements. Before upload, the screen explains that Fishial receives the original photo and any embedded metadata, which can include location. **Possible matches** shows the species and confidence Fishial returns for each detected fish. The WDFW guide opens automatically for the highest-confidence match when the catalog has that species. Open **WDFW species guide** and choose **More Species…** to browse the catalog in the same picker used on the map.
 
 Review the loading, no-match, invalid-photo and unavailable states. Use the file control and Identify fish button with a keyboard. Status changes are announced to assistive technology. Check that the results fit a phone screen and disappear when the photo changes.
 
