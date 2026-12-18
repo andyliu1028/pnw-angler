@@ -86,6 +86,13 @@ async function openDesktopView(page: Page, name: string) {
 }
 
 test('Fish ID previews locally, sends only on request and uses one guide for matches and manual browsing', async ({ page }) => {
+  await page.addInitScript(() => {
+    const originalFetch = window.fetch;
+    window.fetch = (input, init) => {
+      if (init?.body instanceof File) throw new TypeError('Picker file upload failed');
+      return originalFetch(input, init);
+    };
+  });
   let uploads = 0;
   await mockUploads(page, async route => {
     uploads++;

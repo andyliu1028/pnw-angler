@@ -162,10 +162,14 @@ export async function identifyFish(photo: Blob, signal: AbortSignal, invite?: st
   const headers = new Headers({ 'Content-Type': photo.type });
   const token = typeof invite === 'string' ? (invite && await fishIdInviteToken(invite)) : invite?.inviteToken;
   if (token) headers.set('Authorization', 'Bearer ' + token);
+  // Avoid handing WebKit a picker-backed File after the input has been replaced.
+  // Read the original bytes once, only after the user requests identification.
+  const body = typeof File !== 'undefined' && photo instanceof File ? await photo.arrayBuffer() : photo;
+  signal.throwIfAborted();
   const response = await fetch(fishIdentificationPath, {
     method: 'POST',
     headers,
-    body: photo,
+    body,
     credentials: 'omit',
     redirect: 'error',
     signal,
