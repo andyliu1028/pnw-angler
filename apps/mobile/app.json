@@ -8,7 +8,13 @@
     "userInterfaceStyle": "automatic",
     "assetBundlePatterns": ["**/*"],
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "icon": "./assets/pnw-angler-ios-icon.png",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Take a photo when you choose Camera in Fish ID.",
+        "NSPhotoLibraryUsageDescription": "Choose photos for your fishing journal or to submit for Fish ID.",
+        "NSLocationWhenInUseUsageDescription": "Show your current location on the marine-area map."
+      }
     },
     "android": {
       "adaptiveIcon": {

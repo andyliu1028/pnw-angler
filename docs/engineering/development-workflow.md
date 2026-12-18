@@ -61,7 +61,7 @@ Preview shows the bundled WDFW snapshot and its date by default. For the local r
 
 ### Promotion policy
 
-[Phoenix](../runbooks/ci-cd.md) publishes main to [Preview](https://pnw-angler.129-146-236-197.sslip.io/preview/). Keep [Stable](https://pnw-angler.129-146-236-197.sslip.io/) pinned. Expo is a separate local client. Search all tracked references on every route change and update docs, harness and tests in the same PR.
+[Phoenix](../runbooks/ci-cd.md) publishes main to [Preview](https://pnw-angler.129-146-236-197.sslip.io/preview/). Keep [Stable](https://pnw-angler.129-146-236-197.sslip.io/) pinned. The Expo iPhone app loads the Stable website. The other Expo targets use their existing client. Search all tracked references on every route change and update docs, harness and tests in the same PR.
 
 Require the API contracts check, independent review and explicit approval before promotion. Reject invalid schemas, stale generated output, incompatible v1 changes, mock or HTTP mismatches, failing integration tests and production sample configuration. Configure branch protection separately. Use feature branches and PRs today. Route hotfixes through Preview too.
 
