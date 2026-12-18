@@ -838,3 +838,22 @@ test('hosted Preview disables photo controls until ready and locks them after a 
   await expect(photoInput).toBeDisabled();
   await expect(identify).toBeDisabled();
 });
+
+
+test('Fish ID renders successful recognition without randomUUID or writable history storage', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(Crypto.prototype, 'randomUUID', { value: undefined, configurable: true });
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(key, value) {
+      if (key.startsWith('pnw-angler.fish-id-history.v1:')) throw new Error('Storage unavailable');
+      return setItem.call(this, key, value);
+    };
+  });
+  await mockUploads(page, route => route.fulfill({ json: candidates }));
+  await openFishId(page);
+  await page.getByLabel('Choose photo').setInputFiles(png);
+  await page.getByRole('button', { name: 'Identify fish', exact: true }).click();
+  await expect(page.locator('#fish-id-results')).toContainText('Black rockfish');
+  await expect(page.locator('#fish-id-status')).toContainText('2 fish detected');
+  await expect(page.locator('#fish-id-status')).not.toContainText('unavailable');
+});

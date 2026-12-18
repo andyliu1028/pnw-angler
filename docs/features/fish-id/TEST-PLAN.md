@@ -12,3 +12,7 @@
 | FISHID-005 | Return a rockfish as the highest-confidence match and serve a catalog from the API | The WDFW species guide expands to the matching profile. The same panel displays profiles chosen manually. Selecting another result by mouse or keyboard updates the profile and keeps each fish’s top-match highlight in place. The active match remains highlighted and exposes its pressed state to assistive technology. Rainbow trout shows its WDFW reference illustration and profile link. Manual browsing shows Salmon, Rockfish, Trout, and Other in order. Each category shows its API entries in a single row that scrolls horizontally on narrow screens. Selecting a species opens its profile inline. An unknown match receives a WDFW index link. Salmon profiles show the WDFW full-body, jaw, and tail photos and their notes. |
 
 Run `corepack pnpm preview:build` and `corepack pnpm preview:e2e tests/e2e/fish-id.spec.ts`. For the service, run the API checks and cover missing credentials, upload limits, provider errors and successful normalization with a stubbed Fishial API.
+
+## Recognition and history isolation regression
+
+Verify successful recognition still renders candidate matches when browser randomUUID is unavailable and history storage rejects writes. Optional guide rendering and history persistence must not turn successful recognition into a provider-unavailable message. Run the Fish ID browser suite and verify hosted Preview with a real photo before promotion.

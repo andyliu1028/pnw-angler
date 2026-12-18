@@ -345,16 +345,31 @@ async function identifyPhoto(){
     if(recognition!==controller)return
     matches=fish.map(({matches:candidates})=>[...candidates].sort((a,b)=>b.confidence-a.confidence).slice(0,3))
     selectedMatch=topMatch(matches)
-    if(selectedMatch)openMatchProfile()
     photoMessage=matchMessage(matches)
-    const entry={id:crypto.randomUUID(),photo,matches,selectedMatch,date:new Date()}
+    // History IDs must not depend on randomUUID support in the browser.
+    const bytes=crypto.getRandomValues(new Uint8Array(16))
+    bytes[6]=(bytes[6]&15)|64
+    bytes[8]=(bytes[8]&63)|128
+    const hex=Array.from(bytes,byte=>byte.toString(16).padStart(2,'0')).join('')
+    const id=[hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-')
+    const entry={id,photo,matches,selectedMatch,date:new Date()}
     recentIdentifications=[entry,...recentIdentifications].slice(0,fishIdHistoryLimit)
     activeIdentification=lastViewedIdentification=entry
     identificationExpanded=true
     historyInvite=inviteToken
     photo=null
-    void persistIdentification(entry,inviteToken)
+    void persistIdentification(entry,inviteToken).catch(()=>{
+      entry.saved=false
+      if(entry===activeIdentification){
+        photoMessage=identificationMessage(entry)
+        updateRecognition()
+      }
+    })
     document.getElementById('fish-id-controls').innerHTML=photoControls()
+    // Guide rendering is optional and must not invalidate recognition.
+    if(selectedMatch){
+      try{openMatchProfile()}catch{ /* Keep the recognized matches visible. */ }
+    }
   }catch(error){
     if(recognition!==controller)return
     const status=error instanceof FishIdentificationError?error.status:0
