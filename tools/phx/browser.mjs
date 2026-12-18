@@ -1,3 +1,4 @@
+import { smoke } from './smoke.mjs';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -6,6 +7,10 @@ import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 const url = 'http://127.0.0.1:18443/';
+// The unprivileged runner serves the complete candidate archive here.
+await smoke(process.env.SOURCE_SHA, path => fetch(new URL(path, url), {
+  redirect: 'manual', signal: AbortSignal.timeout(10000),
+}));
 const release = await fetch(url + 'release.txt', { redirect: 'error', signal: AbortSignal.timeout(10000) });
 if (!release.ok || !/^[a-f0-9]{40}$/.test(process.env.SOURCE_SHA) ||
     (await release.text()).trim() !== process.env.SOURCE_SHA) throw Error('Wrong VM release');

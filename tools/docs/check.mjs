@@ -3,6 +3,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { posix as path } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { site } from '../phx/smoke.mjs';
+
 const featureRoot = 'docs/features/';
 const requirement = /^- \*\*([A-Z][A-Z0-9]*-\d{3})\*\* +\S/gm;
 const caseRow = /^\|\s*([A-Z][A-Z0-9]*-\d{3})\s*\|[ \t]*[^\s|]/gm;
@@ -13,18 +15,32 @@ export function validate(files) {
   const features = new Set();
   const owners = new Map();
   const indexed = new Set();
+  const roots = new Set();
+  const previews = new Set();
   const paths = [...files.keys()];
   for (const [file, text] of files) {
     if (file.startsWith(featureRoot)) features.add(file.split('/')[2]);
     if (!file.endsWith('.md')) continue;
+    if (!file.startsWith('docs/exec-plans/completed/') &&
+        /\/mock(?=\/|[?#\s)`"']|$)|\.chatgpt\.site\b/i.test(text)) {
+      errors.push(file + ' retired deployment reference');
+    }
     const prose = text.replace(/^```[^]*?^```/gm, '').replace(/`[^`\n]*`/g, '');
     for (const [, link] of prose.matchAll(/\[[^\]\n]*\]\(([^)\s]+)\)/g)) {
+      if (link === site && prose.includes('[Stable](' + site + ')')) roots.add(file);
+      if (link === site + 'preview/') previews.add(file);
       if (/^(?:https?:|mailto:|#)/i.test(link)) continue;
       const target = path.join(path.dirname(file), link.split(/[?#]/)[0]).replace(/\/$/, '');
       if (file === 'docs/README.md') indexed.add(target);
       if (!files.has(target) && !paths.some(p => p.startsWith(target + '/'))) {
         errors.push(file + ' missing target ' + link);
       }
+    }
+  }
+  for (const file of ['README.md', 'docs/README.md', 'AGENTS.md', 'docs/runbooks/ci-cd.md',
+    'docs/engineering/development-workflow.md', 'tools/phx/README.md']) {
+    if (!previews.has(file) || !roots.has(file)) {
+      errors.push(file + ' needs canonical Stable and Preview links');
     }
   }
   if (!features.size) errors.push('No feature folders found');
@@ -35,8 +51,8 @@ export function validate(files) {
     const required = ['PRD.md', 'DESIGN.md', 'TEST-PLAN.md'];
     if (!/^Surface: internal\r?$/m.test(prd)) {
       required.push('UX.md');
-      if (!/\]\(https:\/\/[^)\s]+\)/.test(files.get(dir + 'UX.md') ?? '')) {
-        errors.push(dir + 'UX needs an HTTPS prototype link');
+      if (!previews.has(dir + 'UX.md')) {
+        errors.push(dir + 'UX needs canonical OCI Preview link');
       }
     }
     for (const name of required) {

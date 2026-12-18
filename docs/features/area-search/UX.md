@@ -2,7 +2,7 @@
 
 [Requirements](PRD.md) · [UX](UX.md) · [Design](DESIGN.md) · [Tests](TEST-PLAN.md) · [Index](../../README.md)
 
-[Open the phone prototype](https://pnw-angler.129-146-236-197.sslip.io/mock/) · [Design system](../../design-system/README.md)
+[Preview](https://pnw-angler.129-146-236-197.sslip.io/preview/) · [Design system](../../design-system/README.md)
 
 ## Walkthrough
 

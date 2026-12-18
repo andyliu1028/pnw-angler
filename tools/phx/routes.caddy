@@ -1,0 +1,5 @@
+# Import inside the existing HTTPS site, replacing the Expo handler.
+@retired path /mock /mock/*
+respond @retired 410
+redir /preview /preview/ 308
+rewrite /preview/ /preview/index.html

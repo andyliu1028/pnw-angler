@@ -8,7 +8,7 @@ An angler near Puget Sound wants to identify a likely marine area and check the 
 
 ## Scope and limits
 
-The mobile prototype shows approximate areas 9, 10 and 11. Official boundary ingestion, GPS enforcement and a complete emergency feed remain out of scope. The [reference map](https://pnw-angler.129-146-236-197.sslip.io/) has different controls.
+The Expo client shows approximate areas 9, 10 and 11. Official boundary ingestion, GPS enforcement and a complete emergency feed remain out of scope. The [Stable](https://pnw-angler.129-146-236-197.sslip.io/) has different controls.
 
 ## Acceptance criteria
 

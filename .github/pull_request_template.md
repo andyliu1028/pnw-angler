@@ -21,4 +21,6 @@ Link applicable records above. Explain omissions for smaller changes.
 
 ## Release
 
-Name the target, verification steps, release note and rollback. Identify the private Preview or Stable channel separately from the Phoenix web or Expo deployment.
+Name the target, verification steps, release note and rollback. Identify OCI Preview or Stable.
+- [ ] Searched tracked references and updated affected links, UX, templates, automation and runbooks together.
+- [ ] Recorded route checks, Preview revision, Stable integrity and any pending infrastructure work.

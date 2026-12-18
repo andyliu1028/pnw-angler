@@ -1,8 +1,12 @@
-# CI/CD for the Phoenix demo
+# CI/CD for the OCI Phoenix
 
 ## Before review
 
-The public site serves the Vite project in `apps/web-demo`. The [Expo prototype](https://pnw-angler.129-146-236-197.sslip.io/mock/) is a separate static export of `apps/mobile`. The restricted pnwmock account publishes it under /srv/pnw-mock/current. Merging to main updates the root app only. A green web release says nothing about mobile. Never upload an Expo build in place of the Vite artifact without updating the publisher and browser tests together.
+[Stable](https://pnw-angler.129-146-236-197.sslip.io/) serves the approved root. [Preview](https://pnw-angler.129-146-236-197.sslip.io/preview/) tracks main. Both ship in one atomic archive. Expo runs separately for local development. The first migration requires the edge change below. Until verified, use local Preview.
+
+## Edge cutover
+
+After confirming /preview/index.html and /preview/release.txt on the VM, replace the old Expo handler in pnw-edge with [these directives](../../tools/phx/routes.caddy) inside the existing site block before the catch-all proxy. Remove the separate Expo upstream. Validate the full Caddy configuration, reload and run the public smoke check. Keep the previous configuration for recovery. New VM bootstraps handle the directory directly. The locked publisher cannot change an existing edge. Never rerun bootstrap on a live host.
 
 Start with `git status -sb` and `git fetch origin`. Compare against current main. Preserve unrelated edits. Use the repository review and merge process. Record each gate and any skipped checks in the feature plan.
 
@@ -22,7 +26,7 @@ Check changed screens at phone width. Exercise map selection, zoom, assets and t
 ## Release path
 
 1. On the deployed main revision, `.github/workflows/release-phx.yml` dispatches when `PHX_RELEASE_ENABLED=true`. The locked `phx-publisher` branch verifies the requested SHA equals current main. A successful dispatch alone does not mean the app is live.
-2. The publisher builds the exact source in an unprivileged job. It uses standalone npm in `apps/web-demo` with `npm ci --ignore-scripts --workspaces=false --no-audit --no-fund`, lint, typecheck, tests, build and a browser check. The web demo imports shared source directly from packages/shared/src so this job can build without installing the full workspace. Before merging shared workspace dependencies, verify this clean install still works or migrate the locked build to frozen pnpm first.
+2. The locked publisher runs standalone npm ci and npm run build in apps/web-demo without deployment secrets. With SOURCE_SHA set, the build verifies the approved Stable file hashes, installs frozen root dependencies and adds Preview under dist/preview. The root release.txt identifies the combined package. Stable changes require explicit approval of a new manifest in tools/phx/stable.json, review of the locked browser assertions and a tested rollback. Never refresh hashes to silence a failure.
 3. Only the restricted publish job uses `oci-pnw-angler`. Preserve its exact branch restriction and admin-enforced lock. Keep OCI signing and SSH keys in environment secrets. Never run application scripts with deployment credentials. Do not activate the old OIDC trust, restore administrator keys or loosen the environment for retries.
 4. The publisher opens temporary Bastion access, checks the pinned host key, rejects anonymous SSH and verifies the release through VM loopback. The public HTTPS edge is separate. No personal login or per-release approval is needed.
 
@@ -32,11 +36,13 @@ Inspect both runs and compare the public release with the intended full SHA. For
 gh run list --workflow release-phx.yml --limit 6
 $expected = gh api repos/andyliu1028/pnw-angler/commits/main --jq .sha
 $site = 'https://pnw-angler.129-146-236-197.sslip.io'
+node tools/phx/smoke.mjs $expected
+if ($LASTEXITCODE) { throw "Public route verification failed" }
 $served = (Invoke-RestMethod "$site/release.txt").Trim()
 if ($served -ne $expected) { throw "Expected $expected but saw $served" }
 ```
 
-Open the site without cookies. Confirm certificate trust, JS, CSS, visible boundaries, map tiles, zoom and area selection. The demo is intentionally public. Keep personal data, credentials and private fixtures out of all assets. SSH must remain restricted to Bastion.
+Open the site without cookies. Confirm certificate trust, JS, CSS, visible boundaries, map tiles, zoom and area selection. The site is intentionally public. Keep personal data, credentials and private fixtures out of all assets. SSH must remain restricted to Bastion.
 
 ## Operations and recovery
 
