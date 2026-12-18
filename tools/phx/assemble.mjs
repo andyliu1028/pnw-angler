@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cpSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { constants, copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { digest, stable } from './smoke.mjs';
@@ -24,6 +24,10 @@ for (const [path, hash] of Object.entries(stable)) {
   assert.equal(digest(readFileSync(join(approved, path))), hash, 'Unapproved Stable file: ' + path);
 }
 
-cpSync(approved, site, { recursive: true, force: false, errorOnExist: true });
+for (const path of Object.keys(stable)) {
+  const destination = join(site, path);
+  mkdirSync(dirname(destination), { recursive: true });
+  copyFileSync(join(approved, path), destination, constants.COPYFILE_EXCL);
+}
 writeFileSync(join(site, 'release.txt'), sha + '\n', { flag: 'wx' });
 writeFileSync(join(site, 'preview/release.txt'), sha + '\n', { flag: 'wx' });
