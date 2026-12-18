@@ -12,7 +12,7 @@ Open the requirements to review scope, UX to try a flow, design to inspect imple
 | Area search | Search across three marine areas | [PRD](features/area-search/PRD.md) | [Walkthrough](features/area-search/UX.md) | [Design](features/area-search/DESIGN.md) | [Coverage](features/area-search/TEST-PLAN.md) |
 | Fishing regulations | Local fixtures and incomplete coverage | [PRD](features/fishing-regulations/PRD.md) | [Walkthrough](features/fishing-regulations/UX.md) | [Design](features/fishing-regulations/DESIGN.md) | [Coverage](features/fishing-regulations/TEST-PLAN.md) |
 | API contracts | Stable snapshot API and Preview provider options | [PRD](features/api-contracts/PRD.md) | [Walkthrough](features/api-contracts/UX.md) | [Design](features/api-contracts/DESIGN.md) | [Coverage](features/api-contracts/TEST-PLAN.md) |
-| Fish ID | Manual guide and invite-only Preview candidate | [PRD](features/fish-id/PRD.md) | [Walkthrough](features/fish-id/UX.md) | [Design](features/fish-id/DESIGN.md) | [Coverage](features/fish-id/TEST-PLAN.md) |
+| Fish ID | WDFW guide and invite-only photo recognition | [PRD](features/fish-id/PRD.md) | [Walkthrough](features/fish-id/UX.md) | [Design](features/fish-id/DESIGN.md) | [Coverage](features/fish-id/TEST-PLAN.md) |
 
 Alerts, Catch, License and Settings have partial screens only. Live emergency ingestion, official boundaries, persistent sync and the production backend remain open. Give each its own folder when design begins.
 

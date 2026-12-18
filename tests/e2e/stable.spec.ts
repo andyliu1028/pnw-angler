@@ -117,16 +117,28 @@ test('Stable rejects a snapshot that claims a marine-area-wide oyster opening', 
   await expect(page.locator('#cards .badge')).toHaveCount(0);
 });
 
-test('Stable shows the rules date for older data and hides statuses and limits', async ({ page }) => {
-  await page.clock.setFixedTime(new Date('2026-12-18T09:00:00Z'));
-  await page.route(api, route => route.fulfill({ json: createSnapshot() }));
-  await page.goto(url);
-  await expect(page.locator('#data-source')).toHaveText('WDFW regulation updated Dec 17, 2026');
-  await expect(page.locator('#cards .badge')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Marine Area 13', exact: true }).click();
-  await page.locator('#cards .active').click();
-  await expect(page.locator('#rule-detail-0')).toContainText('22-inch minimum');
-  await expect(page.locator('#rule-detail-0')).not.toContainText('2 salmon total per day');
-  await page.getByRole('button', { name: /Oysters.*Show rule details/ }).click();
-  await expect(page.locator('.rule-card.selected .rule-detail')).not.toContainText('18 oysters');
-});
+for (const [channel, channelUrl, snapshotPath] of [
+  ['Stable', url, api],
+  ['Preview', process.env.PREVIEW_URL || 'http://127.0.0.1:4174/preview/', '**/api/v1/preview-snapshot.json'],
+]) {
+  test(`${channel} shows archived rule references without current statuses or limits`, async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-18T09:00:00Z'));
+    await page.route(snapshotPath, route => route.fulfill({ json: createSnapshot() }));
+    await page.goto(channelUrl);
+    await expect(page.locator('#data-source')).toHaveText('WDFW regulation updated Dec 17, 2026');
+    await expect(page.locator('#cards .badge')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Marine Area 13', exact: true }).click();
+    await page.locator('#cards .active').click();
+    const salmonDetails = page.locator('#rule-detail-0');
+    await expect(salmonDetails).toContainText('This snapshot is archived.');
+    await expect(salmonDetails).toContainText('22-inch minimum');
+    await expect(salmonDetails).not.toContainText('2 salmon total per day');
+    await expect(salmonDetails.getByRole('link', { name: 'Current WDFW regulations' })).toBeVisible();
+    await page.getByRole('button', { name: /Oysters.*Show rule details/ }).click();
+    const oysterDetails = page.locator('.rule-card.selected .rule-detail');
+    await expect(oysterDetails).toContainText('This snapshot is archived.');
+    await expect(oysterDetails).not.toContainText('18 oysters');
+    await expect(oysterDetails.getByRole('link', { name: 'Find a shellfish beach' })).toBeVisible();
+    await expect(oysterDetails.getByRole('link', { name: 'Shellfish Safety Map' })).toBeVisible();
+  });
+}

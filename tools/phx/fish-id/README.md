@@ -1,6 +1,6 @@
 # Hosted Fish ID for invited Preview testers
 
-[Preview](https://pnw-angler.129-146-236-197.sslip.io/preview/) discovers the Fish ID service at runtime. [Stable](https://pnw-angler.129-146-236-197.sslip.io/) keeps the manual guide. Recognition requires a valid invite and an available allowance.
+[Stable](https://pnw-angler.129-146-236-197.sslip.io/) and [Preview](https://pnw-angler.129-146-236-197.sslip.io/preview/) discover the same Fish ID service at runtime. Recognition requires a valid invite and an available allowance.
 
 ## Prepare the VM
 

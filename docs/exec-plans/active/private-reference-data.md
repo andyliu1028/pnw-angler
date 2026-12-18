@@ -11,7 +11,7 @@ The private PNW Angler data repository is the source for maintained guide and ma
 
 ## Acceptance and recovery
 
-- Compare the migrated rules and geography with the approved inputs. Verify source dates and unknown or unavailable behavior. Stable continues to suppress decisions from archived snapshots. Preview continues to display its snapshot date.
+- Compare the migrated rules and geography with the approved inputs. Verify source dates and unknown or unavailable behavior. Both channels display the snapshot date and suppress current statuses and limits for archived snapshots.
 - Validate file types, data shape, image references and hashes. A failed sync must leave the previous release available.
 - Verify the server routes and browser contracts for private guide images, visibility, and guide rendering after a profile switch.
 - Publish the private dataset and install the reviewed VM runtime before publishing the client. Verify both channels and the live data version after release.
