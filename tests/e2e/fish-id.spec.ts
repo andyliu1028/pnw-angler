@@ -172,10 +172,12 @@ test('Fish ID scrolls the species row and selects an offscreen species', async (
   await page.getByText('WDFW species guide', { exact: true }).click();
   const categories = page.getByRole('group', { name: 'Species categories' });
   await expect.poll(() => categories.evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0);
+  await expect(categories).toHaveCSS('scrollbar-width', 'none');
   const category = categories.getByRole('button', { name: 'Salmon', exact: true });
   await category.click();
   await expect(category).toHaveAttribute('aria-pressed', 'true');
   const row = page.getByRole('group', { name: 'Salmon species' });
+  await expect(row).toHaveCSS('scrollbar-width', 'auto');
   const species = wdfwCatalog.filter(entry => /\bsalmon\b/i.test(entry.commonName));
   await expect(row.getByRole('button')).toHaveText(species.map(entry => entry.commonName));
   const lastSpecies = row.getByRole('button').last();

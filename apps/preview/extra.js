@@ -742,7 +742,8 @@ return `<style>
 .extra .identify{min-height:44px;width:100%;margin:8px 0 0}.extra .identify:disabled{cursor:default;opacity:.65}.extra .photo-preview{display:grid;place-items:center;background:white;border:1px solid #dee6ed;border-radius:12px;margin-top:12px;padding:8px}.extra .photo-preview img{display:block;height:auto;object-fit:contain}.extra #fish-id-status:not(:empty){margin:10px 0}.extra .guide-phase{font-weight:700}.extra .guide-photos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.extra .guide-photos .guide-image{margin:0}.extra .guide-photos .guide-image:first-child{grid-column:1/-1}.extra .guide-image{margin:12px 0}.extra .guide-photos figcaption p{margin:2px 0 0}.extra .guide-notice{font-size:11px;color:#475569;margin-top:8px}.extra .guide-notice summary{cursor:pointer}.extra .guide-image img{display:block;width:100%;height:auto;max-height:240px;object-fit:contain;object-position:center;border-radius:10px;background:#f6f9fc}.extra .guide-image figcaption{font-size:11px;margin-top:5px;overflow-wrap:anywhere}.extra .guide-photos figcaption{font-size:inherit}
 .extra #fish-id-guide-options{--guide-panel-border:#80b7b0;--guide-panel-background:#d5eae7}
 .extra .guide-shortcuts,.extra .guide-species{display:flex;gap:6px;overflow-x:auto}
-.extra .guide-shortcuts{position:relative;z-index:1;padding:4px 4px 12px}
+.extra .guide-shortcuts{position:relative;z-index:1;padding:4px 4px 12px;scrollbar-width:none}
+.extra .guide-shortcuts::-webkit-scrollbar{display:none}
 .extra .guide-shortcuts button{position:relative;padding-inline:8px}
 .extra .guide-shortcuts button[aria-pressed="true"]::after{
   content:"";position:absolute;left:50%;bottom:-17px;width:10px;height:10px;
