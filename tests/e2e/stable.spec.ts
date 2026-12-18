@@ -121,24 +121,69 @@ for (const [channel, channelUrl, snapshotPath] of [
   ['Stable', url, api],
   ['Preview', process.env.PREVIEW_URL || 'http://127.0.0.1:4174/preview/', '**/api/v1/preview-snapshot.json'],
 ]) {
-  test(`${channel} shows archived rule references without current statuses or limits`, async ({ page }) => {
+  test(`${channel} retains latest reported snapshot contents when the publication predates today`, async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-12-18T09:00:00Z'));
     await page.route(snapshotPath, route => route.fulfill({ json: createSnapshot() }));
     await page.goto(channelUrl);
     await expect(page.locator('#data-source')).toHaveText('WDFW regulation updated Dec 17, 2026');
-    await expect(page.locator('#cards .badge')).toHaveCount(0);
+    await expect(page.locator('#cards .active')).toContainText('RESTRICTED');
+    await expect(page.locator('body')).not.toContainText(/archived/i);
     await page.getByRole('button', { name: 'Marine Area 13', exact: true }).click();
     await page.locator('#cards .active').click();
     const salmonDetails = page.locator('#rule-detail-0');
-    await expect(salmonDetails).toContainText('This snapshot is archived.');
+    await expect(salmonDetails).not.toContainText(/archived/i);
     await expect(salmonDetails).toContainText('22-inch minimum');
-    await expect(salmonDetails).not.toContainText('2 salmon total per day');
-    await expect(salmonDetails.getByRole('link', { name: 'Current WDFW regulations' })).toBeVisible();
+    await expect(salmonDetails).toContainText('2 salmon total per day');
+    if (channel === 'Preview') await expect(salmonDetails.getByRole('link', { name: 'Rule source' })).toBeVisible();
     await page.getByRole('button', { name: /Oysters.*Show rule details/ }).click();
     const oysterDetails = page.locator('.rule-card.selected .rule-detail');
-    await expect(oysterDetails).toContainText('This snapshot is archived.');
-    await expect(oysterDetails).not.toContainText('18 oysters');
+    await expect(oysterDetails).not.toContainText(/archived/i);
+    await expect(oysterDetails).toContainText('18 oysters');
+    await expect(page.locator('.rule-card.selected .badge')).toHaveCount(0);
     await expect(oysterDetails.getByRole('link', { name: 'Find a shellfish beach' })).toBeVisible();
     await expect(oysterDetails.getByRole('link', { name: 'Shellfish Safety Map' })).toBeVisible();
+    await expect(page.locator('#data-source time')).toHaveCount(1);
+  });
+
+  test(`${channel} rejects a future publication`, async ({ page }) => {
+    const data = createSnapshot();
+    data.date = '2026-12-18';
+    await page.route(snapshotPath, route => route.fulfill({ json: data }));
+    await page.goto(channelUrl);
+    await expect(page.locator('#data-source')).toHaveText('Regulations unavailable');
+    await expect(page.locator('#cards .badge')).toHaveCount(0);
+    await expect(page.locator('#data-source time')).toHaveCount(0);
+  });
+
+  test(`${channel} keeps reported values after Pacific midnight`, async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-18T07:59:00Z'));
+    await page.route(snapshotPath, route => route.fulfill({ json: createSnapshot() }));
+    await page.goto(channelUrl);
+    await expect(page.locator('#cards .active')).toContainText('RESTRICTED');
+    const refreshed = page.waitForResponse(snapshotPath);
+    await page.clock.setFixedTime(new Date('2026-12-18T08:01:00Z'));
+    await refreshed;
+    await expect(page.locator('#data-source')).toHaveText('WDFW regulation updated Dec 17, 2026');
+    await expect(page.locator('#cards .active')).toContainText('RESTRICTED');
+    await expect(page.locator('body')).not.toContainText(/archived/i);
+  });
+  test(`${channel} accepts a valid publication requested before and received after midnight`, async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-18T07:59:00Z'));
+    let release: () => void = () => {};
+    const hold = new Promise<void>(resolve => { release = resolve; });
+    let requests = 0;
+    await page.route(snapshotPath, async route => {
+      requests++;
+      await hold;
+      await route.fulfill({ json: createSnapshot() });
+    });
+    const requested = page.waitForRequest(snapshotPath);
+    await page.goto(channelUrl);
+    await requested;
+    await page.clock.setFixedTime(new Date('2026-12-18T08:01:00Z'));
+    release();
+    await expect(page.locator('#data-source')).toHaveText('WDFW regulation updated Dec 17, 2026');
+    await expect(page.locator('#cards .active')).toContainText('RESTRICTED');
+    expect(requests).toBe(1);
   });
 }

@@ -8,7 +8,7 @@ Preview only: [rule requirements](../../features/fishing-regulations/PRD.md) RUL
 
 1. Retain rule card summary, exact status colors, existing expandable details, and supplied season wording (never infer an open interval from a closed period). Explicitly label the optional sample scenario; unavailable real data stays unavailable.
 2. Add a Fish it action for the selected area/species that opens a local trip form. Dates and photos persist separately from the existing catch log.
-3. Exercise normal, archived, missing-data and illustrative-rule modes; verify phone layout, map and catch navigation and trip persistence after reload.
+3. Exercise normal, older publication, missing-data and illustrative-rule modes; verify phone layout, map and catch navigation and trip persistence after reload.
 4. Run `corepack pnpm docs:check`, `corepack pnpm api:check`, `corepack pnpm preview:build`, and `corepack pnpm preview:e2e`; independently review diffs and do not claim rollout without checking the served revision.
 
 ## Evidence
@@ -23,3 +23,5 @@ Preview only: [rule requirements](../../features/fishing-regulations/PRD.md) RUL
 ## Release and recovery
 
 Publish only Preview through the canonical publisher after checks/review. Keep Stable pinned; revert Preview changes if smoke checks fail. Preview publication requested; user approval for Stable promotion and live verification remain pending.
+
+The later [snapshot freshness follow-up](snapshot-freshness.md) supersedes the former per-card archive warnings and calendar-age suppression.

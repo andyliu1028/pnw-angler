@@ -104,14 +104,15 @@ test('Stable does not expose the new Preview journey or sample mode', async ({ p
   await expect(page.getByRole('heading', { name: 'Catch Record' })).toBeVisible();
 });
 
-test('archived seasons stay historical and API failure does not switch to sample data', async ({ page }) => {
+test('older published seasons retain reported status and API failure does not switch to sample data', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-18T18:00:00Z'));
   await page.goto(url);
   const selected=page.locator('#rule-toggle-0');
-  await expect(selected).toContainText('Archived season / closure');
+  await expect(selected).toContainText('Reported season / closure');
   await expect(selected).toContainText('General closure Oct 1–Apr 30');
-  await expect(selected).toContainText('Status unavailable');
-  await expect(selected.locator('.badge')).toHaveCount(0);
+  await expect(selected).toContainText('RESTRICTED');
+  await expect(selected).not.toContainText(/archived/i);
+  await expect(selected.locator('.badge')).toHaveCount(1);
   await page.route('**/api/v1/preview-snapshot.json', route => route.fulfill({ status:503 }));
   await page.reload();
   await expect(page.locator('#data-source')).toHaveText('Regulations unavailable');

@@ -12,4 +12,4 @@ Operators maintain the dated rules snapshots and marine boundaries in the privat
 
 ## Safety boundary
 
-Use deterministic date cases rather than interpreting free text at request time. Require golden cases for matching and missing data. Before publishing live rules, test emergency precedence, expired overrides, conflicting sources and unavailable feeds. Reject a dataset that loses provenance and retain the last traceable version with stale labeling. See the [active plan](../../exec-plans/active/regulations-data-store.md).
+Use deterministic date cases rather than interpreting free text at request time. Require golden cases for matching and missing data. Before publishing live rules, test emergency precedence, expired overrides, conflicting sources and unavailable feeds. Reject a dataset that loses provenance. The dated snapshot map displays the validated publication with one source timestamp, rejects future dates, and does not discard publication statuses or limits simply because today is later than the publication date. Live lookups retain cache/verification and exact-date checks. See the [active plan](../../exec-plans/active/regulations-data-store.md).

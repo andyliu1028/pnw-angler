@@ -15,7 +15,7 @@ const states=['Open','Restricted','Closed','','Release only']
 const fills=['#55cbb2','#edb34a','#bac8db','#d8c8ef','#2563eb']
 const badgeTextColors=['#123d35','#492d04','#26384c','#4c2370','#ffffff']
 const sampleRules=!__STABLE__&&usingSnapshot&&new URLSearchParams(location.search).get('sample')==='1'
-let table=unknownTable(),alerts=null,limits=[],snapshotRules=null,snapshotArchived=false,loading=true
+let table=unknownTable(),alerts=null,limits=[],snapshotRules=null,loading=true
 let marineBoundaries=null,boundariesUnavailable=false,boundariesLoading=false
 document.title='PNW Angler • '+channel
 document.querySelector('#bar b').textContent=channel.toUpperCase()
@@ -223,14 +223,12 @@ function ruleCard(i){
   const species=fish[i]
   const beach=isBeachSpecies(species)
   const razorClams=species==='Razor Clams'
-  const unavailable=usingSnapshot&&!loading&&(snapshotArchived||!snapshot)
-  const season=seasonSummary(snapshot,snapshotArchived,unavailable)
+  const unavailable=usingSnapshot&&!loading&&!snapshot
+  const season=seasonSummary(snapshot,unavailable)
   const ruleStatus=loading?'Loading rules…':table[a][i]===3?'Status unavailable':''
-  const summary=snapshotArchived?'Archived rules — check official sources.':snapshot?.detail||''
-  const summaryLimit=snapshotArchived?'':limit
-  const ruleNotice=snapshotArchived
-    ? 'This snapshot is archived. Check official sources for current status and limits.'
-    : 'Rule details are unavailable for this area and species.'
+  const summary=snapshot?.detail||''
+  const summaryLimit=limit
+  const ruleNotice='Rule details are unavailable for this area and species.'
   return `<div class="rule-card ${i===s?'selected':''}">
     <button class="${i===s?'active':''}" id="rule-toggle-${i}" aria-expanded="${expanded}" aria-controls="rule-detail-${i}" onclick="rule(${i})">
       <span class="line"><strong>${full[i]}${alertFor(i)?' <small class="S1">ALERT</small>':''}</strong>${badge(table[a][i])}</span>
@@ -349,7 +347,6 @@ async function reloadRules() {
   alerts=null
   limits=[]
   snapshotRules=null
-  snapshotArchived=false
   void reloadBoundaries()
   if(page==='Map')refresh()
   try {
@@ -366,7 +363,6 @@ async function reloadRules() {
     alerts=result.alerts
     limits=result.limits
     snapshotRules=result.snapshotRules
-    snapshotArchived=result.archived
     showDataSource(result.syncedAt, result.snapshotDate)
     result.areaNames.forEach((name,i)=>{if(name)places[i]=escape(name)})
     result.speciesNames.forEach((name,i)=>{if(name)full[i]=escape(name)})

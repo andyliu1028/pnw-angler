@@ -10,8 +10,8 @@ Open a map area and select a species, or open Detail from Search. Check the date
 
 ## Safety states
 
-A missing date window must show unknown. Keep health advisories separate from fishing permissions. Show a prominent stale or unavailable warning if current emergency information cannot be verified. That warning and live update handling require further acceptance testing. Refer to the current official source before fishing.
+For a date-specific live rules query, a missing or unverified date window must show unknown. Keep health advisories separate from fishing permissions. A published snapshot is informational, not independent verification of current emergency rules; its freshness is shown once in the top bar. Failed or invalid snapshots still show regulations unavailable. Refer to the current official source before fishing.
 
 ## Preview summary
 
-The collapsed species card shows the current supported status, supplied season wording, and a short extract of rule details or the reported limit. When the latest open interval is not explicitly supplied, display its unavailability rather than guess. Expanded details remain available with full exceptions; an archived snapshot is labeled and cannot establish today's status. The optional sample-rules link intentionally switches to a fictional scenario and cannot be mistaken for the live view.
+The collapsed species card shows the latest reported status, supplied season wording, and a short extract of rule details or the reported limit. When the latest open interval is not explicitly supplied, display its unavailability rather than guess. Expanded details remain available with full exceptions; the single **WDFW regulation updated** timestamp identifies the publication. A later calendar date does not blank the snapshot status, season or limits, and no per-card archive warning is shown. This does not establish today's status independently of the dated source. The optional sample-rules link intentionally switches to a fictional scenario and cannot be mistaken for the live view.

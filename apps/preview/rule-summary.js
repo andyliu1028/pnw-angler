@@ -1,9 +1,8 @@
 // Rule season text is intentionally not parsed into implied openings.
-export function seasonSummary(rule, archived, unavailable) {
-  if (archived && rule) return { title: 'Archived season / closure', text: rule.season, missingOpening: rule.status !== 'open' }
+export function seasonSummary(rule, unavailable) {
   if (unavailable || !rule) return { title: 'Latest open season', text: 'Not available from current data' }
   if (rule.latestOpenSeason) return { title: 'Latest open season', text: rule.latestOpenSeason }
-  if (rule.status === 'open' && !archived) return { title: 'Reported open season', text: rule.season }
+  if (rule.status === 'open') return { title: 'Reported open season', text: rule.season }
   return { title: 'Reported season / closure', text: rule.season, missingOpening: true }
 }
 
