@@ -1,4 +1,5 @@
 import { FishIdentificationError, verifyFishIdInvite } from '../../packages/api-client/index'
+import { clearHostedFishIdHistory } from './fish-id-history'
 
 const dialog = document.getElementById('fish-id-entry')
 const form = dialog.querySelector('form')
@@ -11,10 +12,13 @@ let savedInvite
 let pending
 
 export const fishIdInviteToken = () => inviteToken
+export const isFishIdInviteChange = event => event.storageArea === localStorage &&
+  (event.key === storageKey || event.key === null)
 
 function rememberInvite(token) {
   savedInvite = token
   try {
+    if (!token || localStorage.getItem(storageKey) !== token) clearHostedFishIdHistory()
     if (token) localStorage.setItem(storageKey, token)
     else localStorage.removeItem(storageKey)
   } catch {
@@ -29,6 +33,8 @@ function rememberedInvite() {
     return savedInvite
   }
 }
+
+export const hasRememberedFishIdInvite = token => Boolean(token) && rememberedInvite() === token
 
 export function forgetFishIdAccess() {
   inviteToken = undefined

@@ -1,5 +1,10 @@
 import { FishIdentificationError, fetchFishIdGuide, fetchFishIdGuideImage, fishIdentificationAvailability, identifyFish } from '../../packages/api-client/index'
-import { fishIdInviteToken, forgetFishIdAccess } from './fish-id-access.js'
+import { clearFishIdAccess, fishIdInviteToken, forgetFishIdAccess, hasRememberedFishIdInvite, isFishIdInviteChange } from './fish-id-access.js'
+import {
+  clearFishIdHistoryScope, clearHostedFishIdHistory, fishIdHistoryLimit, fishIdHistoryScope,
+  makeFishIdThumbnail, readFishIdHistory,
+  storeFishIdResult, storeFishIdSelection, storeFishIdThumbnail,
+} from './fish-id-history'
 import { tripHistory, leaveTrips } from './trip-history.js'
 import {
   addCatch, catchClipTypes, catchLifeStages, catchSpecies, centimetersPerInch, clearCatches, deleteCatch,
@@ -28,6 +33,12 @@ const guideGroups=[
 const imageTypes=['image/jpeg','image/png','image/webp']
 const maxPhotoBytes=20_000_000
 let photo=null,photoUrl='',recognition=null,matches=null,selectedMatch=null,photoMessage=''
+const historyTime=new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})
+const historyPageSize=5
+let recentIdentifications=[],activeIdentification=null,lastViewedIdentification=null,historyInvite
+let identificationExpanded=false
+let historyLoad
+let visibleHistoryCount=historyPageSize
 const escapeText=value=>{
   const element=document.createElement('span')
   element.textContent=value
@@ -35,6 +46,7 @@ const escapeText=value=>{
 }
 const button=(title,action,active=false)=>`<button type="button" onclick="ang.${action}" class="${active?'on':''}">${title}</button>`
 const heading=(sub,title,action='')=>`${sub?`<small>${sub}</small>`:''}<div class="line"><h2>${title}</h2>${action}</div>`
+const expandChevron='<svg class="expand-chevron" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>'
 const catchLengthUnits=[['in','Inches'],['cm','Centimeters']]
 const displayedLength=new Intl.NumberFormat('en-US',{maximumFractionDigits:1})
 const length=inches=>`${displayedLength.format(metric?inches*centimetersPerInch:inches)} ${metric?'cm':'in'}`
@@ -46,7 +58,7 @@ function dropdown(id,label,values,value,{name,placeholder=''}={}){
   return `<div class="dropdown" data-placeholder="${placeholder}">
 <label id="${id}-label" for="${id}">${label}</label>
 <button class="dropdown-toggle" id="${id}" type="button" aria-labelledby="${id}-label" aria-describedby="${id}-value" aria-controls="${id}-options" aria-expanded="false" onclick="ang.toggleDropdown(this)">
-<span class="dropdown-value" id="${id}-value">${selected?.[1]??placeholder}</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+<span class="dropdown-value" id="${id}-value">${selected?.[1]??placeholder}</span>${expandChevron}
 </button>
 <div class="dropdown-options" id="${id}-options" role="group" aria-label="${label} options" hidden>
 ${items.map(([choice,text])=>`<button type="button" value="${choice}" aria-pressed="${choice===value}" onclick="ang.chooseDropdown(this)">
@@ -93,6 +105,15 @@ function renderCatchList(){
 
 window.addEventListener('storage',event=>{
   if(current==='Catch'&&(event.key===null||isCatchKey(event.key)))renderCatchList()
+  if(!__FISH_ID_DEV__&&isFishIdInviteChange(event)){
+    if(event.oldValue)void discardInviteHistory(event.oldValue)
+    clearIdentificationHistory()
+    if(current==='Fish ID'){
+      clearFishIdAccess()
+      window.ang.leaveFishId()
+      navigate('Fish ID',area,species)
+    }
+  }
 })
 
 const openDropdown=()=>document.querySelector('.dropdown-toggle[aria-expanded="true"]')?.closest('.dropdown')
@@ -133,12 +154,98 @@ document.addEventListener('keydown',event=>{
 
 function clearPhoto(){
   recognition?.abort()
-  if(photoUrl)URL.revokeObjectURL(photoUrl)
+  if(photoUrl.startsWith('blob:'))URL.revokeObjectURL(photoUrl)
   photo=null
   photoUrl=''
   recognition=null
   photoMessage=''
+  activeIdentification=null
+  identificationExpanded=false
   return clearMatches()
+}
+
+function clearIdentificationHistory(){
+  recentIdentifications=[]
+  activeIdentification=null
+  identificationExpanded=false
+  lastViewedIdentification=null
+  historyInvite=undefined
+  historyLoad=undefined
+  visibleHistoryCount=historyPageSize
+}
+
+function restoreIdentification(entry){
+  clearPhoto()
+  if(!entry||!hasPhotoAccess())return
+  activeIdentification=lastViewedIdentification=entry
+  identificationExpanded=true
+  photoUrl=entry.thumbnail??(entry.photo?URL.createObjectURL(entry.photo):'')
+  matches=entry.matches
+  selectedMatch=entry.selectedMatch??topMatch(matches)
+  photoMessage=identificationMessage(entry)
+}
+
+function topMatch(groups){
+  return groups.reduce((best,[first])=>!best||first.confidence>best.confidence?first:best,null)
+}
+
+function matchMessage(groups){
+  return groups.length? `${groups.length} fish detected.` :
+    'No fish detected. Try a clearer photo with the whole fish visible.'
+}
+
+function identificationMessage(entry){
+  return matchMessage(entry.matches)+(entry.saved===false?' This result is available in this tab until you refresh.':'')
+}
+
+async function discardInviteHistory(invite){
+  const scope=await fishIdHistoryScope(invite,false)
+  if(scope&&!hasRememberedFishIdInvite(invite))clearFishIdHistoryScope(scope)
+}
+
+async function loadIdentificationHistory(invite){
+  const attempt=Symbol()
+  historyLoad=attempt
+  const scope=await fishIdHistoryScope(invite,__FISH_ID_DEV__)
+  if(!scope||historyLoad!==attempt||current!=='Fish ID'||invite!==fishIdInviteToken())return
+  if(!__FISH_ID_DEV__&&!hasRememberedFishIdInvite(invite))return
+  const stored=readFishIdHistory(scope)
+  if(!stored)return
+  const byId=new Map(stored.map(entry=>[entry.id,{...entry,saved:true}]))
+  for(const entry of recentIdentifications){
+    if(!entry.saved||byId.has(entry.id))byId.set(entry.id,entry)
+  }
+  recentIdentifications=[...byId.values()]
+    .sort((a,b)=>b.date.valueOf()-a.date.valueOf()||b.id.localeCompare(a.id)).slice(0,fishIdHistoryLimit)
+  const hasActive=recentIdentifications.includes(activeIdentification)
+  if(activeIdentification?!hasActive:!photo&&!photoMessage&&recentIdentifications.length){
+    restoreIdentification(recentIdentifications[0])
+    document.getElementById('fish-id-controls').innerHTML=photoControls()
+    if(selectedMatch)openMatchProfile()
+    else updateGuideProfile()
+  }
+  const activeIndex=recentIdentifications.indexOf(activeIdentification)
+  if(activeIndex>=visibleHistoryCount)visibleHistoryCount=Math.ceil((activeIndex+1)/historyPageSize)*historyPageSize
+  updateRecognition()
+}
+
+async function persistIdentification(entry,invite){
+  const scope=await fishIdHistoryScope(invite,__FISH_ID_DEV__)
+  if(!(__FISH_ID_DEV__||hasRememberedFishIdInvite(invite)))return
+  entry.saved=Boolean(scope&&storeFishIdResult(scope,entry))
+  if(!entry.saved&&entry===activeIdentification){
+    photoMessage=identificationMessage(entry)
+    updateRecognition()
+  }
+  const thumbnail=await makeFishIdThumbnail(entry.photo)
+  entry.photo=null
+  entry.thumbnail=thumbnail
+  if(entry.saved&&thumbnail&&(__FISH_ID_DEV__||hasRememberedFishIdInvite(invite)))storeFishIdThumbnail(scope,entry.id,thumbnail)
+}
+
+async function persistIdentificationSelection(entry,invite){
+  const scope=await fishIdHistoryScope(invite,__FISH_ID_DEV__)
+  if(scope&&(__FISH_ID_DEV__||hasRememberedFishIdInvite(invite)))storeFishIdSelection(scope,entry)
 }
 
 function clearMatches(){
@@ -186,21 +293,28 @@ function photoStatus(){
   return 'Photo identification is unavailable. Use the WDFW species guide or reopen Fish ID to try again.'
 }
 
+function canIdentifyPhoto(){
+  return canChoosePhoto()&&Boolean(photo)&&!recognition&&!activeIdentification
+}
+
 function submitDisabled(){
-  return !hasPhotoAccess()||!photoRecognitionEnabled||!photo||Boolean(recognition||recognitionPhotoError(photo))
+  return !canIdentifyPhoto()||Boolean(recognitionPhotoError(photo))
 }
 
 function updateRecognition(focusId){
   const status=document.getElementById('fish-id-status')
   if(!status)return
   status.textContent=photoStatus()
-  document.getElementById('fish-id-results').innerHTML=photoResults()
+  const history=document.getElementById('fish-id-history')
+  const activeElement=document.activeElement
+  const resultFocus=history.contains(activeElement)&&activeElement.id
+  history.innerHTML=identificationHistory()
   const input=document.getElementById('fish-id-input')
   input.disabled=!canChoosePhoto()
   input.closest('label').classList.toggle('locked',input.disabled)
   const submit=document.getElementById('fish-id-submit')
   if(submit)submit.disabled=submitDisabled()
-  if(focusId)document.getElementById(focusId)?.focus({preventScroll:true})
+  if(focusId||resultFocus)document.getElementById(focusId||resultFocus)?.focus({preventScroll:true})
 }
 
 function recognitionPhotoError(file){
@@ -210,7 +324,7 @@ function recognitionPhotoError(file){
 }
 
 async function identifyPhoto(){
-  if(!hasPhotoAccess()||!photoRecognitionEnabled||!photo||recognition)return
+  if(!canIdentifyPhoto())return
   const invalidPhoto=recognitionPhotoError(photo)
   if(invalidPhoto){
     photoMessage=invalidPhoto
@@ -220,6 +334,9 @@ async function identifyPhoto(){
   const inviteToken=fishIdInviteToken()
   const controller=new AbortController()
   recognition=controller
+  activeIdentification=null
+  identificationExpanded=false
+  document.getElementById('fish-id-controls').innerHTML=photoControls()
   if(clearMatches())updateGuideProfile()
   photoMessage='Identifying fish…'
   updateRecognition('fish-id-status')
@@ -227,13 +344,17 @@ async function identifyPhoto(){
     const {fish}=await identifyFish(photo,AbortSignal.any([controller.signal,AbortSignal.timeout(30_000)]),{inviteToken})
     if(recognition!==controller)return
     matches=fish.map(({matches:candidates})=>[...candidates].sort((a,b)=>b.confidence-a.confidence).slice(0,3))
-    for(const [first] of matches){
-      if(!selectedMatch||first.confidence>selectedMatch.confidence)selectedMatch=first
-    }
+    selectedMatch=topMatch(matches)
     if(selectedMatch)openMatchProfile()
-    photoMessage=matches.length
-      ? `${matches.length} fish detected.`
-      : 'No fish detected. Try a clearer photo with the whole fish visible.'
+    photoMessage=matchMessage(matches)
+    const entry={id:crypto.randomUUID(),photo,matches,selectedMatch,date:new Date()}
+    recentIdentifications=[entry,...recentIdentifications].slice(0,fishIdHistoryLimit)
+    activeIdentification=lastViewedIdentification=entry
+    identificationExpanded=true
+    historyInvite=inviteToken
+    photo=null
+    void persistIdentification(entry,inviteToken)
+    document.getElementById('fish-id-controls').innerHTML=photoControls()
   }catch(error){
     if(recognition!==controller)return
     const status=error instanceof FishIdentificationError?error.status:0
@@ -261,6 +382,26 @@ async function identifyPhoto(){
 
 window.ang={
  identifyPhoto,
+ showMoreIdentifications(){
+   const next=recentIdentifications[visibleHistoryCount]
+   if(!next)return
+   visibleHistoryCount+=historyPageSize
+   updateRecognition('fish-id-recent-'+next.id)
+ },
+ showIdentification(id){
+   const entry=recentIdentifications.find(candidate=>candidate.id===id)
+   if(!entry||!hasPhotoAccess())return
+   if(entry===activeIdentification){
+     identificationExpanded=!identificationExpanded
+     updateRecognition('fish-id-recent-'+id)
+     return
+   }
+   restoreIdentification(entry)
+   document.getElementById('fish-id-controls').innerHTML=photoControls()
+   updateRecognition('fish-id-recent-'+id)
+   if(selectedMatch)openMatchProfile()
+   else updateGuideProfile()
+ },
  selectGuideGroup: updateGuideGroup,
  selectGuide(index){
    selectedGuide=index
@@ -282,6 +423,10 @@ window.ang={
    }
    clearPressedMatch()
    selectedMatch=match
+   if(activeIdentification){
+     activeIdentification.selectedMatch=match
+     void persistIdentificationSelection(activeIdentification,fishIdInviteToken())
+   }
    document.getElementById('fish-id-match-'+fishIndex+'-'+matchIndex)?.setAttribute('aria-pressed','true')
    openMatchProfile()
  },
@@ -300,6 +445,7 @@ window.ang={
  leaveFishId(){
    if(current!=='Fish ID')return
    clearPhoto()
+   historyLoad=undefined
    availabilityCheck?.abort()
    availabilityCheck=undefined
    guideCheck?.abort()
@@ -425,10 +571,14 @@ window.ang={
  }
 }
 
+function photoPreview(){
+  return photoUrl?`<div class="photo-preview"><img alt="Selected fish photo" src="${photoUrl}"></div>`:''
+}
+
 function photoControls(){
-  return `<label class="upload${canChoosePhoto()?'':' locked'}">${photo?'Change photo':'Choose photo'}<input id="fish-id-input" type="file" ${canChoosePhoto()?'':'disabled'} accept="${photoRecognitionEnabled?imageTypes.join(','):'image/*'}" onchange="ang.upload(this.files[0])"></label>
-${photo?`<div class="photo-preview"><img alt="Selected fish photo" src="${photoUrl}"></div>
-<p id="fish-id-disclosure">Identify fish sends the original photo and any embedded metadata, including location if present, to Fishial.</p>`:''}`
+  return `<label class="upload${canChoosePhoto()?'':' locked'}">${photo||activeIdentification?'Change photo':'Choose photo'}<input id="fish-id-input" type="file" ${canChoosePhoto()?'':'disabled'} accept="${photoRecognitionEnabled?imageTypes.join(','):'image/*'}" onchange="ang.upload(this.files[0])"></label>
+${photo&&!activeIdentification?photoPreview():''}
+${photo?'<p id="fish-id-disclosure">Identify fish sends the original photo and any embedded metadata, including location if present, to Fishial.</p>':''}`
 }
 
 function photoActions(){
@@ -450,7 +600,29 @@ type="button" aria-controls="${guideProfileId}" aria-pressed="${match===selected
 ${matchIndex===0?'<span class="fish-match-top">Top match</span>':''}</span></button></li>`).join('')}</ol></div>`).join('')}`:''
 }
 
+function identificationHistory(){
+  const emptyResults='<div id="fish-id-results"></div>'
+  if(!hasPhotoAccess()||!recentIdentifications.length)return emptyResults
+  return `<section class="box" id="fish-id-recent" aria-labelledby="fish-id-recent-heading">
+  <h3 id="fish-id-recent-heading">Recent identifications</h3>
+  <ul>${recentIdentifications.slice(0,visibleHistoryCount).map(entry=>{
+    const open=entry===activeIdentification&&identificationExpanded
+    const id=entry.id
+    return `<li>
+      <button type="button" id="fish-id-recent-${id}" class="${open?'on':''}" aria-expanded="${open}"
+        aria-controls="fish-id-recent-details-${id}" data-id="${id}" onclick="ang.showIdentification(this.dataset.id)">
+        <span>${escapeText(topMatch(entry.matches)?.commonName??'No matches')} · <time datetime="${entry.date.toISOString()}">${escapeText(historyTime.format(entry.date))}</time></span>
+        ${expandChevron}
+      </button>
+      <div id="fish-id-recent-details-${id}"${open?'':' hidden'}>${open?`${photoPreview()}<div id="fish-id-results">${photoResults()}</div>`:''}</div>
+    </li>`
+  }).join('')}</ul>
+  ${visibleHistoryCount<recentIdentifications.length?'<button type="button" onclick="ang.showMoreIdentifications()">Show more</button>':''}
+  ${identificationExpanded?'':emptyResults}</section>`
+}
+
 function reopenInvite(){
+  clearIdentificationHistory()
   forgetFishIdAccess()
   navigate('Map')
   navigate('Fish ID',area,species,{revoked:true})
@@ -654,12 +826,12 @@ function guideShortcuts(){
 }
 
 function identify(){
-const guideOpen=document.getElementById('fish-id-guide')?.open
+const guideOpen=document.getElementById('fish-id-guide')?.open??Boolean(selectedMatch)
 return heading('','Fish ID','<b>Marine Area '+area+'</b>')+
 `<div id="fish-id-controls">${photoControls()}</div>
 <div id="fish-id-actions">${photoActions()}</div>
 <div id="fish-id-status" tabindex="-1" role="status">${photoStatus()}</div>
-<div id="fish-id-results">${photoResults()}</div>
+<div id="fish-id-history">${identificationHistory()}</div>
 <details class="box fish-guide" id="fish-id-guide" ontoggle="ang.toggleGuidePhotos(this)"${guideOpen?' open':''}>
 <summary>WDFW species guide</summary><div id="fish-id-guide-options">${guideShortcuts()}</div>
 <div id="${guideProfileId}" aria-live="polite">${currentGuideProfile()}</div>
@@ -718,10 +890,19 @@ window.other=(name,a,s,availableAreas)=>{
 areas=availableAreas
 const changed=species!==s||area!==a;area=a;species=s
 if(name!=='Fish ID')window.ang.leaveFishId()
-if(name==='Fish ID'&&(current!==name||changed))clearPhoto()
-if(name==='Fish ID'&&current!==name&&hasPhotoAccess()){
-  void checkHostedRecognition()
-  void loadSpeciesGuide()
+if(name==='Fish ID'&&current!==name){
+  const invite=fishIdInviteToken()
+  if(!__FISH_ID_DEV__&&(!hasPhotoAccess()||historyInvite!==invite))clearIdentificationHistory()
+  if(!hasPhotoAccess())clearHostedFishIdHistory()
+  historyInvite=invite
+  restoreIdentification(lastViewedIdentification)
+  if(hasPhotoAccess()){
+    void loadIdentificationHistory(invite)
+    void checkHostedRecognition()
+    void loadSpeciesGuide()
+  }
+}else if(name==='Fish ID'&&changed){
+  clearPhoto()
 }
 if(name==='Fish ID'){
   clearGuideImages()
@@ -760,6 +941,7 @@ return `<style>
 .extra .guide-species p{margin:6px 0;color:#475569}
 .extra .fish-guide summary{cursor:pointer;font-weight:700}.extra .fish-guide[open] summary{margin-bottom:10px}
 .extra .fish-match h4{margin:0}.extra .fish-match ol{margin:8px 0 0;padding-inline-start:20px}.extra .fish-match li+li{margin-top:6px}
+.extra #fish-id-recent>ul{list-style:none;padding:0;margin:7px 0 0}.extra #fish-id-recent>ul>li>button{width:100%;margin:2px 0;text-align:start}.extra #fish-id-recent>ul>li+li{margin-top:4px}
 .extra .guide-image img[hidden]{display:none}
 .extra .fish-match-choice{display:grid;gap:3px;width:100%;min-height:44px;margin:0;background:white;color:#101c31;text-align:start;overflow-wrap:anywhere}
 .extra .fish-match-best{border-color:#bb873f;background:#fffaf0}
@@ -774,10 +956,10 @@ return `<style>
 .extra .dropdown{position:relative;width:min(100%,15rem);margin:8px 0}
 .extra form .dropdown{width:100%}
 .extra .dropdown>label{display:block;margin:0 0 4px}
-.extra .dropdown-toggle,.extra .dropdown-options button{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.extra .dropdown-toggle,.extra .dropdown-options button,.extra #fish-id-recent>ul>li>button{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .extra .dropdown-toggle{width:100%;min-height:42px;margin:0;background:white;font-size:13px;text-align:left}
 .extra .dropdown-toggle[aria-invalid="true"]{border-color:#b45309}
-.extra .dropdown-toggle[aria-expanded="true"] svg{transform:rotate(180deg)}
+.extra .expand-chevron{flex:none}.extra [aria-expanded="true"]>.expand-chevron{transform:rotate(180deg)}
 .extra .dropdown-options{position:absolute;z-index:1;top:calc(100% + 5px);inset-inline:0}
 .extra .dropdown-options button[aria-pressed="false"] svg{visibility:hidden}
 .extra .catch-actions{display:flex;gap:6px;align-items:center}
