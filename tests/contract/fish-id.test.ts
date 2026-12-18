@@ -9,7 +9,7 @@ import { expect, it, vi } from 'vitest';
 import { createFishIdBudget } from '../../apps/api/fish-id-budget';
 import { createApi } from '../../apps/api/server';
 import { fetchFishIdGuide } from '../../packages/api-client';
-import { fishIdGuideV2MediaType, validate, validateError } from '../../packages/contracts';
+import { fishIdGuideV2MediaType, fishIdGuideV3MediaType, validate, validateError } from '../../packages/contracts';
 
 const providerOrigin = 'https://api-recognition.fishial.ai';
 const photo = Buffer.from(
@@ -222,7 +222,7 @@ it('serves the bundled guide locally without provider credentials', async () => 
   expect(upstream).not.toHaveBeenCalled();
 });
 
-it('requests the image-capable guide and accepts an older server response', async () => {
+it.each(['application/json', fishIdGuideV2MediaType])('accepts a legacy %s response to a v3 guide request', async mediaType => {
   const species = {
     commonName: 'Northern Pike',
     scientificName: 'Esox lucius',
@@ -230,15 +230,75 @@ it('requests the image-capable guide and accepts an older server response', asyn
     sourceUrl: 'https://wdfw.wa.gov/species-habitats/invasive/esox-lucius',
   };
   const token = inviteToken(invite).toString('hex');
-  const transport = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json([species]));
+  const transport = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+    Response.json([species], { headers: { 'Content-Type': mediaType } }),
+  );
   try {
     await expect(fetchFishIdGuide(new AbortController().signal, token)).resolves.toEqual([species]);
-    expect(transport).toHaveBeenCalledExactlyOnceWith('/api/v1/fish-identification?guide=2', expect.objectContaining({
+    expect(transport).toHaveBeenCalledExactlyOnceWith('/api/v1/fish-identification?guide=3', expect.objectContaining({
       headers: { Authorization: 'Bearer ' + token },
     }));
   } finally {
     transport.mockRestore();
   }
+});
+
+it('serves WDFW details in v3 while preserving the guide shapes for older clients', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'pnw-fish-id-guide-'));
+  const speciesGuidePath = join(directory, 'species-guide.json');
+  const upstream = vi.fn<typeof fetch>();
+  const reserve = vi.fn(() => false);
+  const salmon = {
+    commonName: 'Chinook Salmon',
+    scientificName: 'Oncorhynchus tshawytscha',
+    traits: 'Black spots across the back.',
+    sourceUrl: 'https://wdfw.wa.gov/species-habitats/species/oncorhynchus-tshawytscha',
+  };
+  const image = {
+    url: 'https://upload.wikimedia.org/wikipedia/commons/a/ab/Fish.jpg',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Fish.jpg',
+    credit: 'Guide test fixture, CC BY-SA 4.0',
+  };
+  const rockfish = {
+    commonName: 'Yelloweye Rockfish',
+    scientificName: 'Sebastes ruberrimus',
+    traits: 'Yellow eyes.',
+    sourceUrl: 'https://wdfw.wa.gov/species-habitats/species/sebastes-ruberrimus',
+  };
+  const salmonCard = {
+    assetId: 'chinook',
+    body: 'Dark spots on the back.',
+    jaw: 'Dark lower gum line.',
+    tail: 'Spots on both tail lobes.',
+  };
+  const rockfishProfile = { description: 'Adult fish have yellow eyes and a red to orange body.' };
+  const v3Guide = [{ ...salmon, image, salmonCard }, { ...rockfish, rockfishProfile }];
+  try {
+    await writeFile(speciesGuidePath, JSON.stringify(v3Guide));
+    await withApi(upstream, async url => {
+      const v1 = await hostedGuide(url, invite);
+      expect(v1.headers.get('content-type')).toBe('application/json');
+      expect(validate('fishIdGuide', await v1.json())).toEqual([salmon, rockfish]);
+
+      const v2 = await hostedGuide(url + '?guide=2', invite);
+      expect(v2.headers.get('content-type')).toBe(fishIdGuideV2MediaType);
+      expect(validate('fishIdGuideV2', await v2.json())).toEqual([{ ...salmon, image }, rockfish]);
+
+      const v3 = await hostedGuide(url + '?guide=3', invite);
+      expect(v3.headers.get('content-type')).toBe(fishIdGuideV3MediaType);
+      expect(validate('fishIdGuideV3', await v3.json())).toEqual(v3Guide);
+    }, false, { accessCodeVerifier: inviteVerifier(invite), budget: { hasAttempts: () => false, reserve }, speciesGuidePath });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+  expect(reserve).not.toHaveBeenCalled();
+  expect(upstream).not.toHaveBeenCalled();
+
+  expect(() => validate('fishIdGuideV3', [{ ...salmon, salmonCard: { ...salmonCard, assetId: '../private' } }])).toThrow();
+  expect(() => validate('fishIdGuideV3', [{ ...salmon, salmonCard: { ...salmonCard, jaw: '   ' } }])).toThrow();
+  expect(() => validate('fishIdGuideV3', [{ ...rockfish, rockfishProfile: { ...rockfishProfile, assetId: 'chinook' } }])).toThrow();
+  expect(() => validate('fishIdGuideV3', [{ ...rockfish, rockfishProfile: { assetId: 'yelloweye' } }])).toThrow();
+  expect(validate('fishIdGuideV3', [{ ...rockfish, rockfishProfile: { ...rockfishProfile, assetId: 'yelloweye' } }])).toHaveLength(1);
 });
 
 it('protects the hosted guide and reloads a validated server override without spending credits', async () => {

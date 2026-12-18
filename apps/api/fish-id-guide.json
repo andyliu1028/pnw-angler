@@ -8,6 +8,12 @@
       "url": "https://upload.wikimedia.org/wikipedia/commons/e/ee/Chinook_salmon.png",
       "sourceUrl": "https://commons.wikimedia.org/wiki/File:Chinook_salmon.png",
       "credit": "Michael Humling / U.S. Fish and Wildlife Service · Public domain"
+    },
+    "salmonCard": {
+      "assetId": "chinook",
+      "body": "Look for bold dark spots across the back.",
+      "jaw": "The mouth is dark, with black gums and large, sharp teeth.",
+      "tail": "Both lobes are spotted, and the tail shows strong silver coloration."
     }
   },
   {
@@ -19,6 +25,12 @@
       "url": "https://upload.wikimedia.org/wikipedia/commons/4/40/Salmon_coho_fish_oncorhynchus_kisutch.jpg",
       "sourceUrl": "https://commons.wikimedia.org/wiki/File:Salmon_coho_fish_oncorhynchus_kisutch.jpg",
       "credit": "Timothy Knepp / U.S. Fish and Wildlife Service · Public domain"
+    },
+    "salmonCard": {
+      "assetId": "coho",
+      "body": "The back is spotted. The narrow part of the body just ahead of the tail is relatively broad.",
+      "jaw": "The mouth and gums are pale, though the tongue can be dark. The teeth are sharp.",
+      "tail": "Look for a few spots, usually on the upper lobe, and streaks of silver."
     }
   },
   {
@@ -30,6 +42,12 @@
       "url": "https://upload.wikimedia.org/wikipedia/commons/1/1e/Pink_salmon_FWS.jpg",
       "sourceUrl": "https://commons.wikimedia.org/wiki/File:Pink_salmon_FWS.jpg",
       "credit": "Timothy Knepp / U.S. Fish and Wildlife Service · Public domain"
+    },
+    "salmonCard": {
+      "assetId": "pink",
+      "body": "Look for large dark spots on the back and especially small scales.",
+      "jaw": "The mouth is pale, with dark gums and tongue. The lower jaw is pointed and marine fish have very small teeth.",
+      "tail": "Look for large oval spots on both lobes and an absence of silver streaks."
     }
   },
   {
@@ -41,6 +59,12 @@
       "url": "https://upload.wikimedia.org/wikipedia/commons/7/7f/Salmon_chum_fish_oncorhynchus_keta.jpg",
       "sourceUrl": "https://commons.wikimedia.org/wiki/File:Salmon_chum_fish_oncorhynchus_keta.jpg",
       "credit": "Timothy Knepp / U.S. Fish and Wildlife Service · Public domain"
+    },
+    "salmonCard": {
+      "assetId": "chum",
+      "body": "The back lacks spots. Vertical bars may be faint on a bright fish, and the anal fin has a white tip.",
+      "jaw": "The mouth and gum line are pale. Look for thick lips and well-developed teeth, with no teeth at the base of the tongue.",
+      "tail": "The fin lacks spots and can show silver streaks across roughly half its surface. The tail base is narrow."
     }
   },
   {
@@ -52,6 +76,12 @@
       "url": "https://upload.wikimedia.org/wikipedia/commons/b/b4/Lake_Washington_Ship_Canal_Fish_Ladder_pamphlet_-_ocean_phase_Sockeye.jpg",
       "sourceUrl": "https://commons.wikimedia.org/wiki/File:Lake_Washington_Ship_Canal_Fish_Ladder_pamphlet_-_ocean_phase_Sockeye.jpg",
       "credit": "U.S. Government Printing Office · Public domain"
+    },
+    "salmonCard": {
+      "assetId": "sockeye",
+      "body": "Look for a prominent golden eye and a back without spots.",
+      "jaw": "The pale mouth has pale gums, thick lips, and small teeth in both jaws.",
+      "tail": "The tail lacks spots."
     }
   },
   {
@@ -63,6 +93,10 @@
       "url": "https://upload.wikimedia.org/wikipedia/commons/6/6c/Sebastes_melanops.jpg",
       "sourceUrl": "https://commons.wikimedia.org/wiki/File:Sebastes_melanops.jpg",
       "credit": "Chad King / NOAA SIMoN · Public domain"
+    },
+    "rockfishProfile": {
+      "assetId": "black",
+      "description": "Look for a large mouth, mottled gray sides, and a pale belly. The rear edge of the anal fin is rounded or angles forward."
     }
   },
   {
@@ -74,6 +108,10 @@
       "url": "https://upload.wikimedia.org/wikipedia/commons/a/a1/Sebastes_pinniger.jpg",
       "sourceUrl": "https://commons.wikimedia.org/wiki/File:Sebastes_pinniger.jpg",
       "credit": "David Csepp / NOAA Fisheries · Public domain"
+    },
+    "rockfishProfile": {
+      "assetId": "canary",
+      "description": "Look for orange coloring mottled with gray and usually three stripes crossing the head and gill cover."
     }
   },
   {
@@ -85,6 +123,10 @@
       "url": "https://upload.wikimedia.org/wikipedia/commons/5/57/Sebastes_ruberrimus_1.jpg",
       "sourceUrl": "https://commons.wikimedia.org/wiki/File:Sebastes_ruberrimus_1.jpg",
       "credit": "V. O’Connell / Alaska Department of Fish and Game · Public domain"
+    },
+    "rockfishProfile": {
+      "assetId": "yelloweye",
+      "description": "Look for a bright yellow eye and rough ridges above it. Fins often have dark edges. Young fish can show one or two white stripes down the side."
     }
   },
   {
@@ -96,6 +138,10 @@
       "url": "https://upload.wikimedia.org/wikipedia/commons/1/1a/Sebastes_caurinus_2.jpg",
       "sourceUrl": "https://commons.wikimedia.org/wiki/File:Sebastes_caurinus_2.jpg",
       "credit": "Steve Lonhart / NOAA Monterey Bay National Marine Sanctuary · Public domain"
+    },
+    "rockfishProfile": {
+      "assetId": "copper",
+      "description": "Look for a pale band along the rear two-thirds of the lateral line. Color varies, so use the band as one clue rather than relying on body color."
     }
   },
   {
@@ -107,6 +153,10 @@
       "url": "https://upload.wikimedia.org/wikipedia/commons/7/7b/Sanc1759_-_Flickr_-_NOAA_Photo_Library_%28cropped%29.jpg",
       "sourceUrl": "https://commons.wikimedia.org/wiki/File:Sanc1759_-_Flickr_-_NOAA_Photo_Library_%28cropped%29.jpg",
       "credit": "Michael Carver / NOAA Cordell Bank National Marine Sanctuary · Public domain (cropped)"
+    },
+    "rockfishProfile": {
+      "assetId": "quillback",
+      "description": "Look for yellowish saddle markings and freckles on the head or throat. The tall dorsal spines are separated by deep notches."
     }
   },
   {

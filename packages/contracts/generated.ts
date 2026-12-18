@@ -206,6 +206,32 @@ export interface components {
                 credit: string;
             };
         }[];
+        FishIdGuideV3: {
+            commonName: string;
+            scientificName: string;
+            traits: string;
+            /** Format: uri */
+            sourceUrl: string;
+            image?: {
+                /** Format: uri */
+                url: string;
+                /** Format: uri */
+                sourceUrl: string;
+                credit: string;
+            };
+            salmonCard?: {
+                /** @enum {string} */
+                assetId: "chinook" | "coho" | "pink" | "chum" | "sockeye";
+                body: string;
+                jaw: string;
+                tail: string;
+            };
+            rockfishProfile?: {
+                /** @enum {string} */
+                assetId?: "black" | "canary" | "copper" | "quillback" | "yelloweye";
+                description: string;
+            };
+        }[];
         FishIdentification: {
             fish: {
                 matches: components["schemas"]["FishMatch"][];
@@ -453,8 +479,8 @@ export interface operations {
     fishIdGuide: {
         parameters: {
             query?: {
-                /** @description Set to 2 to include optional image metadata. */
-                guide?: "2";
+                /** @description Set to 2 to include optional image metadata or 3 to include images, salmon cards, and rockfish profiles. */
+                guide?: "2" | "3";
             };
             header?: never;
             path?: never;
@@ -462,7 +488,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Fish species and identification traits. The version 2 media type is returned when guide=2. */
+            /** @description Fish species and identification traits. The requested guide version determines the media type. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -470,6 +496,7 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FishIdGuide"];
                     "application/vnd.pnw-angler.fish-id-guide.v2+json": components["schemas"]["FishIdGuideV2"];
+                    "application/vnd.pnw-angler.fish-id-guide.v3+json": components["schemas"]["FishIdGuideV3"];
                 };
             };
             /** @description Fish ID is paused because of repeated incorrect invites */

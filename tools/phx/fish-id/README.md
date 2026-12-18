@@ -44,7 +44,7 @@ Verify the install and remove the temporary wrapping key. The installer stores t
 
 ## Update the species guide
 
-Fish ID serves the guide from the VM. Use an array of entries with the four fields in the [bundled guide](../../../apps/api/fish-id-guide.json). Enter the species' common name as `commonName`, its scientific name as `scientificName`, a short identification description as `traits`, and an HTTPS WDFW link as `sourceUrl`. To add a reference image, include an optional `image` object with an `upload.wikimedia.org` HTTPS image `url`, a Wikimedia Commons file `sourceUrl`, and a `credit` naming the creator and license.
+Fish ID serves the guide from the VM. Use an array of entries with the four fields in the [bundled guide](../../../apps/api/fish-id-guide.json). Enter the species' common name as `commonName`, its scientific name as `scientificName`, a short identification description as `traits`, and an HTTPS WDFW link as `sourceUrl`. To add a reference image, include an optional `image` object with an `upload.wikimedia.org` HTTPS image `url`, a Wikimedia Commons file `sourceUrl`, and a `credit` naming the creator and license. A salmon profile can use the WDFW marine-phase card by providing a `salmonCard` object with an `assetId` of `chinook`, `coho`, `pink`, `chum`, or `sockeye`, plus the identification notes `body`, `jaw`, and `tail`. A `rockfishProfile` provides a `description` and can select a WDFW chart photo with an `assetId` of `black`, `canary`, `copper`, `quillback`, or `yelloweye`.
 
 Start with a copy of the bundled guide or the site's current guide. After editing, check the JSON, then install it under a temporary name in the same directory and rename it into place.
 

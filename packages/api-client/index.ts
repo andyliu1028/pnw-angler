@@ -1,5 +1,5 @@
 import {
-  fishIdGuideV2MediaType, parseWdfwSyncTime, validate, validateDate, validateError, validateId,
+  fishIdGuideV2MediaType, fishIdGuideV3MediaType, parseWdfwSyncTime, validate, validateDate, validateError, validateId,
   type Alert, type Payloads, type Rules, type Status,
 } from '../contracts/index';
 
@@ -75,13 +75,14 @@ export class FishIdentificationError extends Error {
 
 const fishIdentificationPath = '/api/v1/fish-identification';
 
-async function fishIdentificationResponse<K extends 'fishIdentification' | 'fishIdentificationAvailability' | 'verifyFishIdInvite' | 'fishIdGuideV2'>(
+async function fishIdentificationResponse<K extends 'fishIdentification' | 'fishIdentificationAvailability' | 'verifyFishIdInvite' | 'fishIdGuideV3'>(
   key: K,
   response: Response,
 ) {
   if (response.status !== 200) throw new FishIdentificationError(response.status);
   const mediaType = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
-  if (mediaType !== 'application/json' && !(key === 'fishIdGuideV2' && mediaType === fishIdGuideV2MediaType)) {
+  const isGuideMediaType = key === 'fishIdGuideV3' && (mediaType === fishIdGuideV3MediaType || mediaType === fishIdGuideV2MediaType);
+  if (mediaType !== 'application/json' && !isGuideMediaType) {
     throw new Error('Expected a JSON Fish ID response');
   }
   return validate(key, await response.json());
@@ -121,7 +122,7 @@ export async function verifyFishIdInvite(code: string, signal: AbortSignal) {
 }
 
 export async function fetchFishIdGuide(signal: AbortSignal, inviteToken?: string) {
-  const response = await fetch(fishIdentificationPath + '?guide=2', {
+  const response = await fetch(fishIdentificationPath + '?guide=3', {
     method: 'GET',
     headers: inviteToken ? { Authorization: 'Bearer ' + inviteToken } : undefined,
     cache: 'no-store',
@@ -129,7 +130,7 @@ export async function fetchFishIdGuide(signal: AbortSignal, inviteToken?: string
     redirect: 'error',
     signal,
   });
-  return fishIdentificationResponse('fishIdGuideV2', response);
+  return fishIdentificationResponse('fishIdGuideV3', response);
 }
 
 export async function identifyFish(photo: Blob, signal: AbortSignal, invite?: string | { inviteToken: string }) {
