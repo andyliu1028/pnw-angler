@@ -56,7 +56,8 @@ function mapResults(locations: Area[], species: Species[], rules: (Rules | null)
 }
 
 function presentSnapshot(snapshot: Payloads['snapshot']) {
-  if (snapshot.date > pacificDate()) throw new Error('Future rules snapshot')
+  if (snapshot.date > queryDate) throw new Error('Future rules snapshot')
+  const archived = __STABLE__ && snapshot.date < queryDate
   const snapshotRules = areas.map(areaId => fish.map(speciesId => {
     const matches = snapshot.rules.filter(rule => rule.areaId === areaId && rule.speciesId === speciesId)
     if (matches.length !== 1 || !hasUnique(snapshot.areas, areaId) || !hasUnique(snapshot.species, speciesId)) {
@@ -65,9 +66,9 @@ function presentSnapshot(snapshot: Payloads['snapshot']) {
     return matches[0]
   }))
   return {
-    table: snapshotRules.map(rows => rows.map(rule => statusCodes.indexOf(rule.status))),
-    limits: snapshotRules.map(rows => rows.map(rule => rule.limit ?? null)),
-    snapshotRules, snapshotDate: snapshot.date,
+    table: archived ? unknownTable() : snapshotRules.map(rows => rows.map(rule => statusCodes.indexOf(rule.status))),
+    limits: archived ? [] : snapshotRules.map(rows => rows.map(rule => rule.limit ?? null)),
+    snapshotRules, snapshotDate: snapshot.date, archived,
     areaNames: areas.map(id => snapshot.areas.find(area => area.id === id)?.name),
     speciesNames: fish.map(id => snapshot.species.find(species => species.id === id)?.name),
     alerts: null, syncedAt: null,
@@ -82,7 +83,9 @@ export async function loadMap() {
     if (!response.ok || response.headers.get('content-type')?.split(';')[0]?.trim() !== 'application/json') {
       throw new Error('Rules snapshot unavailable')
     }
-    return presentSnapshot(validate('snapshot', await response.json()))
+    const snapshot = validate('snapshot', await response.json())
+    if (queryDate !== pacificDate()) throw new Error('Query date changed')
+    return presentSnapshot(snapshot)
   }
 
   if (!__API_ORIGIN__) {
@@ -102,5 +105,5 @@ export async function loadMap() {
   const first = snapshots[0]?.syncedAt
   const syncedAt = first != null && snapshots.every(snapshot => snapshot?.syncedAt === first)
     ? new Date(first).toISOString() : null
-  return { ...mapResults(locations, species, rules, alerts), syncedAt, snapshotRules: null, snapshotDate: null }
+  return { ...mapResults(locations, species, rules, alerts), syncedAt, snapshotRules: null, snapshotDate: null, archived: false }
 }

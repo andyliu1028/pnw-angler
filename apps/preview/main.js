@@ -97,7 +97,7 @@ const syncTimeFormat = new Intl.DateTimeFormat('en-US', {
   hour:'numeric', minute:'2-digit', timeZoneName:'short',
 })
 const snapshotDateFormat = new Intl.DateTimeFormat('en-US', { dateStyle:'medium', timeZone:'UTC' })
-function showDataSource(syncedAt, snapshotDate, unavailable=false) {
+function showDataSource(syncedAt, snapshotDate, { archived=false, unavailable=false }={}) {
   const status = $('data-source')
   status.hidden = !snapshotDate && !syncedAt && !unavailable
   if (!snapshotDate && !syncedAt) {
@@ -110,6 +110,7 @@ function showDataSource(syncedAt, snapshotDate, unavailable=false) {
     ? snapshotDateFormat.format(new Date(snapshotDate))
     : syncTimeFormat.format(new Date(syncedAt))
   status.replaceChildren(snapshotDate ? 'WDFW snapshot · ' : 'Synced on ', time)
+  if (archived) status.append(' · Archived')
 }
 
 async function reloadRules() {
@@ -126,11 +127,11 @@ async function reloadRules() {
     alerts=result.alerts
     limits=result.limits
     snapshotRules=result.snapshotRules
-    showDataSource(result.syncedAt, result.snapshotDate)
+    showDataSource(result.syncedAt, result.snapshotDate, {archived:result.archived})
     result.areaNames.forEach((name,i)=>{if(name)places[i]=escape(name)})
     result.speciesNames.forEach((name,i)=>{if(name)full[i]=escape(name)})
   } catch {
-    if (channel==='Stable') showDataSource(null, null, true)
+    if (channel==='Stable') showDataSource(null, null, {unavailable:true})
   } finally {
     loading=false
     if(page==='Map')refresh()

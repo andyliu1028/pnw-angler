@@ -17,7 +17,7 @@ Generate types with openapi-typescript. Ajv checks payloads at runtime because a
 
 ## Stable snapshot
 
-Stable requests `/api/v1/snapshot.json` over HTTPS. The release includes a validated, dated WDFW snapshot as a read-only API response. It contains all eight Puget Sound marine areas from Area 7 through Area 13, species, rule details and source URLs. The UI uses the data date for **WDFW snapshot**. The snapshot path has no live-sync timestamp. Existing live regulation endpoints still require live provenance and current emergency-rule evidence.
+Stable requests `/api/v1/snapshot.json` over HTTPS. The release includes a validated, dated WDFW snapshot as a read-only API response. It contains all eight Puget Sound marine areas from Area 7 through Area 13, species, rule details and source URLs. The UI uses the data date for **WDFW snapshot**. The snapshot path has no live-sync timestamp. After the stated Pacific date, Stable marks the snapshot **Archived** and hides status badges and limits while keeping the recorded season notes. Existing live regulation endpoints still require live provenance and current emergency-rule evidence.
 
 The browser fetches the snapshot on load and refresh. When the request or validation fails, Stable removes the displayed rules and shows **Regulations unavailable**. The dated snapshot is published with the web artifact, so the frontend and data can be rolled back together.
 
