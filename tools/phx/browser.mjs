@@ -8,7 +8,8 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 const url = 'http://127.0.0.1:18443/';
 // The unprivileged runner serves the complete candidate archive here.
-const { snapshotDate } = await smoke(process.env.SOURCE_SHA, path => fetch(new URL(path, url), {
+const { snapshotDate } = // The public edge resolves the directory route. The private server exposes the file.
+await smoke(process.env.SOURCE_SHA, path => fetch(new URL(path === '/preview/' ? '/preview/index.html' : path, url), {
   redirect: 'manual', signal: AbortSignal.timeout(10000),
 }), readManifest(process.argv[2]));
 const release = await fetch(url + 'release.txt', { redirect: 'error', signal: AbortSignal.timeout(10000) });
