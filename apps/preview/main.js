@@ -5,7 +5,6 @@ import { dialog } from './dialog.js'
 import { clearFishIdAccess, fishIdInviteToken, requestFishIdAccess } from './fish-id-access.js'
 import { areas, areaNames, fish, defaultSpeciesNames, originalSpeciesCount, channel, usingSnapshot, pacificDate, queryDate, unknownTable, loadMap, loadMarineBoundaries } from './map-data'
 import { isBeachSpecies } from '../../packages/regulations/src/snapshot-species'
-import { getMarineAreaMarkers, marineAreaDefinitions, wdfwMarkerSource } from './marine-area-markers.js'
 
 const $=id=>document.getElementById(id),names=['Map','Fish ID','Catch','License','Settings'],icons=['M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16','M2 7h5l2-3h6l2 3h5v13H2zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0','M5 5h14v16H5zM9 3h6v4H9zM8 12h8m-8 4h6','M2 5h20v14H2zM5 15q3-5 6 0m-1-5a2 2 0 1 1-4 0 2 2 0 1 1 4 0M14 10h5m-5 4h5','M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M12 0v5m0 14v5M0 12h5m14 0h5']
 const places=areas.map(id=>areaNames[id])
@@ -160,33 +159,20 @@ function ruleCard(i){
     </div>
   </div>`
 }
-function boundaryMarkerDetails() {
-  const markers = getMarineAreaMarkers(areas[a])
-  if (markers.length === 0) return ''
-  return `<details class="boundary-markers">
-    <summary>WDFW boundary markers</summary>
-    <ul>${markers.map(({ name, source }) => `<li>${source
-      ? `<a href="${source}" target="_blank" rel="noopener">${escape(name)}</a>`
-      : escape(name)}</li>`).join('')}</ul>
-    <p>Available landmarks with approximate locations</p>
-    <p><a href="${wdfwMarkerSource}" target="_blank" rel="noopener">WDFW marker data</a> ·
-      <a href="${marineAreaDefinitions}" target="_blank" rel="noopener">Official area definitions</a></p>
-  </details>`
-}
 function map(){
 const shownStatuses = new Set(table.map(row=>row[s]))
 const legend = states.map((name,i)=>name && shownStatuses.has(i) ? `<i style="background:${fills[i]}"></i>${name}` : '').join('')
 return `<div id="map"><div id="viewport" style="bottom:${wide?0:snap}%">
 <div id="geo" aria-label="Washington marine map. Arrow keys pan, plus and minus zoom, Home resets." tabindex="0" role="region"></div>
-<div id="actions"><div id="mapBtns"><button aria-label="Zoom in">+</button><button aria-label="Zoom out">−</button><button aria-label="Reset map" title="Fit all areas">⌖</button></div></div>
-<div id="mapCredit"><span id="failed"></span>Approx. areas · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="https://map.openseamap.org/legend.php?lang=en&amp;page=license" target="_blank" rel="noopener">© OpenSeaMap</a></div></div>
+<div id="actions"><div id="mapBtns"><button aria-label="Zoom in">+</button><button aria-label="Zoom out">−</button><button aria-label="Show your location" title="Show your location">⌖</button></div></div>
+<div id="mapCredit"><span id="location-status" role="status"></span><span id="failed"></span>Approx. areas · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="https://map.openseamap.org/legend.php?lang=en&amp;page=license" target="_blank" rel="noopener">© OpenSeaMap</a></div></div>
 <div id="tools"><div class="line"><input id="q" type="search" aria-label="Search species" placeholder="Search species…"><button style="background:#f59e0b;padding:10px" aria-label="Emergency alerts" onclick="showAlerts()">${alerts?.length ? "Alerts · "+alerts.length : "Alerts"}</button>
 ${wide?`<button id="rules-toggle" aria-label="Area rules" aria-controls="rules" aria-expanded="${rulesOpen}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16"/></svg>Rules</button>`:''}</div>
 <div class="strip">${fish.slice(0,4).map((x,i)=>`<button class="${i===s?'picked':''}" onclick="chooseSpecies(${i})">${x}</button>`).join('')}<button class="dark" onclick="moreFish()">More Species…</button></div>
 ${legend ? `<div id="legend">${legend}</div>` : ''}<div id="results" class="dropdown-options"></div></div></div>
 <section id="rules" aria-label="Area rules" style="height:${wide?100:snap}%" ${wide&&!rulesOpen?'inert':''}>
 <div id="head">${wide?'':`<button class="handle" aria-label="Resize area rules" onclick="resizeSheet(${snap===88?18:snap===18?50:88})"></button>`}<h2>Marine Area ${areas[a]}</h2><small>${places[a]}</small></div>
-<div id="cards">${boundaryMarkerDetails()}${speciesIndices.map(ruleCard).join('')}</div></section>`
+<div id="cards">${speciesIndices.map(ruleCard).join('')}</div></section>`
 }
 window.refresh=()=>{
 $('app').classList.toggle('wide',wide)

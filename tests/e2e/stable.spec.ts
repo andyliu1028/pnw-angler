@@ -58,10 +58,8 @@ test('Stable aligns OpenSeaMap with the muted base map and keeps selected area m
   const fills = await areaPaths.evaluateAll(paths => paths.map(path => path.getAttribute('fill')));
   expect(new Set(fills).size).toBe(16);
   await page.getByRole('button', { name: 'Marine Area 10', exact: true }).click();
-  const markers = page.locator('.boundary-markers');
-  await markers.locator('summary').click();
-  await expect(markers.getByText('Apple Cove Point', { exact: true })).toBeVisible();
-  await expect(markers.getByText('Hood Canal Bridge', { exact: true })).toHaveCount(0);
+  await expect(page.locator('#geo .wdfw-map-markers circle')).toHaveCount(3);
+  await expect(page.locator('#rules .boundary-markers')).toHaveCount(0);
 });
 
 test('Stable clears rule statuses when the API fails', async ({ page }) => {
@@ -92,7 +90,7 @@ test('Stable shows rules from the earlier eight-area, six-species snapshot where
   await page.goto(url);
   await expect(page.locator('#cards .active')).toContainText('RESTRICTED');
   await expect(page.getByRole('button', { name: /Oysters.*Show rule details/ })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Reset map' }).click();
+  await page.locator('#geo').press('Home');
   await page.getByRole('button', { name: 'Marine Area 1', exact: true }).click();
   await expect(page.locator('#head h2')).toHaveText('Marine Area 1');
   await expect(page.locator('#cards .badge')).toHaveCount(0);

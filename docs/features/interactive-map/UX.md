@@ -29,15 +29,17 @@ In wide windows, open the hamburger menu to switch views. On the map, use the ru
 
 The web map mutes roads and place labels on the OpenStreetMap base. Each marine area has its own fill color. The selected area uses a stronger shade of the same color. Badges show fishing status. OpenSeaMap sea marks appear by default.
 
-The web map marks approximate WDFW landmark locations for the selected marine area and shows their names as you zoom in. Open **WDFW boundary markers** in the area rules panel to read the names at any zoom and open the official boundary definition.
+The web map shows approximate WDFW landmark locations for the selected marine area. Zoom in to see their names.
 
 Tap an area label or polygon on the map to switch marine areas. The area sheet stays focused on the selected area. Select a species card to expand its rule details in place. Select it again to collapse the details. Search filters species.
 
-When the browser shares a location near the map's coverage, the map starts zoomed in around it. Otherwise the map starts with all supported marine areas in view. Use **Reset map** to return to that overview. Select a marine area on the map to see its rules.
+When the browser shares a location within the map's bounds, the map zooms in and marks the location with a blue dot labeled **Your location**. This includes inland locations. If the location is unavailable, too imprecise, or outside the map's bounds, the map starts with all supported marine areas in view.
+
+Select **Show your location** to request a fresh position and center the map on the blue dot at city-level zoom or closer. If the browser cannot provide a usable position, the map explains why and keeps the current view. Press **Home** while the map has keyboard focus to fit all marine areas. If you move the map or select an area before a location request finishes, the dot appears without moving the view.
 
 Find shellfish in species search or **More Species**. Crab and spot shrimp rules follow the selected marine area. Clam, oyster and mussel details show general public-beach limits and link to the beach lookup and the state's shellfish safety map. Razor clam details link to the confirmed dig schedule.
 
-The page shows **WDFW snapshot** and its date above the map when Preview uses the bundled rules. The statewide snapshot covers all 16 WDFW marine areas, including 2-1, 2-2, 8-1 and 8-2. Use Reset map to fit the coast and inland waters, or zoom in when neighboring labels are close. Expanded species cards show supplied season details, limits and pier or subarea exceptions. When the provider reports a WDFW sync time for all displayed areas, the page shows **Synced on** with that time in Pacific time. The map legend lists only rule statuses. Species without a result have no status badge. The rule sheet and detail omit coverage summaries and timestamps.
+The page shows **WDFW snapshot** and its date above the map when Preview uses the bundled rules. The statewide snapshot covers all 16 WDFW marine areas, including 2-1, 2-2, 8-1 and 8-2. Zoom in when neighboring labels are close. Expanded species cards show supplied season details, limits and pier or subarea exceptions. When the provider reports a WDFW sync time for all displayed areas, the page shows **Synced on** with that time in Pacific time. The map legend lists only rule statuses. Species without a result have no status badge. The rule sheet and detail omit coverage summaries and timestamps.
 
 ## States to review
 
