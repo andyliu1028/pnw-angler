@@ -72,11 +72,18 @@ jobs:
           FISHIAL_CLIENT_ID: ${{ secrets.FISHIAL_CLIENT_ID }}
           FISHIAL_CLIENT_SECRET: ${{ secrets.FISHIAL_CLIENT_SECRET }}
           FISHIAL_ACCESS_CODE: ${{ secrets.FISHIAL_ACCESS_CODE }}
+          FISHIAL_CLIENT_ID_2: ${{ secrets.FISHIAL_CLIENT_ID_2 }}
+          FISHIAL_CLIENT_SECRET_2: ${{ secrets.FISHIAL_CLIENT_SECRET_2 }}
+          FISHIAL_CLIENT_ID_3: ${{ secrets.FISHIAL_CLIENT_ID_3 }}
+          FISHIAL_CLIENT_SECRET_3: ${{ secrets.FISHIAL_CLIENT_SECRET_3 }}
         run: node tools/phx/wrap-fish-id.mjs "$RUNNER_TEMP/fish-id-credentials.oaep"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: fish-id-credentials-${{ github.run_id }}
-          path: ${{ runner.temp }}/fish-id-credentials.oaep
+          path: |
+            ${{ runner.temp }}/fish-id-credentials.oaep
+            ${{ runner.temp }}/fish-id-account-2.oaep
+            ${{ runner.temp }}/fish-id-account-3.oaep
           if-no-files-found: error
           retention-days: 1
   build:
